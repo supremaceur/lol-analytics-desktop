@@ -1,7 +1,7 @@
 {
   "name": "draftelyx-desktop",
   "productName": "DRAFTELYX",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Desktop wrapper for the DRAFTELYX LoL analytics web app.",
   "main": "main.js",
   "author": "supremaceur",
@@ -10,7 +10,8 @@
   "scripts": {
     "start": "electron .",
     "build": "electron-packager . DRAFTELYX --icon=build/icon.ico --platform=win32 --arch=x64 --out=dist --overwrite --ignore=node_modules/electron-builder --ignore=node_modules/electron-packager --ignore=dist --ignore=^/\\.git",
-    "build:installer": "electron-builder --win nsis --x64"
+    "build:installer": "electron-builder --win nsis --x64",
+    "release": "electron-builder --win nsis --x64 --publish always"
   },
   "devDependencies": {
     "electron": "33.3.1",
@@ -27,7 +28,8 @@
       "lcu.js",
       "package.json",
       "build/icon.ico",
-      "build/icon.png"
+      "build/icon.png",
+      "maj.js"
     ],
     "directories": {
       "output": "dist"
@@ -54,9 +56,17 @@
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "supremaceur",
+        "repo": "lol-analytics-desktop"
+      }
+    ]
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "ws": "^8.20.1"
   }
 }

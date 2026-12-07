@@ -9,6 +9,7 @@ const { app, BrowserWindow, Menu, shell, globalShortcut, ipcMain } = require("el
 const path = require("node:path");
 const fs = require("node:fs");
 const { LcuConnector } = require("./lcu");
+const { brancherMiseAJour } = require("./maj");
 
 /**
  * Domaine de production.
@@ -259,6 +260,21 @@ function createWindow() {
 app.whenReady().then(() => {
   createWindow();
   startLcu();
+
+  // ============================================================
+  // MISE A JOUR -- notifier, ne pas imposer
+  // ============================================================
+  //
+  // Demande du proprietaire du 7 decembre 2026. L'application
+  // verifie, telecharge en fond, puis DEMANDE avant d'installer :
+  // elle n'est pas signee, et du code non signe ne doit pas
+  // s'installer en silence. Voir `maj.js`.
+  //
+  // ⚠️ La fenetre est passee par une FONCTION, pas par valeur :
+  // `mainWindow` peut etre recreee (evenement `activate`) entre ce
+  // branchement et la fin du telechargement. Capturer la reference
+  // ici pointerait sur une fenetre detruite.
+  brancherMiseAJour(journal, () => mainWindow);
 
   globalShortcut.register("F11", () => {
     if (!mainWindow) return;
