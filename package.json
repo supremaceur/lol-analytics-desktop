@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "build": "electron-packager . DRAFTELYX --platform=win32 --arch=x64 --out=dist --overwrite --ignore=node_modules/electron-builder --ignore=node_modules/electron-packager --ignore=dist --ignore=^/\\.git",
+    "build": "electron-packager . DRAFTELYX --icon=build/icon.ico --platform=win32 --arch=x64 --out=dist --overwrite --ignore=node_modules/electron-builder --ignore=node_modules/electron-packager --ignore=dist --ignore=^/\\.git",
     "build:installer": "electron-builder --win nsis --x64"
   },
   "devDependencies": {
@@ -25,7 +25,9 @@
       "main.js",
       "preload.js",
       "lcu.js",
-      "package.json"
+      "package.json",
+      "build/icon.ico",
+      "build/icon.png"
     ],
     "directories": {
       "output": "dist"
@@ -39,7 +41,8 @@
           ]
         }
       ],
-      "artifactName": "DRAFTELYX-Setup-${version}.${ext}"
+      "artifactName": "DRAFTELYX-Setup-${version}.${ext}",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -47,7 +50,10 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "DRAFTELYX"
+      "shortcutName": "DRAFTELYX",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
     }
   },
   "dependencies": {

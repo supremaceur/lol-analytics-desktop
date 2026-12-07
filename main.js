@@ -102,6 +102,19 @@ function createWindow() {
     show: false,
     autoHideMenuBar: true,
     title: "DRAFTELYX",
+    /**
+     * ⚠️ Necessaire EN PLUS de l'icone declaree dans `build`.
+     *
+     * `build.win.icon` habille l'EXECUTABLE et les raccourcis. Elle ne
+     * dit rien de la FENETRE : sans cette ligne, l'application affiche
+     * l'icone Electron par defaut dans la barre des taches et dans
+     * Alt+Tab pendant toute son execution.
+     *
+     * `path.join(__dirname, ...)` et non un chemin relatif : une fois
+     * empaquetee, l'application s'execute depuis l'archive asar, ou le
+     * repertoire courant n'est pas celui du code.
+     */
+    icon: path.join(__dirname, "build", "icon.ico"),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
