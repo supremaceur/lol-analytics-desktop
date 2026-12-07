@@ -1,0 +1,70 @@
+// Preload bridge — exposed via contextBridge so the web renderer can react
+// to LCU events without ever having direct access to Node APIs. The actual
+// HTTPS calls to the LCU happen in the main process.
+
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("rift", {
+  isDesktop: true,
+  version: "1.2.0",
+
+  lcu: {
+    /** Returns the currently connected LoL profile, or null. */
+    getProfile: () => ipcRenderer.invoke("rift:get-lcu-profile"),
+
+    /** Returns the active champ select snapshot, or null if none. */
+    getChampSelect: () => ipcRenderer.invoke("rift:get-champ-select"),
+
+    /**
+     * Subscribe to LCU connect events. Returns an unsubscribe function.
+     * @param {(profile: object) => void} cb
+     */
+    onConnected(cb) {
+      const handler = (_evt, profile) => cb(profile);
+      ipcRenderer.on("rift:lcu-connected", handler);
+      return () => ipcRenderer.removeListener("rift:lcu-connected", handler);
+    },
+
+    /**
+     * Subscribe to LCU disconnect events. Returns an unsubscribe function.
+     * @param {() => void} cb
+     */
+    onDisconnected(cb) {
+      const handler = () => cb();
+      ipcRenderer.on("rift:lcu-disconnected", handler);
+      return () => ipcRenderer.removeListener("rift:lcu-disconnected", handler);
+    },
+
+    /**
+     * Subscribe to champ select session updates. Fires on every change
+     * (picks, bans, hover, timer). Returns an unsubscribe function.
+     * @param {(session: object) => void} cb
+     */
+    onChampSelect(cb) {
+      const handler = (_evt, session) => cb(session);
+      ipcRenderer.on("rift:champ-select", handler);
+      return () => ipcRenderer.removeListener("rift:champ-select", handler);
+    },
+
+    /**
+     * Subscribe to champ select end events (lobby closed / game starts).
+     * @param {() => void} cb
+     */
+    onChampSelectEnd(cb) {
+      const handler = () => cb();
+      ipcRenderer.on("rift:champ-select-end", handler);
+      return () => ipcRenderer.removeListener("rift:champ-select-end", handler);
+    },
+
+    /**
+     * Subscribe to gameflow phase transitions (Lobby, Matchmaking,
+     * ChampSelect, GameStart, InProgress, EndOfGame, None).
+     * @param {(phase: string | null) => void} cb
+     */
+    onGameflowPhase(cb) {
+      const handler = (_evt, phase) => cb(phase);
+      ipcRenderer.on("rift:gameflow-phase", handler);
+      return () => ipcRenderer.removeListener("rift:gameflow-phase", handler);
+    },
+  },
+});

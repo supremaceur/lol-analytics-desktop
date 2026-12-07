@@ -1,0 +1,56 @@
+{
+  "name": "draftelyx-desktop",
+  "productName": "DRAFTELYX",
+  "version": "1.2.0",
+  "description": "Desktop wrapper for the DRAFTELYX LoL analytics web app.",
+  "main": "main.js",
+  "author": "supremaceur",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-packager . DRAFTELYX --platform=win32 --arch=x64 --out=dist --overwrite --ignore=node_modules/electron-builder --ignore=node_modules/electron-packager --ignore=dist --ignore=^/\\.git",
+    "build:installer": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "33.3.1",
+    "electron-builder": "25.1.8",
+    "electron-packager": "^17.1.2"
+  },
+  "build": {
+    "appId": "com.supremaceur.draftelyx",
+    "productName": "DRAFTELYX",
+    "asar": true,
+    "files": [
+      "main.js",
+      "preload.js",
+      "lcu.js",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "DRAFTELYX-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DRAFTELYX"
+    }
+  },
+  "dependencies": {
+    "ws": "^8.20.1"
+  }
+}
