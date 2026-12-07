@@ -124,7 +124,14 @@ class LcuConnector extends EventEmitter {
 
     try {
       const summoner = await this.lcuRequest("/lol-summoner/v1/current-summoner");
-      if (!summoner || !summoner.puuid) return; // not logged in yet
+      if (!summoner || !summoner.puuid) {
+        // ⚠️ Le lockfile existe des que le client DEMARRE, bien avant que
+        // le joueur soit connecte. Il faut donc re-essayer au tick
+        // suivant -- d'ou la reinitialisation ci-dessous.
+        this.emit("debug", "pas encore connecte au client, nouvel essai");
+        this.lastLockfileContent = null;
+        return;
+      }
       const platformId = await this.fetchPlatformId();
       /** @type {LcuProfile} */
       const profile = {
@@ -136,7 +143,23 @@ class LcuConnector extends EventEmitter {
         summonerLevel: summoner.summonerLevel || 0,
       };
 
-      if (!profile.gameName || !profile.tagLine) return; // riot id not resolved yet
+      if (!profile.gameName || !profile.tagLine) {
+        // ⚠️ DEFAUT CORRIGE LE 7 DECEMBRE 2026 -- cette sortie etait
+        // DEFINITIVE, pas temporaire.
+        //
+        // `tick()` commence par `if (content === this.lastLockfileContent)
+        // return;`. Or le lockfile ne change PLUS une fois le client
+        // demarre. Sortir ici sans rien reinitialiser gelait donc la
+        // detection jusqu'au redemarrage du client : le Riot ID se
+        // resolvait quelques secondes plus tard, mais plus personne ne
+        // regardait.
+        //
+        // Remettre `lastLockfileContent` a `null` force une nouvelle
+        // tentative complete au tick suivant (3 s).
+        this.emit("debug", "riot id pas encore resolu, nouvel essai");
+        this.lastLockfileContent = null;
+        return;
+      }
       const changed =
         !this.profile || this.profile.puuid !== profile.puuid;
       this.profile = profile;
@@ -146,21 +169,36 @@ class LcuConnector extends EventEmitter {
       // (no-op if already open with same creds).
       this.openWs();
     } catch (err) {
-      // Client still booting — silent retry on next tick
-      this.emit("debug", `lcu request failed: ${err?.message || err}`);
+      // Client encore en demarrage. ⚠️ Meme raison que ci-dessus : sans
+      // reinitialiser, l'echec serait definitif et non « au prochain
+      // tick » comme le disait l'ancien commentaire.
+      this.emit("debug", `requete lcu echouee: ${err?.message || err}`);
+      this.lastLockfileContent = null;
     }
   }
 
+  /**
+   * Resout la plateforme Riot (EUW1, NA1...).
+   *
+   * ⚠️ LE PREMIER POINT D'ENTREE REPOND 404 DEPUIS AU MOINS LE
+   * 7 DECEMBRE 2026 : `Could not find the namespace "LoginDataPacket"`.
+   * Riot l'a retire. Mesure sur un client reel ce jour-la.
+   *
+   * Le repli `/riotclient/region-locale` fonctionne, lui, et rend
+   * `{ region: "EUW", ... }`. Il est donc essaye EN PREMIER depuis cette
+   * correction : interroger d'abord un point mort ajoutait une requete
+   * et un aller-retour a chaque detection, pour rien.
+   *
+   * L'ancien point d'entree est CONSERVE en second : s'il revient, il
+   * rend la plateforme exacte (`EUW1`) la ou `region-locale` ne donne
+   * que la region (`EUW`), qu'il faut traduire par une table.
+   *
+   * ⚠️ Les echecs ne sont plus avales en silence : chacun emet
+   * `debug`, desormais ECOUTE par `main.js`. Avant cette correction,
+   * les deux `catch {}` etaient vides -- une panne de resolution ne
+   * laissait aucune trace.
+   */
   async fetchPlatformId() {
-    try {
-      const data = await this.lcuRequest(
-        "/lol-platform-config/v1/namespaces/LoginDataPacket/platformId",
-      );
-      if (typeof data === "string") return data.replace(/"/g, "");
-      if (data && typeof data === "object" && data.platformId) {
-        return data.platformId;
-      }
-    } catch {}
     try {
       const data = await this.lcuRequest("/riotclient/region-locale");
       if (data && data.region) {
@@ -169,9 +207,33 @@ class LcuConnector extends EventEmitter {
           BR: "BR1", LAN: "LA1", LAS: "LA2", OCE: "OC1", TR: "TR1",
           RU: "RU", PH: "PH2", SG: "SG2", TH: "TH2", TW: "TW2", VN: "VN2",
         };
-        return map[data.region] || "EUW1";
+        const plateforme = map[data.region];
+        if (plateforme) return plateforme;
+        this.emit("debug", `region inconnue: ${data.region}`);
       }
-    } catch {}
+    } catch (err) {
+      this.emit("debug", `region-locale indisponible: ${err?.message || err}`);
+    }
+
+    // Second essai : l'ancien point d'entree. 404 depuis decembre 2026,
+    // mais s'il revient il rend la plateforme EXACTE (EUW1), sans passer
+    // par la table ci-dessus.
+    try {
+      const data = await this.lcuRequest(
+        "/lol-platform-config/v1/namespaces/LoginDataPacket/platformId",
+      );
+      if (typeof data === "string") return data.replace(/"/g, "");
+      if (data && typeof data === "object" && data.platformId) {
+        return data.platformId;
+      }
+    } catch (err) {
+      this.emit("debug", `platformId indisponible: ${err?.message || err}`);
+    }
+
+    // ⚠️ DERNIER RECOURS, et il est FAUX pour tout joueur hors Europe
+    // de l'Ouest. Il vaut mieux qu'une navigation vers une mauvaise
+    // region qu'aucune navigation -- mais le journal doit le dire.
+    this.emit("debug", "plateforme non resolue, repli sur EUW1");
     return "EUW1";
   }
 

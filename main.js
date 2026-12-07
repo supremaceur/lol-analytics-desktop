@@ -7,6 +7,7 @@
 
 const { app, BrowserWindow, Menu, shell, globalShortcut, ipcMain } = require("electron");
 const path = require("node:path");
+const fs = require("node:fs");
 const { LcuConnector } = require("./lcu");
 
 /**
@@ -88,6 +89,68 @@ let lastLcuProfile = null;
 let lastChampSelect = null;
 /** Did we already auto-navigate for the current LCU session ? */
 let autoNavigatedOnce = false;
+
+/**
+ * Resolue quand la fenetre a FINI de charger l'accueil.
+ *
+ * ⚠️ CORRIGE LE 7 DECEMBRE 2026 -- la navigation automatique vers le
+ * profil ne se produisait jamais quand le client League tournait DEJA
+ * au lancement de l'application.
+ *
+ * Cause : `app.whenReady()` appelle `createWindow()` puis `startLcu()`
+ * dans la foulee, et `LcuConnector.start()` declenche un `tick()`
+ * IMMEDIAT. Les deux `loadURL` -- accueil puis profil -- partaient donc
+ * a quelques millisecondes d'intervalle. Electron abandonne alors une
+ * des deux navigations (`did-fail-load` avec `errorCode -3`), et c'est
+ * en pratique celle du profil qui se perdait.
+ *
+ * Le defaut ne se voyait PAS en lancant League apres l'application :
+ * la fenetre avait eu le temps de charger. Il ne se voyait que dans le
+ * cas le plus courant -- le client deja ouvert.
+ */
+let premierChargementTermine = null;
+
+/**
+ * Journal de diagnostic.
+ *
+ * ⚠️ ECRIT DANS UN FICHIER, et pas seulement dans la console.
+ *
+ * Une application empaquetee n'a pas de console visible : `console.log`
+ * seul laissait l'utilisateur sans aucun moyen de dire POURQUOI la
+ * detection avait echoue. Le fichier vit a cote des donnees de
+ * l'application (`%APPDATA%/DRAFTELYX/draftelyx.log`) et se lit sans
+ * outil.
+ *
+ * ⚠️ Il n'est PAS envoye au site. Elargir `window.rift` changerait le
+ * contrat partage avec `lib/desktop/rift-bridge.ts` cote web, et
+ * casserait le pont de toute version deja installee.
+ *
+ * Aucune donnee personnelle n'y entre : un Riot ID et une region, que
+ * le joueur affiche lui-meme publiquement.
+ */
+const CHEMIN_JOURNAL = path.join(app.getPath("userData"), "draftelyx.log");
+const TAILLE_MAX_JOURNAL = 512 * 1024; // 512 Ko
+
+function journal(message) {
+  const ligne = `${new Date().toISOString()} ${message}
+`;
+  console.log(`[draftelyx] ${ligne.trim()}`);
+  try {
+    // Rotation simple : au-dela de 512 Ko on repart de zero. Sans cela
+    // le fichier grossirait indefiniment sur une machine allumee en
+    // permanence.
+    if (
+      fs.existsSync(CHEMIN_JOURNAL) &&
+      fs.statSync(CHEMIN_JOURNAL).size > TAILLE_MAX_JOURNAL
+    ) {
+      fs.writeFileSync(CHEMIN_JOURNAL, "");
+    }
+    fs.appendFileSync(CHEMIN_JOURNAL, ligne);
+  } catch {
+    // Un journal qui echoue ne doit jamais empecher l'application de
+    // fonctionner.
+  }
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -173,10 +236,23 @@ function createWindow() {
     },
   );
 
+  // ⚠️ La promesse est armee AVANT `loadURL`, sans quoi un chargement
+  // tres rapide pourrait se terminer avant qu'on l'ecoute.
+  premierChargementTermine = new Promise((resoudre) => {
+    mainWindow.webContents.once("did-finish-load", () => resoudre());
+    // Filet : si le chargement echoue (hors ligne), on ne bloque pas la
+    // navigation automatique indefiniment -- l'ecran « hors ligne »
+    // s'affiche, et une detection ulterieure pourra encore naviguer.
+    mainWindow.webContents.once("did-fail-load", (_e, code) => {
+      if (code !== -3) resoudre();
+    });
+  });
+
   mainWindow.loadURL(TARGET_URL);
 
   mainWindow.on("closed", () => {
     mainWindow = null;
+    premierChargementTermine = null;
   });
 }
 
@@ -212,14 +288,49 @@ function startLcu() {
 
   lcu.on("connected", (profile) => {
     lastLcuProfile = profile;
+    journal(
+      `client League detecte : ${profile.gameName}#${profile.tagLine} ` +
+        `(${profile.platform} -> /${profile.regionSlug})`,
+    );
     mainWindow?.webContents.send("rift:lcu-connected", profile);
-    if (!autoNavigatedOnce && mainWindow) {
-      autoNavigatedOnce = true;
-      mainWindow.loadURL(profileUrlFor(profile));
+
+    if (autoNavigatedOnce) {
+      journal("navigation automatique deja faite pour cette session");
+      return;
     }
+    if (!mainWindow) {
+      journal("aucune fenetre : navigation automatique abandonnee");
+      return;
+    }
+
+    autoNavigatedOnce = true;
+    const cible = profileUrlFor(profile);
+
+    // ⚠️ ATTENDRE le premier chargement. Sans cette attente, les deux
+    // `loadURL` -- accueil puis profil -- se chevauchent et Electron en
+    // abandonne un : voir la note sur `premierChargementTermine`.
+    Promise.resolve(premierChargementTermine)
+      .then(() => {
+        if (!mainWindow) return;
+        journal(`navigation automatique vers ${cible}`);
+        return mainWindow.loadURL(cible);
+      })
+      .catch((err) => {
+        // Une navigation abandonnee n'est pas une panne : l'utilisateur
+        // a pu cliquer ailleurs entre-temps.
+        journal(`navigation automatique echouee : ${err?.message || err}`);
+      });
+  });
+
+  lcu.on("debug", (message) => {
+    // ⚠️ Cet evenement etait emis par `lcu.js` et ECOUTE PAR PERSONNE.
+    // Toute la chaine de detection etait donc muette : une panne ne
+    // laissait aucune trace, nulle part.
+    journal(`lcu: ${message}`);
   });
 
   lcu.on("disconnected", () => {
+    journal("client League ferme");
     lastLcuProfile = null;
     lastChampSelect = null;
     autoNavigatedOnce = false;

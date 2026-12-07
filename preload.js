@@ -6,7 +6,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("rift", {
   isDesktop: true,
-  version: "1.2.0",
+  version: "1.2.1",
 
   lcu: {
     /** Returns the currently connected LoL profile, or null. */
