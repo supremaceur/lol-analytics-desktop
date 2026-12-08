@@ -99,7 +99,26 @@ function brancherMiseAJour(journal, fenetre) {
   });
 
   autoUpdater.on("update-not-available", (info) => {
-    journal(`maj: deja a jour (${info?.version || "?"})`);
+    // ⚠️ `info.version` est la version PUBLIEE, pas celle qui tourne.
+    //
+    // L'ancien message n'affichait que la premiere, ce qui se lisait
+    // « vous etes en 1.2.3 » alors que l'application tournait en 1.2.5 --
+    // observe le 8 decembre 2026, deux lignes apres un
+    // « version courante 1.2.5 » qui disait l'inverse.
+    //
+    // Les deux sont donc nommees. Quand la version locale est PLUS
+    // RECENTE que la publiee -- une installation manuelle, un build local
+    // non publie -- on le dit explicitement : c'est une situation
+    // normale, mais elle doit etre lisible plutot que deroutante.
+    const locale = app.getVersion();
+    const publiee = info?.version || "?";
+    if (publiee !== "?" && publiee !== locale) {
+      journal(
+        `maj: aucune mise a jour (locale ${locale}, publiee ${publiee} — build local non publie)`,
+      );
+      return;
+    }
+    journal(`maj: deja a jour (${locale})`);
   });
 
   autoUpdater.on("update-available", (info) => {

@@ -65,6 +65,15 @@ function profileUrlFor(profile) {
   return `${TARGET_URL}profile/${profile.regionSlug}/${handle}`;
 }
 
+/**
+ * La page du Draft Assistant.
+ *
+ * ⚠️ Elle ne porte AUCUN parametre de joueur : la session de champion
+ * select arrive par IPC, pas par l'URL. Y mettre un pseudo n'aurait
+ * servi a rien et aurait expose le Riot ID dans l'historique.
+ */
+const ASSISTANT_URL = `${TARGET_URL}assistant`;
+
 // Single-instance lock — launching the app twice just focuses the existing
 // window instead of spinning up a second Electron process.
 const gotLock = app.requestSingleInstanceLock();
@@ -92,6 +101,20 @@ let lastChampSelect = null;
 let lastGameflowPhase = null;
 /** Did we already auto-navigate for the current LCU session ? */
 let autoNavigatedOnce = false;
+/**
+ * Avons-nous deja navigue vers l'assistant pour CE champion select ?
+ *
+ * ⚠️ VERROU DISTINCT de `autoNavigatedOnce`, et remis a zero a la fin
+ * de chaque draft. Raison : `champ-select` est emis a CHAQUE
+ * changement (un ban, un hover, un pick), soit des dizaines de fois
+ * par draft. Sans verrou, chaque evenement relancerait un `loadURL`
+ * et la page se rechargerait en boucle, perdant l'etat a chaque fois.
+ *
+ * Il ne peut PAS etre fusionne avec `autoNavigatedOnce` : celui-ci ne
+ * doit partir qu'une fois par session de client, alors que celui-ci
+ * doit repartir a chaque nouveau draft.
+ */
+let navigueAssistantPourCeDraft = false;
 
 /**
  * Resolue quand la fenetre a FINI de charger l'accueil.
@@ -354,6 +377,7 @@ function startLcu() {
     // Inconnue, et non « None » : le client est ferme, on ne sait plus.
     lastGameflowPhase = null;
     autoNavigatedOnce = false;
+    navigueAssistantPourCeDraft = false;
     mainWindow?.webContents.send("rift:lcu-disconnected");
   });
 
@@ -423,10 +447,59 @@ function startLcu() {
       `champ select : phase=${phase} poste=${poste} picks=${picks}/5` +
         (livre ? "" : " ⚠️ NON LIVRE (pas de fenetre prete)"),
     );
+
+    // ==============================================================
+    // NAVIGATION VERS L'ASSISTANT -- AJOUTEE LE 8 DECEMBRE 2026
+    // ==============================================================
+    //
+    // Defaut rapporte par le proprietaire : « l'assistant n'a pas
+    // detecte en automatique le selec pick et est reste sur mon profil
+    // au lieu de m'emmener sur la page de l'assistant draft ».
+    //
+    // Cause : la SEULE navigation automatique etait accrochee a
+    // `connected` -- la detection du client League -- et verrouillee
+    // par `autoNavigatedOnce`. Elle partait donc une fois, vers le
+    // profil, et plus jamais. Le champion select, lui, ne declenchait
+    // AUCUNE navigation : l'overlay etait le seul rendu prevu.
+    //
+    // ⚠️ POURQUOI NE PAS SE FIER A L'OVERLAY SEUL. Il se superpose a la
+    // page courante ; s'il echoue a s'afficher, le joueur n'a plus
+    // rien. Une vraie page est un second chemin vers la meme
+    // information, qui ne depend d'aucune superposition.
+    if (navigueAssistantPourCeDraft) return;
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      journal("champ select : aucune fenetre, navigation assistant ignoree");
+      return;
+    }
+
+    navigueAssistantPourCeDraft = true;
+
+    // Meme precaution que pour le profil : attendre le premier
+    // chargement, sans quoi deux `loadURL` se chevauchent et Electron
+    // en abandonne un.
+    Promise.resolve(premierChargementTermine)
+      .then(() => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        journal(`navigation automatique vers ${ASSISTANT_URL}`);
+        return mainWindow.loadURL(ASSISTANT_URL);
+      })
+      .catch((err) => {
+        // ⚠️ On REARME le verrou : un echec ne doit pas condamner le
+        // reste du draft. Le prochain evenement -- un ban, un pick --
+        // reessaiera.
+        navigueAssistantPourCeDraft = false;
+        journal(`navigation assistant echouee : ${err?.message || err}`);
+      });
   });
 
   lcu.on("champ-select-end", () => {
     lastChampSelect = null;
+    // ⚠️ SANS CETTE REMISE A ZERO, la navigation vers l'assistant
+    // n'aurait lieu qu'au PREMIER draft suivant le lancement de
+    // l'application : tous les suivants resteraient sur la page
+    // courante. Le verrou protege d'une boucle pendant un draft, il
+    // ne doit pas survivre a sa fin.
+    navigueAssistantPourCeDraft = false;
     const livre = envoyerAuRenderer("rift:champ-select-end");
     journal(`champ select termine${livre ? "" : " ⚠️ NON LIVRE"}`);
   });
