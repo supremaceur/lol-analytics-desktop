@@ -89,6 +89,15 @@ class LcuConnector extends EventEmitter {
     this.wsReconnectTimer = null;
     /** Currently known champ select session (null when none). */
     this.lastChampSelect = null;
+    /**
+     * Derniere phase de jeu connue (`null` tant qu'on n'a rien vu).
+     *
+     * ⚠️ `null` et `"None"` ne veulent PAS dire la meme chose : `null`
+     * signifie « on ne sait pas encore », `"None"` signifie « le client
+     * dit explicitement qu'il n'y a pas de partie ». Confondre les deux
+     * ferait affirmer « pas en partie » sans preuve.
+     */
+    this.lastGameflowPhase = null;
   }
 
   start() {
@@ -314,6 +323,11 @@ class LcuConnector extends EventEmitter {
       // Push an initial snapshot if a champ select is already active when
       // we (re)connect mid-session.
       void this.fetchChampSelectSnapshot();
+      // Meme raison pour la phase de jeu : le WebSocket ne rejoue PAS les
+      // transitions passees. Sans cette lecture, se brancher pendant une
+      // partie en cours laissait la phase inconnue jusqu'a la fin de
+      // celle-ci.
+      void this.fetchGameflowPhase();
     });
 
     ws.on("message", (raw) => {
@@ -334,6 +348,7 @@ class LcuConnector extends EventEmitter {
         const phase = typeof payload.data === "string"
           ? payload.data.replace(/"/g, "")
           : null;
+        this.lastGameflowPhase = phase;
         this.emit("gameflow-phase", phase);
         // When leaving champ select, push a clean end event.
         if (phase && phase !== "ChampSelect" && this.lastChampSelect) {
@@ -371,6 +386,9 @@ class LcuConnector extends EventEmitter {
       this.ws = null;
     }
     this.lastChampSelect = null;
+    // ⚠️ La phase redevient INCONNUE, pas « None » : le client est parti,
+    // on ne sait plus ou en est le joueur.
+    this.lastGameflowPhase = null;
   }
 
   wsSend(payload) {
@@ -415,6 +433,41 @@ class LcuConnector extends EventEmitter {
       }
     } catch {
       // No active champ select — silent.
+    }
+  }
+
+  /**
+   * Lit la phase de jeu courante directement, sans attendre une transition.
+   *
+   * ============================================================
+   * POURQUOI CETTE LECTURE EST NECESSAIRE
+   * ============================================================
+   *
+   * Le WebSocket ne notifie que les CHANGEMENTS. Un client deja en partie
+   * quand l'application demarre -- ou quand le WebSocket se reconnecte --
+   * n'emettra donc plus rien jusqu'a la fin de la partie.
+   *
+   * `/lol-gameflow/v1/gameflow-phase` rend l'etat courant a la demande.
+   * C'est le pendant de `fetchChampSelectSnapshot`, qui comblait deja ce
+   * trou pour la selection des champions.
+   *
+   * Rend la phase, ou `null` si elle n'a pas pu etre lue.
+   */
+  async fetchGameflowPhase() {
+    try {
+      const data = await this.lcuRequest("/lol-gameflow/v1/gameflow-phase");
+      // Le point d'entree rend une chaine JSON, soit `"InProgress"`.
+      const phase = typeof data === "string" ? data.replace(/"/g, "") : null;
+      if (!phase) return null;
+      const changement = phase !== this.lastGameflowPhase;
+      this.lastGameflowPhase = phase;
+      // N'emettre que sur changement reel : relire la meme phase a chaque
+      // reconnexion du WebSocket produirait des evenements en double.
+      if (changement) this.emit("gameflow-phase", phase);
+      return phase;
+    } catch (err) {
+      this.emit("debug", `gameflow-phase indisponible: ${err?.message || err}`);
+      return null;
     }
   }
 

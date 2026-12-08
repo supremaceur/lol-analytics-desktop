@@ -88,6 +88,8 @@ let lcu = null;
 let lastLcuProfile = null;
 /** Last seen champ select snapshot (so the renderer can ask "what's active right now ?"). */
 let lastChampSelect = null;
+/** Derniere phase de jeu connue. `null` = inconnue (voir `lcu.js`). */
+let lastGameflowPhase = null;
 /** Did we already auto-navigate for the current LCU session ? */
 let autoNavigatedOnce = false;
 
@@ -349,6 +351,8 @@ function startLcu() {
     journal("client League ferme");
     lastLcuProfile = null;
     lastChampSelect = null;
+    // Inconnue, et non « None » : le client est ferme, on ne sait plus.
+    lastGameflowPhase = null;
     autoNavigatedOnce = false;
     mainWindow?.webContents.send("rift:lcu-disconnected");
   });
@@ -428,6 +432,7 @@ function startLcu() {
   });
 
   lcu.on("gameflow-phase", (phase) => {
+    lastGameflowPhase = phase;
     const livre = envoyerAuRenderer("rift:gameflow-phase", phase);
     // `InProgress` est LA phase qui dit « la partie a commence ». C'est
     // l'evenement dont l'absence etait invisible : on le marque pour
@@ -444,6 +449,24 @@ function startLcu() {
 
 ipcMain.handle("rift:get-lcu-profile", () => lastLcuProfile);
 ipcMain.handle("rift:get-champ-select", () => lastChampSelect);
+/**
+ * Phase de jeu courante, a la demande.
+ *
+ * ⚠️ AJOUTE LE 8 DECEMBRE 2026. Le pont n'exposait AUCUN moyen de
+ * demander la phase : seules les transitions etaient diffusees. Une page
+ * chargee pendant une partie deja en cours restait donc sans information
+ * jusqu'a la fin de cette partie.
+ *
+ * On relit le LCU plutot que de rendre la valeur memorisee : si le
+ * WebSocket a manque une transition, la memoire est perimee alors que
+ * le client, lui, connait la verite. Le repli sur `lastGameflowPhase`
+ * couvre le cas ou la lecture echoue.
+ */
+ipcMain.handle("rift:get-gameflow-phase", async () => {
+  if (!lcu) return null;
+  const lue = await lcu.fetchGameflowPhase();
+  return lue ?? lastGameflowPhase;
+});
 
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();

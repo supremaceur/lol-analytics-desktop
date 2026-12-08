@@ -6,7 +6,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("rift", {
   isDesktop: true,
-  version: "1.2.1",
+  version: "1.2.5",
 
   lcu: {
     /** Returns the currently connected LoL profile, or null. */
@@ -14,6 +14,20 @@ contextBridge.exposeInMainWorld("rift", {
 
     /** Returns the active champ select snapshot, or null if none. */
     getChampSelect: () => ipcRenderer.invoke("rift:get-champ-select"),
+
+    /**
+     * Phase de jeu courante, lue a la demande.
+     *
+     * ⚠️ AJOUTE LE 8 DECEMBRE 2026. `onGameflowPhase` ne diffuse que les
+     * TRANSITIONS : une page chargee pendant une partie deja en cours
+     * n'apprenait rien jusqu'a la fin de celle-ci. C'est le pendant de
+     * `getChampSelect`, qui comblait deja ce trou pour la draft.
+     *
+     * Rend `null` si la phase n'a pas pu etre lue -- « on ne sait pas »,
+     * a ne pas confondre avec `"None"` qui signifie « pas de partie ».
+     * @returns {Promise<string | null>}
+     */
+    getGameflowPhase: () => ipcRenderer.invoke("rift:get-gameflow-phase"),
 
     /**
      * Subscribe to LCU connect events. Returns an unsubscribe function.
