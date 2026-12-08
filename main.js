@@ -353,18 +353,90 @@ function startLcu() {
     mainWindow?.webContents.send("rift:lcu-disconnected");
   });
 
+  // ==================================================================
+  // EVENEMENTS DE PARTIE -- JOURNALISES DEPUIS LE 8 DECEMBRE 2026
+  // ==================================================================
+  //
+  // ⚠️ DEFAUT DIAGNOSTIQUE CORRIGE ICI. Ces trois branches etaient les
+  // SEULES a ne rien journaliser : `connected`, `debug` et
+  // `disconnected` ecrivaient dans le journal, les evenements de partie
+  // non.
+  //
+  // Consequence mesuree le 7 decembre 2026 : le proprietaire lance une
+  // partie, l'application ne reagit pas, et le journal ne contient
+  // AUCUNE trace -- ni succes, ni echec. Impossible de distinguer
+  // « l'evenement n'est jamais arrive » de « il est arrive et la page
+  // ne l'a pas traite ». Le diagnostic etait donc impossible, et toute
+  // correction aurait repose sur une hypothese.
+  //
+  // C'est le meme defaut que celui corrige pour `debug` juste au-dessus
+  // -- emis, mais ecoute par personne -- un cran plus loin dans la
+  // chaine.
+  //
+  // ------------------------------------------------------------------
+  // POURQUOI JOURNALISER L'ECHEC DE LIVRAISON, ET PAS SEULEMENT L'ENVOI
+  // ------------------------------------------------------------------
+  //
+  // `mainWindow?.webContents.send()` ne rend RIEN et ne jette RIEN. Si
+  // la fenetre est absente, detruite, ou en cours de navigation, le
+  // message part dans le vide sans un mot. Or l'application navigue
+  // automatiquement vers le profil quelques secondes apres la
+  // detection du client : un champ select qui tombe pendant cette
+  // fenetre est perdu, en silence.
+  //
+  // `envoyerAuRenderer` rend donc un booleen, et le journal dit
+  // laquelle des deux choses s'est produite. Sans cette distinction,
+  // les deux pannes se ressemblent dans le journal.
+  const envoyerAuRenderer = (canal, charge) => {
+    const fenetre = mainWindow;
+    if (!fenetre || fenetre.isDestroyed()) return false;
+    const contenu = fenetre.webContents;
+    if (!contenu || contenu.isDestroyed()) return false;
+    try {
+      // `isLoading()` n'est PAS une garantie de livraison : le canal est
+      // pret des que le preload a tourne. On ne bloque donc pas
+      // l'envoi, on le signale -- un faux negatif couterait un
+      // evenement, ce qui est pire qu'une ligne de journal en trop.
+      contenu.send(canal, charge);
+      return true;
+    } catch (err) {
+      journal(`envoi ${canal} echoue : ${err?.message || err}`);
+      return false;
+    }
+  };
+
   lcu.on("champ-select", (session) => {
     lastChampSelect = session;
-    mainWindow?.webContents.send("rift:champ-select", session);
+    // On journalise la FORME, pas le contenu : le poste assigne et le
+    // nombre de picks suffisent au diagnostic. Les `puuid` et
+    // `summonerId` des neuf autres joueurs n'ont rien a faire dans un
+    // journal -- ce sont des donnees personnelles de tiers.
+    const poste = session?.me?.assignedPosition || "non-assigne";
+    const picks = (session?.myTeam || []).filter((p) => p.championId > 0).length;
+    const phase = session?.phase || "?";
+    const livre = envoyerAuRenderer("rift:champ-select", session);
+    journal(
+      `champ select : phase=${phase} poste=${poste} picks=${picks}/5` +
+        (livre ? "" : " ⚠️ NON LIVRE (pas de fenetre prete)"),
+    );
   });
 
   lcu.on("champ-select-end", () => {
     lastChampSelect = null;
-    mainWindow?.webContents.send("rift:champ-select-end");
+    const livre = envoyerAuRenderer("rift:champ-select-end");
+    journal(`champ select termine${livre ? "" : " ⚠️ NON LIVRE"}`);
   });
 
   lcu.on("gameflow-phase", (phase) => {
-    mainWindow?.webContents.send("rift:gameflow-phase", phase);
+    const livre = envoyerAuRenderer("rift:gameflow-phase", phase);
+    // `InProgress` est LA phase qui dit « la partie a commence ». C'est
+    // l'evenement dont l'absence etait invisible : on le marque pour
+    // qu'un `grep InProgress` sur le journal reponde en une commande.
+    const marque = phase === "InProgress" ? " [PARTIE EN COURS]" : "";
+    journal(
+      `phase de jeu : ${phase ?? "inconnue"}${marque}` +
+        (livre ? "" : " ⚠️ NON LIVRE (pas de fenetre prete)"),
+    );
   });
 
   lcu.start();
