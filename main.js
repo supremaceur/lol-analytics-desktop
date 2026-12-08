@@ -74,6 +74,31 @@ function profileUrlFor(profile) {
  */
 const ASSISTANT_URL = `${TARGET_URL}assistant`;
 
+/**
+ * La page du mode live.
+ *
+ * ⚠️ Comme `ASSISTANT_URL`, elle ne porte AUCUN parametre de joueur :
+ * la page resout l'identite par le pont LCU. Y mettre un Riot ID
+ * l'exposerait dans l'historique de navigation sans rien apporter.
+ */
+const LIVE_URL = `${TARGET_URL}live`;
+
+/**
+ * Phases pendant lesquelles le joueur est EN PARTIE.
+ *
+ * ⚠️ MIROIR DELIBERE de `PHASES_EN_PARTIE` dans
+ * `hooks/use-desktop-gameflow.ts` du depot web. Les deux listes
+ * doivent rester identiques : si l'une considere `Reconnect` comme une
+ * partie et l'autre non, l'application navigue vers un ecran qui
+ * affiche « en attente d'une partie ».
+ *
+ * `Reconnect` en fait partie, et c'est voulu : un joueur qui a perdu
+ * la connexion est toujours dans sa partie. `GameStart` aussi -- la
+ * partie est lancee, le chargement n'est pas termine, et c'est le bon
+ * moment pour preparer l'ecran plutot qu'apres.
+ */
+const PHASES_EN_PARTIE = new Set(["GameStart", "InProgress", "Reconnect"]);
+
 // Single-instance lock — launching the app twice just focuses the existing
 // window instead of spinning up a second Electron process.
 const gotLock = app.requestSingleInstanceLock();
@@ -115,6 +140,25 @@ let autoNavigatedOnce = false;
  * doit repartir a chaque nouveau draft.
  */
 let navigueAssistantPourCeDraft = false;
+
+/**
+ * Avons-nous deja navigue vers le mode live pour CETTE partie ?
+ *
+ * ⚠️ TROISIEME VERROU, ET IL EN FAUT UN TROISIEME. `gameflow-phase`
+ * n'est pas emis une fois par partie : le LCU renvoie la phase a
+ * chaque transition, et `InProgress` peut revenir -- notamment apres
+ * un `Reconnect`. Sans verrou, chaque reemission rechargerait la page
+ * et effacerait la grille affichee.
+ *
+ * Il ne peut etre fusionne ni avec `autoNavigatedOnce` (une fois par
+ * session de client) ni avec `navigueAssistantPourCeDraft` (une fois
+ * par draft) : une session de client contient plusieurs parties, et un
+ * draft precede la partie qu'il prepare.
+ *
+ * Remis a zero quand la phase quitte l'ensemble des phases de jeu,
+ * c'est-a-dire quand la partie est terminee.
+ */
+let navigueLivePourCettePartie = false;
 
 /**
  * Resolue quand la fenetre a FINI de charger l'accueil.
@@ -467,6 +511,23 @@ function startLcu() {
     // rien. Une vraie page est un second chemin vers la meme
     // information, qui ne depend d'aucune superposition.
     if (navigueAssistantPourCeDraft) return;
+
+    // ⚠️ LA PARTIE PRIME SUR LE DRAFT. `champ-select` peut arriver
+    // APRES `GameStart` : le LCU emet parfois un dernier instantane de
+    // session une fois la partie lancee, et `champ-select-end` vient
+    // de rearmer le verrou ci-dessus. Sans ce garde, cet evenement
+    // tardif renaviguerait vers l'assistant et ANNULERAIT la bascule
+    // vers le mode live -- exactement le defaut qu'on corrige.
+    //
+    // L'assistant ne sert plus a rien une fois les champions
+    // verrouilles : aucun pick n'est plus possible.
+    if (PHASES_EN_PARTIE.has(lastGameflowPhase)) {
+      journal(
+        `champ select ignore : partie deja en cours (${lastGameflowPhase})`,
+      );
+      return;
+    }
+
     if (!mainWindow || mainWindow.isDestroyed()) {
       journal("champ select : aucune fenetre, navigation assistant ignoree");
       return;
@@ -515,6 +576,56 @@ function startLcu() {
       `phase de jeu : ${phase ?? "inconnue"}${marque}` +
         (livre ? "" : " ⚠️ NON LIVRE (pas de fenetre prete)"),
     );
+
+    // ==============================================================
+    // NAVIGATION VERS LE MODE LIVE -- AJOUTEE LE 8 DECEMBRE 2026
+    // ==============================================================
+    //
+    // Defaut rapporte par le proprietaire : « pas pour le live ou du
+    // moins pas de bascule automatique vers l'assistant live ».
+    //
+    // Cause : ce gestionnaire JOURNALISAIT la phase et la diffusait au
+    // renderer, mais ne NAVIGUAIT jamais. La seule navigation
+    // automatique etait celle du champion select, ajoutee le meme
+    // jour. L'application restait donc sur l'assistant de draft
+    // pendant toute la partie -- un ecran qui ne sert plus a rien une
+    // fois les champions verrouilles.
+    //
+    // ⚠️ Le correctif ne se limitait PAS a ce fichier : il n'existait
+    // aucune page vers laquelle naviguer. `/live` a ete creee avec lui.
+    if (!PHASES_EN_PARTIE.has(phase)) {
+      // ⚠️ REMISE A ZERO ICI, et non sur une phase precise. Les phases
+      // de fin sont multiples (`WaitingForStats`, `PreEndOfGame`,
+      // `EndOfGame`, `None`, `Lobby`...) et Riot en ajoute. Tester
+      // leur absence de l'ensemble des phases de jeu couvre les
+      // futures sans avoir a les enumerer.
+      navigueLivePourCettePartie = false;
+      return;
+    }
+
+    if (navigueLivePourCettePartie) return;
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      journal("partie en cours : aucune fenetre, navigation live ignoree");
+      return;
+    }
+
+    navigueLivePourCettePartie = true;
+
+    // Meme precaution que pour l'assistant : attendre le premier
+    // chargement, sans quoi deux `loadURL` se chevauchent et Electron
+    // en abandonne un (`did-fail-load`, code -3).
+    Promise.resolve(premierChargementTermine)
+      .then(() => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        journal(`navigation automatique vers ${LIVE_URL}`);
+        return mainWindow.loadURL(LIVE_URL);
+      })
+      .catch((err) => {
+        // ⚠️ On REARME le verrou : un echec ne doit pas condamner toute
+        // la partie. La prochaine transition de phase reessaiera.
+        navigueLivePourCettePartie = false;
+        journal(`navigation live echouee : ${err?.message || err}`);
+      });
   });
 
   lcu.start();
