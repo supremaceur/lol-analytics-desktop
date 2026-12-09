@@ -103,19 +103,22 @@ function creerSurveillance(dependances) {
 
     const nouveaux = pids.filter((pid) => !connus.has(pid));
     if (nouveaux.length > 0) {
-      let chemins = null;
+      let chemins;
       try {
         chemins = await lireChemins(nouveaux);
       } catch (erreur) {
-        // Pas de mise en memoire : on reessaiera a l'observation suivante.
+        // ⚠️ Observation MANQUEE, et non « aucun jeu ». Un processus
+        // qu'on n'a pas pu identifier n'est pas un processus absent :
+        // le compter comme tel fermait la session d'un jeu qui venait
+        // de redemarrer (relecture du 9 decembre 2026). Rien n'est mis
+        // en memoire : on reessaiera a l'observation suivante.
         journal(`chemins illisibles : ${erreur?.message || erreur}`);
+        return { manquee: true, evenements: [] };
       }
-      if (chemins) {
-        for (const pid of nouveaux) {
-          // Absent de la reponse : le processus a disparu entre les deux
-          // appels. On ne retient rien.
-          if (chemins.has(pid)) connus.set(pid, decrire(pid, chemins.get(pid)));
-        }
+      for (const pid of nouveaux) {
+        // Absent de la reponse : le processus a disparu entre les deux
+        // appels. On ne retient rien.
+        if (chemins.has(pid)) connus.set(pid, decrire(pid, chemins.get(pid)));
       }
     }
 

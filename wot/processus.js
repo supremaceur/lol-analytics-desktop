@@ -75,7 +75,12 @@ function argumentsLectureChemins(pids) {
     "-NoProfile",
     "-NonInteractive",
     "-Command",
-    `Get-CimInstance Win32_Process -Filter '${filtre}' | ` +
+    // ⚠️ Sans cela, PowerShell 5 ecrit dans la page de code de la
+    // console (850 sur un Windows francais) et Node lit de l'UTF-8 : un
+    // dossier « Jeux Ete » accentue devenait illisible, et le jeu
+    // n'etait jamais reconnu.
+    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
+      `Get-CimInstance Win32_Process -Filter '${filtre}' | ` +
       "Select-Object ProcessId,ExecutablePath | ConvertTo-Json -Compress",
   ];
 }

@@ -30,7 +30,7 @@ const { installationsDuGameCenter } = require("./installation");
 const { creerJournal } = require("./journal");
 const { FICHIERS, commandeApplication, environnement } = require("./lancement");
 const { ARGUMENTS_TASKLIST, analyserChemins, analyserTasklist, argumentsLectureChemins } = require("./processus");
-const { lireReglages } = require("./reglages");
+const { creerLecteurReglages } = require("./reglages");
 const { creerSurveillance } = require("./surveillance");
 
 const INTERVALLE_PAR_DEFAUT_MS = 5000;
@@ -62,6 +62,15 @@ function lireArguments(argv) {
     intervalle,
   };
 }
+
+// Chemins complets : un executable du meme nom pose dans le dossier
+// courant ne doit pas pouvoir prendre leur place.
+const DOSSIER_SYSTEME = path.join(process.env.SystemRoot || process.env.windir || "C:\\Windows", "System32");
+const TASKLIST = path.join(DOSSIER_SYSTEME, "tasklist.exe");
+const POWERSHELL = path.join(DOSSIER_SYSTEME, "WindowsPowerShell", "v1.0", "powershell.exe");
+
+/** Reglages illisibles sans jamais avoir ete lus : au-dela, l'agent renonce. */
+const LECTURES_MANQUEES_MAX = 12;
 
 function executer(commande, args, delai) {
   return new Promise((resoudre, rejeter) => {
@@ -102,13 +111,15 @@ function demarrer(argv) {
   const clients = new Set();
   let minuterie = null;
   let enCours = false;
+  const lireLesReglages = creerLecteurReglages(cheminReglages);
+  let lecturesManquees = 0;
 
   const surveillance = creerSurveillance({
-    listerPids: async () => analyserTasklist(await executer("tasklist", ARGUMENTS_TASKLIST, DELAI_TASKLIST_MS)),
+    listerPids: async () => analyserTasklist(await executer(TASKLIST, ARGUMENTS_TASKLIST, DELAI_TASKLIST_MS)),
     lireChemins: async (pids) => {
       const args = argumentsLectureChemins(pids);
       if (!args) return new Map();
-      return analyserChemins(await executer("powershell", args, DELAI_CHEMINS_MS));
+      return analyserChemins(await executer(POWERSHELL, args, DELAI_CHEMINS_MS));
     },
     journal,
   });
@@ -180,7 +191,15 @@ function demarrer(argv) {
     if (enCours) return;
     enCours = true;
     try {
-      const reglages = lireReglages(cheminReglages);
+      const reglages = lireLesReglages();
+      if (!reglages) {
+        // Illisibles, et jamais lus : on patiente au lieu de conclure
+        // que la surveillance est coupee.
+        lecturesManquees += 1;
+        if (lecturesManquees > LECTURES_MANQUEES_MAX) arreter("reglages illisibles");
+        return;
+      }
+      lecturesManquees = 0;
       if (!reglages.surveillance) {
         arreter("surveillance coupee dans les reglages");
         return;
@@ -208,6 +227,7 @@ function demarrer(argv) {
     // Le nom est deja pris : un agent tourne. C'est le verrou
     // d'instance unique, pas une panne.
     if (erreur.code === "EADDRINUSE") {
+      journal("un agent tourne deja : celui-ci se retire");
       process.exit(0);
       return;
     }

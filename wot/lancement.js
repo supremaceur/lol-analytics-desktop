@@ -107,7 +107,9 @@ function commandeApplication({ executable, dossierApplication, reduite }) {
  * @returns {{ openAtLogin: boolean, path: string, args: string[] }}
  */
 function demarrageWindows({ reglages, executable, dossierApplication }) {
-  const args = dossierApplication ? [dossierApplication, DRAPEAU_AGENT] : [DRAPEAU_AGENT];
+  // Windows recopie ces arguments tels quels dans la commande de
+  // demarrage : un chemin doit y etre entre guillemets.
+  const args = dossierApplication ? [`"${dossierApplication}"`, DRAPEAU_AGENT] : [DRAPEAU_AGENT];
   return {
     openAtLogin: reglages.surveillance === true && reglages.agentAuDemarrage === true,
     path: executable,

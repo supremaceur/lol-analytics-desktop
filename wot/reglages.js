@@ -15,7 +15,7 @@
 // une entree externe. Toute cle inconnue est refusee, toute valeur d'un
 // autre type aussi. On ne recopie jamais un objet recu tel quel.
 
-const { lireJson, ecrireJson } = require("./fichier-json");
+const { ecrireJson, lireJson, lireJsonDetaille } = require("./fichier-json");
 
 const VERSION_REGLAGES = 1;
 
@@ -114,6 +114,26 @@ function lireReglages(chemin) {
 }
 
 /**
+ * Lecteur qui se souvient de la derniere lecture reussie.
+ *
+ * Fichier illisible : il rend les derniers reglages connus, et `null`
+ * s'il n'en a jamais lu. Fichier absent : les valeurs par defaut.
+ *
+ * @param {string} chemin
+ * @returns {() => ReglagesWot | null}
+ */
+function creerLecteurReglages(chemin) {
+  /** @type {ReglagesWot | null} */
+  let derniers = null;
+  return () => {
+    const lecture = lireJsonDetaille(chemin);
+    if (lecture.etat === "illisible") return derniers;
+    derniers = normaliserReglages(lecture.etat === "lu" ? lecture.valeur : null);
+    return derniers;
+  };
+}
+
+/**
  * @param {string} chemin
  * @param {ReglagesWot} reglages
  * @returns {void}
@@ -127,6 +147,7 @@ module.exports = {
   REGLAGES_PAR_DEFAUT,
   VERSION_REGLAGES,
   appliquerModification,
+  creerLecteurReglages,
   ecrireReglages,
   lireReglages,
   normaliserReglages,

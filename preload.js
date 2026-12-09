@@ -105,6 +105,12 @@ contextBridge.exposeInMainWorld("rift", {
     modifierReglages: (modification) => ipcRenderer.invoke("rift:wot-modifier-reglages", modification),
 
     /**
+     * Efface l'historique local des sessions.
+     * @returns {Promise<{ok: true, instantane: object} | {ok: false, motif: string}>}
+     */
+    effacerSessions: () => ipcRenderer.invoke("rift:wot-effacer-sessions"),
+
+    /**
      * S'abonne aux changements d'etat. Rend une fonction de desabonnement.
      * @param {(instantane: object) => void} cb
      */

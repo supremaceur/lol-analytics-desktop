@@ -186,3 +186,20 @@ test("le journal ne contient aucun chemin", async () => {
   assert.equal(poste.lignes.length, 3);
   for (const ligne of poste.lignes) assert.doesNotMatch(ligne, /[A-Za-z]:\\|\\\\/);
 });
+
+test("CAS : le jeu redemarre et ses chemins sont illisibles — la session ne se ferme pas", async () => {
+  const poste = fauxPoste();
+  poste.processus.set(100, JEU);
+  await poste.observer();
+  poste.processus.delete(100);
+  poste.processus.set(204, JEU);
+  poste.cheminsEnPanne = true;
+
+  const pendant = [await poste.observer(), await poste.observer(), await poste.observer(), await poste.observer()];
+  poste.cheminsEnPanne = false;
+  const apres = await poste.observer();
+
+  assert.ok(pendant.every((r) => r.manquee && r.evenements.length === 0));
+  assert.equal(poste.etat().phase, "present");
+  assert.deepEqual(apres.evenements.map((e) => e.type), ["jeu-redemarre"]);
+});

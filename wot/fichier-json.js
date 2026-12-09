@@ -21,17 +21,34 @@ const path = require("node:path");
 const TAILLE_MAX_OCTETS = 256 * 1024;
 
 /**
+ * Lecture qui distingue « absent » de « illisible ».
+ *
+ * ⚠️ La difference compte. Un fichier ABSENT veut dire « rien n'a ete
+ * regle » : les valeurs par defaut s'appliquent. Un fichier ILLISIBLE
+ * peut l'etre pour un instant seulement (antivirus, ecriture en cours
+ * par l'autre processus) : en conclure « surveillance coupee » arretait
+ * l'agent pour de bon. Constate a la relecture du 9 decembre 2026.
+ *
+ * @param {string} chemin
+ * @returns {{ etat: "lu", valeur: unknown } | { etat: "absent" } | { etat: "illisible" }}
+ */
+function lireJsonDetaille(chemin) {
+  try {
+    if (fs.statSync(chemin).size > TAILLE_MAX_OCTETS) return { etat: "illisible" };
+    return { etat: "lu", valeur: JSON.parse(fs.readFileSync(chemin, "utf8")) };
+  } catch (erreur) {
+    return { etat: erreur?.code === "ENOENT" ? "absent" : "illisible" };
+  }
+}
+
+/**
  * @param {string} chemin
  * @returns {unknown | null} le contenu decode, ou `null` s'il est absent
  *   ou inutilisable
  */
 function lireJson(chemin) {
-  try {
-    if (fs.statSync(chemin).size > TAILLE_MAX_OCTETS) return null;
-    return JSON.parse(fs.readFileSync(chemin, "utf8"));
-  } catch {
-    return null;
-  }
+  const lecture = lireJsonDetaille(chemin);
+  return lecture.etat === "lu" ? lecture.valeur : null;
 }
 
 /**
@@ -55,4 +72,4 @@ function ecrireJson(chemin, valeur) {
   }
 }
 
-module.exports = { lireJson, ecrireJson, TAILLE_MAX_OCTETS };
+module.exports = { lireJson, lireJsonDetaille, ecrireJson, TAILLE_MAX_OCTETS };

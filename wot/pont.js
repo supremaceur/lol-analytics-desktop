@@ -22,13 +22,20 @@ const path = require("node:path");
 
 const { creerLecteur, nomDuCanal } = require("./canal");
 const { actionSurChangement, instantane, origineAutorisee } = require("./decisions");
-const { lireHistorique } = require("./historique");
+const { ecrireHistorique, lireHistorique } = require("./historique");
 const { installationsDuGameCenter } = require("./installation");
 const { FICHIERS, commandeAgent, demarrageWindows, environnement, lireDrapeaux } = require("./lancement");
-const { appliquerModification, ecrireReglages, lireReglages } = require("./reglages");
+const { lireJsonDetaille } = require("./fichier-json");
+const { appliquerModification, creerLecteurReglages, ecrireReglages, normaliserReglages } = require("./reglages");
 
 /** Entre deux tentatives de connexion a l'agent. */
 const REESSAI_MS = 10000;
+/**
+ * Entre deux lancements de l'agent par l'application. Un agent qui
+ * plante juste apres avoir accepte la connexion ne doit pas etre relance
+ * en boucle.
+ */
+const DELAI_ENTRE_LANCEMENTS_MS = 30000;
 /** Laisse a l'agent fraichement lance le temps d'ouvrir son canal. */
 const DELAI_APRES_LANCEMENT_MS = 1500;
 
@@ -67,9 +74,14 @@ function lancerAgent(app, journal) {
  */
 function relayerAgent(app) {
   if (!lireDrapeaux(process.argv).agent) return false;
-  if (lireReglages(path.join(app.getPath("userData"), FICHIERS.reglages)).surveillance) {
-    lancerAgent(app, () => {});
-  }
+  const lecture = lireJsonDetaille(path.join(app.getPath("userData"), FICHIERS.reglages));
+  // Illisible a cet instant (antivirus, ecriture en cours) : l'agent est
+  // lance quand meme. Il relira le fichier et s'arretera de lui-meme si
+  // la surveillance est coupee.
+  const voulu =
+    lecture.etat === "illisible" ||
+    (lecture.etat === "lu" && normaliserReglages(lecture.valeur).surveillance);
+  if (voulu) lancerAgent(app, () => {});
   app.exit(0);
   return true;
 }
@@ -90,19 +102,30 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
   const cheminHistorique = path.join(donnees, FICHIERS.historique);
   const ouverteParLAgent = lireDrapeaux(process.argv).sectionWot;
 
+  const lecteur = creerLecteurReglages(cheminReglages);
+  /** Jamais `null` : illisibles et jamais lus, ce sont les valeurs par defaut. */
+  const reglagesActuels = () => lecteur() ?? normaliserReglages(null);
+
   /** Dernier etat annonce par l'agent ; `null` tant qu'il est injoignable. */
   let etatAgent = null;
+  /**
+   * Dernier etat du JEU connu, garde a travers les coupures du canal.
+   *
+   * ⚠️ Sans lui, chaque reconnexion a l'agent ressemblait a un jeu qui
+   * vient de demarrer : la fenetre revenait devant la partie en cours.
+   */
+  let dernierJeuConnu = null;
   let connexion = null;
   let reessai = null;
-  let agentLanceParNous = false;
+  let dernierLancement = 0;
 
   const photographier = () =>
     instantane({
-      reglages: lireReglages(cheminReglages),
+      reglages: reglagesActuels(),
       etatAgent,
       installations: installationsDuGameCenter(),
       sessions: lireHistorique(cheminHistorique),
-      demarrageWindows: app.getLoginItemSettings(inscription(lireReglages(cheminReglages))).openAtLogin,
+      demarrageWindows: app.getLoginItemSettings(inscription(reglagesActuels())).openAtLogin,
     });
 
   function inscription(reglages) {
@@ -149,9 +172,10 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
   }
 
   function surEtat(etat) {
-    const avant = etatAgent ? etatAgent.jeu : null;
+    const avant = etatAgent ? etatAgent.jeu : dernierJeuConnu;
     etatAgent = etat;
-    const reglages = lireReglages(cheminReglages);
+    dernierJeuConnu = etat.jeu;
+    const reglages = reglagesActuels();
     // Lancee par l'agent, l'application est DEJA en route vers l'ecran :
     // le premier etat recu ne doit pas declencher une seconde navigation.
     const action = avant === null && ouverteParLAgent
@@ -177,13 +201,10 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
 
   function rejoindreAgent() {
     if (connexion) return;
-    if (!lireReglages(cheminReglages).surveillance) return;
+    if (!reglagesActuels().surveillance) return;
     const tentative = net.connect(nomDuCanal(donnees));
     connexion = tentative;
-    tentative.on("connect", () => {
-      agentLanceParNous = false;
-      journal("wot: agent joint");
-    });
+    tentative.on("connect", () => journal("wot: agent joint"));
     tentative.on("data", creerLecteur(surEtat));
     tentative.on("error", () => {});
     tentative.on("close", (avecErreur) => {
@@ -194,13 +215,12 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
         journal("wot: agent perdu");
         prevenirLaPage();
       }
-      if (!lireReglages(cheminReglages).surveillance) return;
+      if (!reglagesActuels().surveillance) return;
       // Injoignable alors qu'il devrait tourner : jamais lance, ou
-      // plante. On le lance UNE fois, puis on se contente de reessayer —
-      // sans cela un agent qui plante au demarrage serait relance en
-      // boucle.
-      if (avecErreur && !agentLanceParNous) {
-        agentLanceParNous = true;
+      // plante. On le lance, mais pas plus d'une fois par periode : un
+      // agent qui plante au demarrage serait sinon relance en boucle.
+      if (avecErreur && Date.now() - dernierLancement > DELAI_ENTRE_LANCEMENTS_MS) {
+        dernierLancement = Date.now();
         lancerAgent(app, journal);
         setTimeout(rejoindreAgent, DELAI_APRES_LANCEMENT_MS).unref?.();
         return;
@@ -231,7 +251,7 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
 
   ipcMain.handle("rift:wot-modifier-reglages", (evenement, modification) => {
     if (!appelAutorise(evenement)) return { ok: false, motif: "origine-refusee" };
-    const resultat = appliquerModification(lireReglages(cheminReglages), modification);
+    const resultat = appliquerModification(reglagesActuels(), modification);
     if (!resultat.ok) return resultat;
     try {
       ecrireReglages(cheminReglages, resultat.reglages);
@@ -248,9 +268,23 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
     }
     // Surveillance activee : l'agent demarre tout de suite. Coupee : il
     // le lit dans le fichier et s'arrete de lui-meme.
-    agentLanceParNous = false;
+    dernierLancement = 0;
     rejoindreAgent();
     journal(`wot: reglages modifies (${Object.keys(modification).join(", ")})`);
+    return { ok: true, instantane: photographier() };
+  });
+
+  // Le joueur doit pouvoir effacer ce que le poste a retenu de lui.
+  // Couper le suivi masque l'historique ; ceci le supprime.
+  ipcMain.handle("rift:wot-effacer-sessions", (evenement) => {
+    if (!appelAutorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    try {
+      ecrireHistorique(cheminHistorique, []);
+    } catch (erreur) {
+      journal(`wot: historique non efface : ${erreur?.message || erreur}`);
+      return { ok: false, motif: "ecriture-impossible" };
+    }
+    journal("wot: historique des sessions efface");
     return { ok: true, instantane: photographier() };
   });
 

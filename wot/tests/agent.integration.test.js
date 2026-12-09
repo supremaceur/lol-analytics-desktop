@@ -91,7 +91,9 @@ test(
       cheminReglages,
       normaliserReglages({ surveillance: true, ouvrirAvecLeJeu: true, ouverture: "reduite", suiviDeSession: true }),
     );
-    const jeu = fabriquerFauxJeu(path.join(base, "World_of_Tanks_EU"));
+    // Espace et accent : PowerShell rendait un tel chemin abime, et le jeu
+    // n'etait jamais reconnu (relecture du 9 decembre 2026).
+    const jeu = fabriquerFauxJeu(path.join(base, "Jeux été", "World_of_Tanks_EU"));
     const dossierIntrus = path.join(base, "ailleurs");
     fs.mkdirSync(dossierIntrus);
     const intrus = path.join(dossierIntrus, "WorldOfTanks.exe");
