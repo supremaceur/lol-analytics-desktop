@@ -151,3 +151,25 @@ test("REGRESSION : la page de connexion qui ramene a l'ecran compte comme « dej
   assert.equal(dejaSurLaSection("", section), false);
   assert.equal(dejaSurLaSection(undefined, section), false);
 });
+
+test("dejaSurLaSection : un retour detourne ne compte pas comme l'ecran", () => {
+  const { dejaSurLaSection } = require("../decisions");
+  const section = "https://draftelyx.fr/wot/compagnon";
+  const connexion = (retour) => `https://draftelyx.fr/connexion?retour=${encodeURIComponent(retour)}`;
+
+  assert.equal(dejaSurLaSection(connexion("/wot/compagnon/../../compte"), section), false);
+  assert.equal(dejaSurLaSection(connexion("//exemple.com/wot/compagnon"), section), false);
+  assert.equal(dejaSurLaSection(connexion("https://exemple.com/wot/compagnon"), section), false);
+  assert.equal(dejaSurLaSection(connexion("/wot/compagnon?x=1"), section), true);
+});
+
+test("instantane : jamais plus d'installations que la page n'en accepte", () => {
+  const { instantane } = require("../decisions");
+  const { REGLAGES_PAR_DEFAUT } = require("../reglages");
+  const installations = Array.from({ length: 40 }, () => ({ version: "2.4.2.1", royaume: "EU", racine: "X" }));
+
+  const etat = instantane({ reglages: REGLAGES_PAR_DEFAUT, etatAgent: null, installations, sessions: [], demarrageWindows: false });
+
+  assert.equal(etat.installations.length, 8);
+  assert.deepEqual(Object.keys(etat.installations[0]).sort(), ["royaume", "version"]);
+});

@@ -7,6 +7,8 @@
 // fichier choisit.
 
 const SESSIONS_AFFICHEES = 10;
+/** La page refuse un etat de plus de 16 installations : ne jamais en envoyer autant. */
+const INSTALLATIONS_AFFICHEES = 8;
 
 /**
  * L'appel vient-il bien d'une page du site ?
@@ -57,7 +59,8 @@ function dejaSurLaSection(urlCourante, urlSection) {
   const sous = (chemin) => chemin === section.pathname || chemin.startsWith(`${section.pathname}/`);
   if (sous(courante.pathname)) return true;
   const retour = courante.searchParams.get("retour");
-  return courante.pathname === "/connexion" && retour !== null && sous(retour.split(/[?#]/)[0]);
+  if (courante.pathname !== "/connexion" || retour === null || retour.includes("..")) return false;
+  return sous(retour.split(/[?#]/)[0]);
 }
 
 /**
@@ -107,7 +110,9 @@ function instantane({ reglages, etatAgent, installations, sessions, demarrageWin
           verifie: etatAgent.verifie,
         }
       : { etat: "inconnu", depuis: null, version: null, royaume: null, verifie: false },
-    installations: installations.map((i) => ({ version: i.version ?? null, royaume: i.royaume ?? null })),
+    installations: installations
+      .slice(0, INSTALLATIONS_AFFICHEES)
+      .map((i) => ({ version: i.version ?? null, royaume: i.royaume ?? null })),
     sessions: reglages.suiviDeSession
       ? sessions.slice(0, SESSIONS_AFFICHEES).map((s) => ({
           debut: s.debut,
