@@ -20,6 +20,7 @@ const { spawn } = require("node:child_process");
 const net = require("node:net");
 const path = require("node:path");
 
+const { ecrireRegistre, lireRegistre, registreEfface } = require("./bilans");
 const { creerLecteur, nomDuCanal } = require("./canal");
 const { actionSurChangement, dejaSurLaSection, instantane, origineAutorisee } = require("./decisions");
 const { ecrireHistorique, lireHistorique } = require("./historique");
@@ -100,6 +101,7 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
   const donnees = app.getPath("userData");
   const cheminReglages = path.join(donnees, FICHIERS.reglages);
   const cheminHistorique = path.join(donnees, FICHIERS.historique);
+  const cheminBilans = path.join(donnees, FICHIERS.bilans);
   const ouverteParLAgent = lireDrapeaux(process.argv).sectionWot;
 
   const lecteur = creerLecteurReglages(cheminReglages);
@@ -125,6 +127,7 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
       etatAgent,
       installations: installationsDuGameCenter(),
       sessions: lireHistorique(cheminHistorique),
+      bilans: lireRegistre(cheminBilans).bilans,
       demarrageWindows: app.getLoginItemSettings(inscription(reglagesActuels())).openAtLogin,
     });
 
@@ -285,6 +288,21 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
       return { ok: false, motif: "ecriture-impossible" };
     }
     journal("wot: historique des sessions efface");
+    return { ok: true, instantane: photographier() };
+  });
+
+  // Meme droit pour les bilans de bataille. Les replays, eux, restent
+  // dans le dossier du jeu, que l'on ne touche pas : le registre retient
+  // l'instant de l'effacement, et l'agent ne relit rien d'anterieur.
+  ipcMain.handle("rift:wot-effacer-bilans", (evenement) => {
+    if (!appelAutorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    try {
+      ecrireRegistre(cheminBilans, registreEfface(Date.now()));
+    } catch (erreur) {
+      journal(`wot: bilans non effaces : ${erreur?.code || "erreur"}`);
+      return { ok: false, motif: "ecriture-impossible" };
+    }
+    journal("wot: bilans de bataille effaces");
     return { ok: true, instantane: photographier() };
   });
 

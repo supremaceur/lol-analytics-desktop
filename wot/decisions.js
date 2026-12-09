@@ -6,6 +6,8 @@
 // sorti du code Electron pour etre testable : `pont.js` execute, ce
 // fichier choisit.
 
+const { normaliserBilans } = require("./bilans");
+
 /**
  * L'agent doit-il lancer l'application ? Seulement si la surveillance et
  * l'ouverture avec le jeu sont actives, que le jeu tourne ENCORE, et
@@ -47,6 +49,8 @@ function delaiAvantOuverture(evenement, delaiDeGrace) {
 }
 
 const SESSIONS_AFFICHEES = 10;
+/** Bilans de bataille envoyes a la page : les plus recents. */
+const BILANS_AFFICHES = 20;
 /** La page refuse un etat de plus de 16 installations : ne jamais en envoyer autant. */
 const INSTALLATIONS_AFFICHEES = 8;
 
@@ -135,8 +139,9 @@ function actionSurChangement({ avant, apres, reglages, ouverteParLAgent }) {
  * @param {object[]} sources.installations
  * @param {object[]} sources.sessions
  * @param {boolean} sources.demarrageWindows ce que Windows dit, pas ce que le reglage demande
+ * @param {unknown} [sources.bilans] contenu du registre des bilans, repasse au crible ici
  */
-function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows }) {
+function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans }) {
   const { version: _version, ...reglagesVisibles } = reglages;
   return {
     reglages: reglagesVisibles,
@@ -161,11 +166,13 @@ function instantane({ reglages, etatAgent, installations, sessions, demarrageWin
           royaume: s.royaume,
         }))
       : [],
+    bilans: reglages.bilansDeBataille ? normaliserBilans(bilans).slice(0, BILANS_AFFICHES) : [],
     demarrageWindows: demarrageWindows === true,
   };
 }
 
 module.exports = {
+  BILANS_AFFICHES,
   SESSIONS_AFFICHEES,
   actionSurChangement,
   dejaSurLaSection,

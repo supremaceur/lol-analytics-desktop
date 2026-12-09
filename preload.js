@@ -111,6 +111,13 @@ contextBridge.exposeInMainWorld("rift", {
     effacerSessions: () => ipcRenderer.invoke("rift:wot-effacer-sessions"),
 
     /**
+     * Efface les bilans de bataille gardes sur le poste. Les replays du
+     * jeu ne sont pas touches.
+     * @returns {Promise<{ok: true, instantane: object} | {ok: false, motif: string}>}
+     */
+    effacerBilans: () => ipcRenderer.invoke("rift:wot-effacer-bilans"),
+
+    /**
      * S'abonne aux changements d'etat. Rend une fonction de desabonnement.
      * @param {(instantane: object) => void} cb
      */

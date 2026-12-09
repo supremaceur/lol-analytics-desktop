@@ -3,7 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { SESSIONS_AFFICHEES, actionSurChangement, instantane, origineAutorisee } = require("../decisions");
+const { BILANS_AFFICHES, SESSIONS_AFFICHEES, actionSurChangement, instantane, origineAutorisee } = require("../decisions");
+const { construireBilan } = require("../replay");
+const { blocDebut, blocResultats } = require("./fabrique-replay");
 const { normaliserReglages } = require("../reglages");
 
 const HOTES = ["draftelyx.fr", "www.draftelyx.fr"];
@@ -200,4 +202,30 @@ test("REGRESSION : un jeu relance en quelques secondes prepare aussi l'ouverture
   assert.equal(delaiAvantOuverture({ type: "jeu-redemarre" }, GRACE), 0);
   assert.equal(delaiAvantOuverture({ type: "jeu-ferme" }, GRACE), null);
   assert.equal(delaiAvantOuverture(null, GRACE), null);
+});
+
+test("les bilans ne sont montres que si le reglage est allume, bornes et passes au crible", () => {
+  const bon = construireBilan([blocDebut(), blocResultats()]);
+  const bilans = Array.from({ length: BILANS_AFFICHES + 5 }, (_, rang) => ({
+    ...bon,
+    id: rang.toString(16).padStart(16, "0"),
+    debut: `2026-12-09T20:${String(rang).padStart(2, "0")}:00`,
+    racine: "C:\\Users\\A\\Jeux\\WoT",
+    pseudonyme: "JoueurTiers_42",
+  }));
+  const base = { etatAgent: null, installations: [], sessions: [], demarrageWindows: false, bilans };
+
+  const allume = instantane({ ...base, reglages: normaliserReglages({ bilansDeBataille: true }) });
+  assert.equal(allume.bilans.length, BILANS_AFFICHES);
+  assert.equal(allume.reglages.bilansDeBataille, true);
+  // Le plus recent d'abord, et rien que les cles d'un bilan.
+  assert.equal(allume.bilans[0].debut, `2026-12-09T20:${BILANS_AFFICHES + 4}:00`);
+  assert.deepEqual(Object.keys(allume.bilans[0]).sort(), Object.keys(bon).sort());
+  assert.doesNotMatch(JSON.stringify(allume), /Users|racine|JoueurTiers/);
+
+  const eteint = instantane({ ...base, reglages: normaliserReglages({ bilansDeBataille: false }) });
+  assert.deepEqual(eteint.bilans, []);
+  // Un appelant d'avant les bilans n'en fournit pas : liste vide, pas d'erreur.
+  const { bilans: _sans, ...ancien } = base;
+  assert.deepEqual(instantane({ ...ancien, reglages: normaliserReglages({ bilansDeBataille: true }) }).bilans, []);
 });
