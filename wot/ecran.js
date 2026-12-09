@@ -6,10 +6,11 @@
 // par le lancement du jeu, l'application ne doit pas apparaitre sur
 // l'ecran principal des qu'un autre ecran existe -- le jeu y tourne.
 //
-// ⚠️ « Le jeu est sur l'ecran principal » est une SUPPOSITION. Rien ici
-// ne sait ou il s'affiche : le savoir demanderait de lire les fenetres
-// des autres programmes, ce que ce compagnon s'interdit. C'est le cas
-// courant, pas une certitude.
+// ⚠️ Ce fichier SUPPOSE le jeu sur l'ecran principal : c'est le cas
+// courant, et le repli quand on ne sait pas. Quand l'agent a vu la
+// fenetre du jeu sur un autre ecran (`argumentsLectureEcran`, dans
+// `processus.js`), l'appelant n'utilise pas ces fonctions et laisse la
+// fenetre s'ouvrir sur l'ecran principal.
 //
 // Fonctions pures : la liste des ecrans vient de l'appelant, ce qui les
 // rend testables sans Electron ni second ecran.

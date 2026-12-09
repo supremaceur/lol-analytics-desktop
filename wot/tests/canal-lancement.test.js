@@ -95,13 +95,21 @@ test("les drapeaux de ligne de commande sont lus, quel que soit leur rang", () =
     agent: false,
     sectionWot: true,
     reduite: true,
+    jeuSurEcranSecondaire: false,
   });
+  assert.equal(lireDrapeaux(["DRAFTELYX.exe", "--wot", "--jeu-ecran-secondaire"]).jeuSurEcranSecondaire, true);
   assert.deepEqual(lireDrapeaux(["electron.exe", "D:\\app", "--agent-wot"]), {
     agent: true,
     sectionWot: false,
     reduite: false,
+    jeuSurEcranSecondaire: false,
   });
-  assert.deepEqual(lireDrapeaux(undefined), { agent: false, sectionWot: false, reduite: false });
+  assert.deepEqual(lireDrapeaux(undefined), {
+    agent: false,
+    sectionWot: false,
+    reduite: false,
+    jeuSurEcranSecondaire: false,
+  });
 });
 
 test("l'environnement de l'application lancee par l'agent perd le mode Node", () => {
@@ -160,4 +168,13 @@ test("l'agent refuse un dossier de donnees absent ou relatif, et borne son inter
   assert.equal(lireArguments(["--intervalle=9999999"]).intervalle, 60000);
   assert.equal(lireArguments(["--intervalle=abc"]).intervalle, INTERVALLE_PAR_DEFAUT_MS);
   assert.equal(lireArguments(["--application=relatif"]).application, null);
+});
+
+test("l'ecran du jeu n'ajoute un drapeau que s'il est secondaire", () => {
+  const base = { executable: "A.exe", dossierApplication: null, reduite: false };
+
+  assert.deepEqual(commandeApplication({ ...base, ecranDuJeu: "secondaire" }).arguments, ["--wot", "--jeu-ecran-secondaire"]);
+  assert.deepEqual(commandeApplication({ ...base, ecranDuJeu: "principal" }).arguments, ["--wot"]);
+  assert.deepEqual(commandeApplication({ ...base, ecranDuJeu: null }).arguments, ["--wot"]);
+  assert.deepEqual(commandeApplication({ ...base, ecranDuJeu: "--agent-wot" }).arguments, ["--wot"]);
 });

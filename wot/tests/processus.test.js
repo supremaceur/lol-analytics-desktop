@@ -97,3 +97,40 @@ test("chemins : une sortie vide, abimee ou inattendue rend une table vide", () =
     assert.equal(analyserChemins(sortie).size, 0);
   }
 });
+
+test("ecran du jeu : seul un numero de processus valide entre dans la commande", () => {
+  const { argumentsLectureEcran } = require("../processus");
+
+  const args = argumentsLectureEcran([31364, 2208]);
+  assert.equal(args.at(-2), "-Command");
+  assert.match(args.at(-1), /\$numeros = @\(31364,2208\); /);
+  assert.equal(argumentsLectureEcran([31364, "2208; Remove-Item x"]), null);
+  assert.equal(argumentsLectureEcran([-4]), null);
+  assert.equal(argumentsLectureEcran([]), null);
+  assert.equal(argumentsLectureEcran(31364), null);
+  assert.equal(argumentsLectureEcran(undefined), null);
+});
+
+test("ecran du jeu : la reponse est lue strictement, tout le reste vaut « on ne sait pas »", () => {
+  const { analyserEcran } = require("../processus");
+
+  assert.equal(analyserEcran("ecran=principal\r\n"), "principal");
+  assert.equal(analyserEcran("un avertissement\r\necran=secondaire\r\n"), "secondaire");
+  assert.equal(analyserEcran("ecran=inconnu\r\n"), null);
+  assert.equal(analyserEcran("ecran=secondaire; autre chose"), null);
+  assert.equal(analyserEcran(""), null);
+  assert.equal(analyserEcran(undefined), null);
+});
+
+test("ecran du jeu : la fenetre est cherchee sur le jeu avant son lanceur, meme de numero plus petit", () => {
+  const { pidsParPriorite } = require("../processus");
+  const lanceur = { pid: 1200, role: "lanceur" };
+  const jeu = { pid: 31364, role: "jeu" };
+  const sansChemin = { pid: 800, role: "inconnu" };
+
+  assert.deepEqual(pidsParPriorite([lanceur, jeu]), [31364, 1200]);
+  assert.deepEqual(pidsParPriorite([lanceur, sansChemin, jeu]), [31364, 800, 1200]);
+  assert.deepEqual(pidsParPriorite([lanceur]), [1200]);
+  assert.deepEqual(pidsParPriorite([{ pid: "x", role: "jeu" }, { pid: 4, role: "autre" }, null]), []);
+  assert.deepEqual(pidsParPriorite(undefined), []);
+});

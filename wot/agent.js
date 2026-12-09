@@ -30,7 +30,15 @@ const { doitOuvrirApplication } = require("./decisions");
 const { installationsDuGameCenter } = require("./installation");
 const { creerJournal } = require("./journal");
 const { FICHIERS, commandeApplication, environnement } = require("./lancement");
-const { ARGUMENTS_TASKLIST, analyserChemins, analyserTasklist, argumentsLectureChemins } = require("./processus");
+const {
+  ARGUMENTS_TASKLIST,
+  analyserChemins,
+  analyserEcran,
+  analyserTasklist,
+  argumentsLectureChemins,
+  argumentsLectureEcran,
+  pidsParPriorite,
+} = require("./processus");
 const { creerLecteurReglages } = require("./reglages");
 const { creerSurveillance } = require("./surveillance");
 
@@ -42,6 +50,8 @@ const DELAI_TASKLIST_MS = 4000;
 /** Temps laisse a l'application pour rejoindre un agent qui vient de demarrer. */
 const DELAI_GRACE_APPLICATION_MS = 5000;
 const DELAI_CHEMINS_MS = 15000;
+/** La commande attend elle-meme la fenetre du jeu jusqu'a 10 s. */
+const DELAI_ECRAN_MS = 20000;
 
 /**
  * @param {string[]} argv
@@ -113,8 +123,12 @@ function demarrer(argv) {
   /** @type {Set<import('node:net').Socket>} */
   const clients = new Set();
   let minuterie = null;
-  /** Ouverture de l'application remise a plus tard : voir `traiter`. */
+  /** Ouverture de l'application en preparation : voir `programmerOuverture`. */
   let ouvertureDifferee = null;
+  /** Change a chaque annulation : une ouverture perimee se reconnait. */
+  let generationOuverture = 0;
+  /** Une ouverture est programmee ou attend la lecture de l'ecran. */
+  let ouvertureEnPreparation = false;
   let enCours = false;
   const lireLesReglages = creerLecteurReglages(cheminReglages);
   let lecturesManquees = 0;
@@ -135,8 +149,25 @@ function demarrer(argv) {
   };
 
   const annulerOuvertureDifferee = () => {
+    generationOuverture += 1;
+    ouvertureEnPreparation = false;
     if (ouvertureDifferee) clearTimeout(ouvertureDifferee);
     ouvertureDifferee = null;
+  };
+
+  /** Sur quel ecran le jeu s'affiche-t-il ? `null` : on ne sait pas. */
+  const lireEcranDuJeu = async () => {
+    // Le jeu d'abord, pas son lanceur : voir `pidsParPriorite`.
+    const args = argumentsLectureEcran(pidsParPriorite(surveillance.reconnus()));
+    if (!args) return null;
+    try {
+      const ecran = analyserEcran(await executer(POWERSHELL, args, DELAI_ECRAN_MS));
+      journal(`ecran du jeu : ${ecran ?? "inconnu"}`);
+      return ecran;
+    } catch (erreur) {
+      journal(`ecran du jeu illisible : ${erreur?.message || erreur}`);
+      return null;
+    }
   };
 
   const arreter = (motif, code = 0) => {
@@ -148,11 +179,12 @@ function demarrer(argv) {
     process.exit(code);
   };
 
-  const ouvrirApplication = (reglages) => {
+  const ouvrirApplication = (reglages, ecranDuJeu) => {
     const { commande, arguments: args } = commandeApplication({
       executable: process.execPath,
       dossierApplication: application,
       reduite: reglages.ouverture === "reduite",
+      ecranDuJeu,
     });
     try {
       const enfant = spawn(commande, args, {
@@ -168,32 +200,56 @@ function demarrer(argv) {
     }
   };
 
+  /**
+   * Ouvre l'application apres `delaiMs`, une fois l'ecran du jeu connu.
+   *
+   * Tout est RELU avant d'agir, deux fois : la lecture de l'ecran attend
+   * la fenetre du jeu plusieurs secondes, pendant lesquelles le jeu a pu
+   * se fermer, les reglages changer, l'application arriver.
+   */
+  const programmerOuverture = (delaiMs) => {
+    annulerOuvertureDifferee();
+    const mienne = generationOuverture;
+    const toujoursVoulue = () =>
+      mienne === generationOuverture &&
+      doitOuvrirApplication({
+        reglages: lireLesReglages(),
+        jeu: surveillance.etat().phase,
+        clients: clients.size,
+      });
+    ouvertureEnPreparation = true;
+    ouvertureDifferee = setTimeout(async () => {
+      ouvertureDifferee = null;
+      try {
+        if (!toujoursVoulue()) return;
+        const ecranDuJeu = await lireEcranDuJeu();
+        if (!toujoursVoulue()) return;
+        ouvrirApplication(lireLesReglages(), ecranDuJeu);
+      } catch (erreur) {
+        journal(`ouverture de l'application abandonnee : ${erreur?.message || erreur}`);
+      } finally {
+        if (mienne === generationOuverture) ouvertureEnPreparation = false;
+      }
+    }, delaiMs);
+  };
+
   const traiter = (evenement, reglages) => {
     if (evenement.type === "jeu-detecte") {
       journal(`jeu detecte${evenement.dejaEnCours ? " (deja en cours au demarrage de l'agent)" : ""}`);
       // L'application ouverte ecoute le canal et s'active d'elle-meme :
       // inutile de lancer un second processus pour le lui dire.
-      annulerOuvertureDifferee();
-      if (!evenement.dejaEnCours) {
-        if (doitOuvrirApplication({ reglages, jeu: "present", clients: clients.size })) ouvrirApplication(reglages);
-        return;
-      }
       // ⚠️ Agent tout juste (re)lance alors que le jeu tournait deja :
       // l'application qui vient de le relancer n'a pas encore rejoint le
       // canal. Sans ce delai, un second lancement la faisait repasser au
       // premier plan (constate a l'essai reel du 9 decembre 2026).
-      // Tout est RELU a l'echeance : le jeu a pu se fermer, les reglages
-      // changer, l'application arriver.
-      ouvertureDifferee = setTimeout(() => {
-        ouvertureDifferee = null;
-        const actuels = lireLesReglages();
-        const contexte = { reglages: actuels, jeu: surveillance.etat().phase, clients: clients.size };
-        if (doitOuvrirApplication(contexte)) ouvrirApplication(actuels);
-      }, DELAI_GRACE_APPLICATION_MS);
+      programmerOuverture(evenement.dejaEnCours ? DELAI_GRACE_APPLICATION_MS : 0);
       return;
     }
     if (evenement.type === "jeu-redemarre") {
       journal("le processus du jeu a redemarre : la session continue");
+      // Le lanceur vient de ceder la place au jeu pendant qu'on cherchait
+      // sa fenetre : on recommence avec les bons processus.
+      if (ouvertureEnPreparation) programmerOuverture(0);
       return;
     }
     if (evenement.type === "jeu-ferme") {

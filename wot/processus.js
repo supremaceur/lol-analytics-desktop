@@ -114,10 +114,91 @@ function analyserChemins(sortie) {
   return chemins;
 }
 
+/** Temps laisse au jeu pour montrer sa fenetre, en secondes. */
+const ATTENTE_FENETRE_S = 10;
+
+/**
+ * Arguments de PowerShell pour savoir SUR QUEL ECRAN le jeu s'affiche.
+ *
+ * Une seule question est posee a Windows : la fenetre principale de ces
+ * processus est-elle sur l'ecran principal ? Ni son contenu, ni son
+ * titre, ni sa position ne sont lus, et rien n'est envoye au jeu.
+ *
+ * La commande ATTEND la fenetre : au moment ou l'agent voit le
+ * processus, elle n'existe pas encore. Elle ne repond qu'apres DEUX
+ * lectures identiques a 1,5 s d'ecart -- un jeu regle sur un autre ecran
+ * peut naitre sur le principal avant de s'y deplacer. A l'echeance, la
+ * derniere lecture fait foi.
+ *
+ * Les numeros sont essayes DANS L'ORDRE DONNE : l'appelant met le jeu
+ * avant son lanceur (voir `pidsParPriorite`).
+ *
+ * ⚠️ Les numeros sont VERIFIES puis ecrits en chiffres : aucune chaine
+ * venue de l'exterieur n'entre dans la commande.
+ *
+ * @param {number[]} pids
+ * @returns {string[] | null} `null` si la liste est vide ou invalide
+ */
+function argumentsLectureEcran(pids) {
+  if (!Array.isArray(pids) || pids.length === 0 || !pids.every(estPid)) return null;
+  return [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    "Add-Type -AssemblyName System.Windows.Forms; " +
+      `$numeros = @(${pids.join(",")}); ` +
+      `$fin = (Get-Date).AddSeconds(${ATTENTE_FENETRE_S}); $ecran = 'inconnu'; $avant = ''; ` +
+      "while ((Get-Date) -lt $fin) { " +
+      "$vivants = 0; $vu = ''; " +
+      "foreach ($numero in $numeros) { " +
+      "$p = Get-Process -Id $numero -ErrorAction SilentlyContinue; if (-not $p) { continue }; $vivants++; " +
+      "$h = $p.MainWindowHandle; " +
+      "if ($h -ne [IntPtr]::Zero) { " +
+      "if ([System.Windows.Forms.Screen]::FromHandle($h).Primary) { $vu = 'principal' } else { $vu = 'secondaire' }; " +
+      "break } }; " +
+      "if ($vivants -eq 0) { break }; " +
+      "if ($vu) { $ecran = $vu; if ($vu -eq $avant) { break }; $avant = $vu; Start-Sleep -Milliseconds 1500 } " +
+      "else { Start-Sleep -Milliseconds 500 } }; " +
+      "Write-Output ('ecran=' + $ecran)",
+  ];
+}
+
+/**
+ * Dans quel ordre chercher la fenetre : le jeu, puis un processus dont
+ * Windows cache le chemin (jeu lance en administrateur), puis le
+ * lanceur -- qui n'a pas de fenetre et se retire.
+ *
+ * @param {Array<{ pid: number, role: string }>} processus processus RECONNUS
+ * @returns {number[]}
+ */
+function pidsParPriorite(processus) {
+  if (!Array.isArray(processus)) return [];
+  const rang = { jeu: 0, inconnu: 1, lanceur: 2 };
+  return processus
+    .filter((p) => p && estPid(p.pid) && p.role in rang)
+    .sort((a, b) => rang[a.role] - rang[b.role] || a.pid - b.pid)
+    .map((p) => p.pid);
+}
+
+/**
+ * Lit la reponse de la commande ci-dessus.
+ *
+ * @param {string} sortie
+ * @returns {"principal" | "secondaire" | null} `null` : on ne sait pas
+ */
+function analyserEcran(sortie) {
+  if (typeof sortie !== "string") return null;
+  const lu = /^ecran=(principal|secondaire)\s*$/m.exec(sortie);
+  return lu ? /** @type {"principal" | "secondaire"} */ (lu[1]) : null;
+}
+
 module.exports = {
   ARGUMENTS_TASKLIST,
   analyserChemins,
+  analyserEcran,
   analyserTasklist,
   argumentsLectureChemins,
+  argumentsLectureEcran,
   estPid,
+  pidsParPriorite,
 };

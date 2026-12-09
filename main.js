@@ -285,11 +285,13 @@ function journal(message) {
 }
 
 function createWindow() {
-  // Ouverte par le lancement du jeu : pas sur l'ecran principal, ou il
-  // tourne, des qu'un autre ecran existe (demande du proprietaire).
+  // Ouverte par le lancement du jeu : pas sur l'ecran ou il tourne. Jeu
+  // sur l'ecran principal, ou ecran inconnu : le plus grand des autres.
+  // Jeu vu sur un autre ecran par l'agent : l'ecran principal, c'est-a-
+  // dire le placement ordinaire (demande du proprietaire).
   const taille = { width: 1440, height: 900 };
   const minimum = { width: 1024, height: 640 };
-  const cadre = DRAPEAUX.sectionWot
+  const cadre = DRAPEAUX.sectionWot && !DRAPEAUX.jeuSurEcranSecondaire
     ? cadreHorsEcranPrincipal(screen.getAllDisplays(), screen.getPrimaryDisplay().id, taille, minimum)
     : null;
   mainWindow = new BrowserWindow({

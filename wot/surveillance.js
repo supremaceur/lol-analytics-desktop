@@ -39,6 +39,8 @@ function creerSurveillance(dependances) {
   } = dependances;
 
   let etat = etatInitial();
+  /** Processus reconnus a la derniere observation reussie, avec leur role. */
+  let derniersReconnus = [];
   /**
    * Ce qu'on sait deja de chaque numero de processus : sa description,
    * ou `null` s'il a ete refuse. Evite de relire le chemin — l'appel
@@ -123,12 +125,13 @@ function creerSurveillance(dependances) {
     }
 
     const reconnus = pids.map((pid) => connus.get(pid)).filter(Boolean);
+    derniersReconnus = reconnus;
     const resultat = observer(etat, reconnus, maintenant, { tolerance });
     etat = resultat.etat;
     return { manquee: false, evenements: resultat.evenements };
   }
 
-  return { observerUneFois, etat: () => etat };
+  return { observerUneFois, etat: () => etat, reconnus: () => [...derniersReconnus] };
 }
 
 module.exports = { creerSurveillance };

@@ -22,6 +22,8 @@ const path = require("node:path");
 const DRAPEAU_AGENT = "--agent-wot";
 const DRAPEAU_SECTION_WOT = "--wot";
 const DRAPEAU_REDUITE = "--reduite";
+/** Pose par l'agent quand il a vu le jeu ailleurs que sur l'ecran principal. */
+const DRAPEAU_JEU_SECONDAIRE = "--jeu-ecran-secondaire";
 
 /** Nom des fichiers du compagnon dans le dossier de donnees. */
 const FICHIERS = Object.freeze({
@@ -32,7 +34,7 @@ const FICHIERS = Object.freeze({
 
 /**
  * @param {string[]} argv
- * @returns {{ agent: boolean, sectionWot: boolean, reduite: boolean }}
+ * @returns {{ agent: boolean, sectionWot: boolean, reduite: boolean, jeuSurEcranSecondaire: boolean }}
  */
 function lireDrapeaux(argv) {
   const arguments_ = Array.isArray(argv) ? argv : [];
@@ -40,6 +42,7 @@ function lireDrapeaux(argv) {
     agent: arguments_.includes(DRAPEAU_AGENT),
     sectionWot: arguments_.includes(DRAPEAU_SECTION_WOT),
     reduite: arguments_.includes(DRAPEAU_REDUITE),
+    jeuSurEcranSecondaire: arguments_.includes(DRAPEAU_JEU_SECONDAIRE),
   };
 }
 
@@ -84,12 +87,14 @@ function commandeAgent({ executable, dossierCode, dossierDonnees, empaquetee }) 
  * @param {string} contexte.executable
  * @param {string | null} contexte.dossierApplication `null` une fois empaquetee
  * @param {boolean} contexte.reduite
+ * @param {"principal" | "secondaire" | null} [contexte.ecranDuJeu] `null` : inconnu
  * @returns {{ commande: string, arguments: string[] }}
  */
-function commandeApplication({ executable, dossierApplication, reduite }) {
+function commandeApplication({ executable, dossierApplication, reduite, ecranDuJeu = null }) {
   const args = dossierApplication ? [dossierApplication] : [];
   args.push(DRAPEAU_SECTION_WOT);
   if (reduite) args.push(DRAPEAU_REDUITE);
+  if (ecranDuJeu === "secondaire") args.push(DRAPEAU_JEU_SECONDAIRE);
   return { commande: executable, arguments: args };
 }
 
@@ -119,6 +124,7 @@ function demarrageWindows({ reglages, executable, dossierApplication }) {
 
 module.exports = {
   DRAPEAU_AGENT,
+  DRAPEAU_JEU_SECONDAIRE,
   DRAPEAU_REDUITE,
   DRAPEAU_SECTION_WOT,
   FICHIERS,
