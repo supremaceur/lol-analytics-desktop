@@ -33,6 +33,34 @@ function origineAutorisee(url, estHoteAutorise, empaquetee) {
 }
 
 /**
+ * La fenetre montre-t-elle deja l'ecran demande ?
+ *
+ * ⚠️ « Deja dessus » inclut la page de connexion qui y RAMENE. Un
+ * joueur non connecte y est redirige ; sans ce cas, chaque nouveau
+ * signal rechargeait la page et effacait le mot de passe en cours de
+ * saisie (constate a l'essai du 9 decembre 2026).
+ *
+ * @param {string | undefined | null} urlCourante
+ * @param {string} urlSection adresse complete de l'ecran
+ * @returns {boolean}
+ */
+function dejaSurLaSection(urlCourante, urlSection) {
+  let courante;
+  let section;
+  try {
+    courante = new URL(String(urlCourante));
+    section = new URL(urlSection);
+  } catch {
+    return false;
+  }
+  if (courante.origin !== section.origin) return false;
+  const sous = (chemin) => chemin === section.pathname || chemin.startsWith(`${section.pathname}/`);
+  if (sous(courante.pathname)) return true;
+  const retour = courante.searchParams.get("retour");
+  return courante.pathname === "/connexion" && retour !== null && sous(retour.split(/[?#]/)[0]);
+}
+
+/**
  * Que faire quand l'etat du jeu change ?
  *
  * @param {object} contexte
@@ -92,4 +120,4 @@ function instantane({ reglages, etatAgent, installations, sessions, demarrageWin
   };
 }
 
-module.exports = { SESSIONS_AFFICHEES, actionSurChangement, instantane, origineAutorisee };
+module.exports = { SESSIONS_AFFICHEES, actionSurChangement, dejaSurLaSection, instantane, origineAutorisee };

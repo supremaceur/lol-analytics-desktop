@@ -21,7 +21,7 @@ const net = require("node:net");
 const path = require("node:path");
 
 const { creerLecteur, nomDuCanal } = require("./canal");
-const { actionSurChangement, instantane, origineAutorisee } = require("./decisions");
+const { actionSurChangement, dejaSurLaSection, instantane, origineAutorisee } = require("./decisions");
 const { ecrireHistorique, lireHistorique } = require("./historique");
 const { installationsDuGameCenter } = require("./installation");
 const { FICHIERS, commandeAgent, demarrageWindows, environnement, lireDrapeaux } = require("./lancement");
@@ -155,9 +155,9 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
       .then(() => {
         if (cible.isDestroyed()) return;
         const adresse = `${urlCible}${CHEMIN_SECTION}`;
-        // Deja sur l'ecran : un rechargement effacerait ce que le
-        // joueur regarde, pour rien.
-        if (!cible.webContents.getURL().startsWith(adresse)) {
+        // Deja sur l'ecran, ou sur la page de connexion qui y ramene :
+        // un rechargement effacerait ce que le joueur regarde ou saisit.
+        if (!dejaSurLaSection(cible.webContents.getURL(), adresse)) {
           journal("wot: navigation vers l'ecran compagnon");
           return cible.loadURL(adresse);
         }

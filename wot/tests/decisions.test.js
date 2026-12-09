@@ -134,3 +134,20 @@ test("le relais de l'agent passe avant le verrou d'instance unique", () => {
   assert.ok(relais > 0, "le relais doit exister");
   assert.ok(relais < verrou, "le relais doit preceder le verrou");
 });
+
+test("REGRESSION : la page de connexion qui ramene a l'ecran compte comme « deja dessus »", () => {
+  const { dejaSurLaSection } = require("../decisions");
+  const section = "https://draftelyx.fr/wot/compagnon";
+
+  assert.equal(dejaSurLaSection("https://draftelyx.fr/wot/compagnon", section), true);
+  assert.equal(dejaSurLaSection("https://draftelyx.fr/wot/compagnon?x=1#bas", section), true);
+  assert.equal(dejaSurLaSection("https://draftelyx.fr/connexion?retour=%2Fwot%2Fcompagnon&raison=privee", section), true);
+
+  assert.equal(dejaSurLaSection("https://draftelyx.fr/connexion?retour=%2Fwot%2Fchars", section), false);
+  assert.equal(dejaSurLaSection("https://draftelyx.fr/connexion", section), false);
+  assert.equal(dejaSurLaSection("https://draftelyx.fr/wot/compagnon-archive", section), false);
+  assert.equal(dejaSurLaSection("https://draftelyx.fr/wot", section), false);
+  assert.equal(dejaSurLaSection("https://exemple.com/wot/compagnon", section), false);
+  assert.equal(dejaSurLaSection("", section), false);
+  assert.equal(dejaSurLaSection(undefined, section), false);
+});
