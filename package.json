@@ -30,7 +30,8 @@
       "package.json",
       "build/icon.ico",
       "build/icon.png",
-      "maj.js"
+      "maj.js",
+      "wot/*.js"
     ],
     "directories": {
       "output": "dist"

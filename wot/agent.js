@@ -1,0 +1,235 @@
+// =====================================================================
+// DRAFTELYX — Game Watcher : l'agent qui guette World of Tanks
+// =====================================================================
+//
+// Lance par l'application en mode Node (voir `lancement.js`). Il ne
+// charge ni Electron ni Chromium : seulement des modules de Node.
+//
+// Ce qu'il fait, toutes les quelques secondes :
+//   1. relire les reglages — s'ils disent « surveillance coupee », il
+//      s'arrete de lui-meme ;
+//   2. regarder si un processus du jeu existe, et verifier qu'il vient
+//      bien d'une installation reconnue ;
+//   3. en deduire un evenement (jeu detecte, redemarre, ferme) ;
+//   4. l'annoncer a l'application si elle ecoute, sinon l'ouvrir.
+//
+// Ce qu'il ne fait JAMAIS : ecrire dans le dossier du jeu, lancer le
+// jeu, lire la memoire du jeu, contacter un serveur. Il n'ouvre aucune
+// connexion reseau.
+//
+// ⚠️ IL NE RECOIT AUCUN ORDRE. Ses consignes sont dans le fichier de
+// reglages ; le canal avec l'application ne sert qu'a ANNONCER.
+
+const { execFile, spawn } = require("node:child_process");
+const net = require("node:net");
+const path = require("node:path");
+
+const { encoder, nomDuCanal } = require("./canal");
+const { ajouterSession, ecrireHistorique, lireHistorique } = require("./historique");
+const { installationsDuGameCenter } = require("./installation");
+const { creerJournal } = require("./journal");
+const { FICHIERS, commandeApplication, environnement } = require("./lancement");
+const { ARGUMENTS_TASKLIST, analyserChemins, analyserTasklist, argumentsLectureChemins } = require("./processus");
+const { lireReglages } = require("./reglages");
+const { creerSurveillance } = require("./surveillance");
+
+const INTERVALLE_PAR_DEFAUT_MS = 5000;
+const INTERVALLE_MIN_MS = 250;
+const INTERVALLE_MAX_MS = 60000;
+/** Une commande Windows plus lente que cela est abandonnee. */
+const DELAI_TASKLIST_MS = 4000;
+const DELAI_CHEMINS_MS = 15000;
+
+/**
+ * @param {string[]} argv
+ * @returns {{ donnees: string | null, application: string | null, intervalle: number }}
+ */
+function lireArguments(argv) {
+  const valeur = (nom) => {
+    const prefixe = `--${nom}=`;
+    const trouve = argv.find((a) => typeof a === "string" && a.startsWith(prefixe));
+    return trouve ? trouve.slice(prefixe.length) : null;
+  };
+  const donnees = valeur("donnees");
+  const application = valeur("application");
+  const demande = Number(valeur("intervalle"));
+  const intervalle = Number.isFinite(demande) && demande > 0
+    ? Math.min(INTERVALLE_MAX_MS, Math.max(INTERVALLE_MIN_MS, Math.round(demande)))
+    : INTERVALLE_PAR_DEFAUT_MS;
+  return {
+    donnees: donnees && path.isAbsolute(donnees) ? donnees : null,
+    application: application && path.isAbsolute(application) ? application : null,
+    intervalle,
+  };
+}
+
+function executer(commande, args, delai) {
+  return new Promise((resoudre, rejeter) => {
+    execFile(commande, args, { windowsHide: true, timeout: delai, maxBuffer: 1024 * 1024 }, (erreur, sortie) => {
+      if (erreur) rejeter(erreur);
+      else resoudre(sortie);
+    });
+  });
+}
+
+/** Ce que l'application a le droit de savoir : ni chemin, ni numero de processus. */
+function construireEtat(session, agentDepuis) {
+  const reference = session.reference;
+  return {
+    type: "etat",
+    jeu: session.phase,
+    depuis: session.debut ? new Date(session.debut).toISOString() : null,
+    version: reference?.version ?? null,
+    royaume: reference?.royaume ?? null,
+    verifie: reference?.verifie === true,
+    agentDepuis,
+    installations: installationsDuGameCenter().map((i) => ({ version: i.version, royaume: i.royaume })),
+  };
+}
+
+function demarrer(argv) {
+  const { donnees, application, intervalle } = lireArguments(argv);
+  if (!donnees) {
+    process.exitCode = 2;
+    return;
+  }
+
+  const journal = creerJournal(path.join(donnees, FICHIERS.journal));
+  const cheminReglages = path.join(donnees, FICHIERS.reglages);
+  const cheminHistorique = path.join(donnees, FICHIERS.historique);
+  const agentDepuis = new Date().toISOString();
+  /** @type {Set<import('node:net').Socket>} */
+  const clients = new Set();
+  let minuterie = null;
+  let enCours = false;
+
+  const surveillance = creerSurveillance({
+    listerPids: async () => analyserTasklist(await executer("tasklist", ARGUMENTS_TASKLIST, DELAI_TASKLIST_MS)),
+    lireChemins: async (pids) => {
+      const args = argumentsLectureChemins(pids);
+      if (!args) return new Map();
+      return analyserChemins(await executer("powershell", args, DELAI_CHEMINS_MS));
+    },
+    journal,
+  });
+
+  const diffuser = () => {
+    const ligne = encoder(construireEtat(surveillance.etat(), agentDepuis));
+    for (const client of clients) client.write(ligne);
+  };
+
+  const arreter = (motif, code = 0) => {
+    journal(`agent arrete : ${motif}`);
+    if (minuterie) clearInterval(minuterie);
+    for (const client of clients) client.destroy();
+    serveur.close();
+    process.exit(code);
+  };
+
+  const ouvrirApplication = (reglages) => {
+    const { commande, arguments: args } = commandeApplication({
+      executable: process.execPath,
+      dossierApplication: application,
+      reduite: reglages.ouverture === "reduite",
+    });
+    try {
+      const enfant = spawn(commande, args, {
+        detached: true,
+        stdio: "ignore",
+        env: environnement(process.env, false),
+      });
+      enfant.on("error", (erreur) => journal(`ouverture de l'application echouee : ${erreur.message}`));
+      enfant.unref();
+      journal("application ouverte sur la section World of Tanks");
+    } catch (erreur) {
+      journal(`ouverture de l'application echouee : ${erreur?.message || erreur}`);
+    }
+  };
+
+  const traiter = (evenement, reglages) => {
+    if (evenement.type === "jeu-detecte") {
+      journal(`jeu detecte${evenement.dejaEnCours ? " (deja en cours au demarrage de l'agent)" : ""}`);
+      // L'application ouverte ecoute le canal et s'active d'elle-meme :
+      // inutile de lancer un second processus pour le lui dire.
+      if (reglages.ouvrirAvecLeJeu && clients.size === 0) ouvrirApplication(reglages);
+      return;
+    }
+    if (evenement.type === "jeu-redemarre") {
+      journal("le processus du jeu a redemarre : la session continue");
+      return;
+    }
+    if (evenement.type === "jeu-ferme") {
+      journal("jeu ferme");
+      if (!reglages.suiviDeSession) return;
+      try {
+        const session = {
+          debut: evenement.debut,
+          fin: evenement.fin,
+          version: evenement.reference?.version ?? null,
+          royaume: evenement.reference?.royaume ?? null,
+        };
+        ecrireHistorique(cheminHistorique, ajouterSession(lireHistorique(cheminHistorique), session));
+      } catch (erreur) {
+        journal(`session non enregistree : ${erreur?.message || erreur}`);
+      }
+    }
+  };
+
+  const observer = async () => {
+    // Une observation lente ne doit pas en chevaucher une autre.
+    if (enCours) return;
+    enCours = true;
+    try {
+      const reglages = lireReglages(cheminReglages);
+      if (!reglages.surveillance) {
+        arreter("surveillance coupee dans les reglages");
+        return;
+      }
+      const { evenements } = await surveillance.observerUneFois(Date.now());
+      for (const evenement of evenements) traiter(evenement, reglages);
+      if (evenements.length > 0) diffuser();
+    } catch (erreur) {
+      journal(`observation echouee : ${erreur?.message || erreur}`);
+    } finally {
+      enCours = false;
+    }
+  };
+
+  const serveur = net.createServer((client) => {
+    clients.add(client);
+    // Sens unique : ce que le client ecrit est jete sans etre lu.
+    client.on("data", () => {});
+    client.on("error", () => clients.delete(client));
+    client.on("close", () => clients.delete(client));
+    client.write(encoder(construireEtat(surveillance.etat(), agentDepuis)));
+  });
+
+  serveur.on("error", (erreur) => {
+    // Le nom est deja pris : un agent tourne. C'est le verrou
+    // d'instance unique, pas une panne.
+    if (erreur.code === "EADDRINUSE") {
+      process.exit(0);
+      return;
+    }
+    journal(`canal indisponible : ${erreur.message}`);
+    process.exit(1);
+  });
+
+  process.on("uncaughtException", (erreur) => {
+    journal(`erreur non prevue : ${erreur?.stack || erreur}`);
+    process.exit(1);
+  });
+  process.on("unhandledRejection", (raison) => {
+    journal(`promesse rejetee : ${raison?.stack || raison}`);
+  });
+
+  serveur.listen(nomDuCanal(donnees), () => {
+    journal(`agent demarre (intervalle ${intervalle} ms)`);
+    void observer();
+    minuterie = setInterval(() => void observer(), intervalle);
+  });
+}
+
+if (require.main === module) demarrer(process.argv.slice(2));
+
+module.exports = { INTERVALLE_PAR_DEFAUT_MS, lireArguments };

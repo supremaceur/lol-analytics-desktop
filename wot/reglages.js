@@ -25,6 +25,7 @@ const OUVERTURES = Object.freeze(["visible", "reduite"]);
 /**
  * @typedef {object} ReglagesWot
  * @property {number} version
+ * @property {boolean} surveillance l'agent tourne et guette le jeu — l'interrupteur general
  * @property {boolean} agentAuDemarrage l'agent demarre avec la session Windows
  * @property {boolean} ouvrirAvecLeJeu ouvrir Draftelyx quand le jeu se lance
  * @property {"visible" | "reduite"} ouverture fenetre visible, ou reduite
@@ -35,6 +36,7 @@ const OUVERTURES = Object.freeze(["visible", "reduite"]);
 /** @type {Readonly<ReglagesWot>} */
 const REGLAGES_PAR_DEFAUT = Object.freeze({
   version: VERSION_REGLAGES,
+  surveillance: false,
   agentAuDemarrage: false,
   ouvrirAvecLeJeu: true,
   ouverture: "visible",
@@ -44,6 +46,7 @@ const REGLAGES_PAR_DEFAUT = Object.freeze({
 
 /** Les cles qu'une modification a le droit de porter, et leur controle. */
 const CONTROLES = Object.freeze({
+  surveillance: (v) => typeof v === "boolean",
   agentAuDemarrage: (v) => typeof v === "boolean",
   ouvrirAvecLeJeu: (v) => typeof v === "boolean",
   ouverture: (v) => OUVERTURES.includes(v),

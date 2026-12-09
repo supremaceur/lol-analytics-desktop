@@ -1,0 +1,136 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const { SESSIONS_AFFICHEES, actionSurChangement, instantane, origineAutorisee } = require("../decisions");
+const { normaliserReglages } = require("../reglages");
+
+const HOTES = ["draftelyx.fr", "www.draftelyx.fr"];
+const estHoteAutorise = (hote) => HOTES.includes(String(hote).toLowerCase().split(":")[0]);
+
+test("seule une page https du site peut appeler le pont d'une application installee", () => {
+  assert.equal(origineAutorisee("https://draftelyx.fr/wot/compagnon", estHoteAutorise, true), true);
+  assert.equal(origineAutorisee("https://www.draftelyx.fr/", estHoteAutorise, true), true);
+
+  const refusees = [
+    "http://draftelyx.fr/wot/compagnon",
+    "https://draftelyx.fr.exemple.com/",
+    "https://exemple.com/?draftelyx.fr",
+    "https://pub.exemple.com/cadre",
+    "data:text/html,<h1>hors ligne</h1>",
+    "file:///C:/page.html",
+    "about:blank",
+    "",
+    undefined,
+    null,
+  ];
+  for (const url of refusees) assert.equal(origineAutorisee(url, estHoteAutorise, true), false, String(url));
+});
+
+test("http n'est tolere que hors empaquetage, et seulement pour un hote autorise", () => {
+  const avecLocal = (hote) => hote.split(":")[0] === "localhost";
+
+  assert.equal(origineAutorisee("http://localhost:3000/wot", avecLocal, false), true);
+  assert.equal(origineAutorisee("http://localhost:3000/wot", avecLocal, true), false);
+  assert.equal(origineAutorisee("http://exemple.com/", avecLocal, false), false);
+});
+
+test("le jeu apparait : la section s'active si le reglage le demande", () => {
+  const actif = normaliserReglages({ ouvrirAvecLeJeu: true });
+  const inactif = normaliserReglages({ ouvrirAvecLeJeu: false });
+
+  for (const avant of [null, "absent"]) {
+    assert.equal(actionSurChangement({ avant, apres: "present", reglages: actif, ouverteParLAgent: false }), "activer-section");
+    assert.equal(actionSurChangement({ avant, apres: "present", reglages: inactif, ouverteParLAgent: false }), null);
+  }
+  assert.equal(actionSurChangement({ avant: "present", apres: "present", reglages: actif, ouverteParLAgent: false }), null);
+});
+
+test("le jeu se ferme : l'application ne se ferme que si l'agent l'avait ouverte ET que le reglage le demande", () => {
+  const fermer = normaliserReglages({ fermerApresLeJeu: true });
+  const garder = normaliserReglages({ fermerApresLeJeu: false });
+  const cas = (reglages, ouverteParLAgent, avant = "present") =>
+    actionSurChangement({ avant, apres: "absent", reglages, ouverteParLAgent });
+
+  assert.equal(cas(fermer, true), "quitter");
+  assert.equal(cas(fermer, false), null);
+  assert.equal(cas(garder, true), null);
+  assert.equal(cas(fermer, true, null), null);
+  assert.equal(cas(fermer, true, "absent"), null);
+});
+
+test("sans agent, la page recoit un jeu « inconnu » et un agent inactif", () => {
+  const photo = instantane({
+    reglages: normaliserReglages({}),
+    etatAgent: null,
+    installations: [{ racine: "C:\\Users\\A\\Jeux\\WoT", version: "2.4.2.1", build: "1011", royaume: "EU" }],
+    sessions: [],
+    demarrageWindows: false,
+  });
+
+  assert.deepEqual(photo.agent, { actif: false, depuis: null });
+  assert.equal(photo.jeu.etat, "inconnu");
+  assert.deepEqual(photo.installations, [{ version: "2.4.2.1", royaume: "EU" }]);
+});
+
+test("la page ne recoit ni chemin, ni numero de processus, ni numero de version des reglages", () => {
+  const photo = instantane({
+    reglages: normaliserReglages({ surveillance: true, suiviDeSession: true }),
+    etatAgent: {
+      type: "etat",
+      jeu: "present",
+      depuis: "2026-12-09T20:00:00.000Z",
+      version: "2.4.2.1",
+      royaume: "EU",
+      verifie: true,
+      agentDepuis: "2026-12-09T19:00:00.000Z",
+      pid: 100,
+      racine: "C:\\Users\\A\\Jeux\\WoT",
+    },
+    installations: [{ racine: "C:\\Users\\A\\Jeux\\WoT", version: "2.4.2.1", royaume: "EU" }],
+    sessions: [{ debut: "2026-12-08T20:00:00.000Z", fin: "2026-12-08T21:00:00.000Z", version: "2.4.2.1", royaume: "EU", racine: "C:\\x" }],
+    demarrageWindows: true,
+  });
+  const texte = JSON.stringify(photo);
+
+  assert.doesNotMatch(texte, /Users|racine|pid|"version":1[,}]/);
+  assert.equal(photo.jeu.etat, "present");
+  assert.equal(photo.agent.actif, true);
+  assert.equal(photo.demarrageWindows, true);
+  assert.equal("version" in photo.reglages, false);
+});
+
+test("les sessions ne sont montrees que si le suivi est actif, et dix au plus", () => {
+  const sessions = Array.from({ length: 25 }, (_, rang) => ({
+    debut: new Date(Date.UTC(2026, 11, 1, rang)).toISOString(),
+    fin: new Date(Date.UTC(2026, 11, 1, rang, 30)).toISOString(),
+    version: "2.4.2.1",
+    royaume: "EU",
+  }));
+  const base = { etatAgent: null, installations: [], sessions, demarrageWindows: false };
+
+  assert.equal(instantane({ ...base, reglages: normaliserReglages({ suiviDeSession: true }) }).sessions.length, SESSIONS_AFFICHEES);
+  assert.deepEqual(instantane({ ...base, reglages: normaliserReglages({ suiviDeSession: false }) }).sessions, []);
+});
+
+test("EMPAQUETAGE : tout module de wot/ requis par l'application est livre par l'installeur", () => {
+  const paquet = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "package.json"), "utf8"));
+  const principal = fs.readFileSync(path.join(__dirname, "..", "..", "main.js"), "utf8");
+
+  assert.ok(paquet.build.files.includes("wot/*.js"), "wot/*.js doit figurer dans build.files");
+  assert.match(principal, /require\("\.\/wot\/pont"\)/);
+  for (const fichier of fs.readdirSync(path.join(__dirname, ".."))) {
+    if (fichier.endsWith(".js")) assert.doesNotMatch(fichier, /\.test\.js$/, "aucun test au premier niveau de wot/");
+  }
+});
+
+test("le relais de l'agent passe avant le verrou d'instance unique", () => {
+  const principal = fs.readFileSync(path.join(__dirname, "..", "..", "main.js"), "utf8");
+
+  const relais = principal.indexOf("if (relayerAgent(app)) return;");
+  const verrou = principal.indexOf("app.requestSingleInstanceLock()");
+
+  assert.ok(relais > 0, "le relais doit exister");
+  assert.ok(relais < verrou, "le relais doit preceder le verrou");
+});

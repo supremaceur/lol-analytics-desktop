@@ -10,6 +10,51 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { LcuConnector } = require("./lcu");
 const { brancherMiseAJour } = require("./maj");
+const { lireDrapeaux } = require("./wot/lancement");
+const { brancherWot, relayerAgent } = require("./wot/pont");
+
+// =====================================================================
+// DEVELOPPEMENT SEULEMENT -- deux reglages par variable d'environnement
+// =====================================================================
+//
+// ⚠️ Ignores des que l'application est empaquetee : une version
+// installee ne peut etre detournee ni vers un autre site, ni vers un
+// autre dossier de donnees.
+//
+// `DRAFTELYX_DONNEES` : dossier de donnees distinct. Sans lui, une copie
+// lancee depuis les sources partage le verrou d'instance unique de
+// l'application installee et se ferme aussitot.
+//
+// `DRAFTELYX_URL` : serveur local du site. Seule une adresse de la
+// machine elle-meme est acceptee.
+const HOTES_LOCAUX = ["localhost", "127.0.0.1"];
+
+function urlDeDeveloppement() {
+  if (app.isPackaged || !process.env.DRAFTELYX_URL) return null;
+  try {
+    const adresse = new URL(process.env.DRAFTELYX_URL);
+    if (adresse.protocol !== "http:" || !HOTES_LOCAUX.includes(adresse.hostname)) return null;
+    return `${adresse.origin}/`;
+  } catch {
+    return null;
+  }
+}
+
+if (!app.isPackaged && process.env.DRAFTELYX_DONNEES && path.isAbsolute(process.env.DRAFTELYX_DONNEES)) {
+  app.setPath("userData", process.env.DRAFTELYX_DONNEES);
+}
+
+// =====================================================================
+// RELAIS DE L'AGENT WORLD OF TANKS -- AVANT le verrou d'instance unique
+// =====================================================================
+//
+// Lancee par l'entree de demarrage Windows (`--agent-wot`),
+// l'application demarre l'agent de surveillance puis se ferme, sans
+// fenetre. Voir `wot/pont.js`.
+if (relayerAgent(app)) return;
+
+/** Lancee par l'agent : elle doit s'ouvrir sur World of Tanks. */
+const DRAPEAUX = lireDrapeaux(process.argv);
 
 /**
  * Domaine de production.
@@ -22,7 +67,8 @@ const { brancherMiseAJour } = require("./maj");
  *
  * Chaine de deploiement : push Git -> Vercel -> draftelyx.fr
  */
-const TARGET_URL = "https://draftelyx.fr/";
+const URL_LOCALE = urlDeDeveloppement();
+const TARGET_URL = URL_LOCALE ?? "https://draftelyx.fr/";
 
 /**
  * Hotes ou la navigation reste DANS l'application. Tout le reste part
@@ -41,6 +87,8 @@ const ALLOWED_HOSTS = [
   "draftelyx.fr",
   "www.draftelyx.fr",
   "lol-analytics-kappa.vercel.app",
+  // Serveur local, en developpement seulement (voir `urlDeDeveloppement`).
+  ...(URL_LOCALE ? [new URL(URL_LOCALE).hostname] : []),
 ];
 
 /** Hote affiche a l'utilisateur dans l'ecran hors ligne. */
@@ -124,8 +172,15 @@ let lastLcuProfile = null;
 let lastChampSelect = null;
 /** Derniere phase de jeu connue. `null` = inconnue (voir `lcu.js`). */
 let lastGameflowPhase = null;
-/** Did we already auto-navigate for the current LCU session ? */
-let autoNavigatedOnce = false;
+/**
+ * Did we already auto-navigate for the current LCU session ?
+ *
+ * ⚠️ Vrai d'emblee quand l'agent World of Tanks a ouvert l'application
+ * (`--wot`) : elle doit rester sur l'ecran World of Tanks, et non
+ * sauter au profil League parce que ce client tourne aussi. Sans ce
+ * drapeau, rien ne change.
+ */
+let autoNavigatedOnce = DRAPEAUX.sectionWot;
 /**
  * Avons-nous deja navigue vers l'assistant pour CE champion select ?
  *
@@ -260,7 +315,10 @@ function createWindow() {
   Menu.setApplicationMenu(null);
 
   mainWindow.once("ready-to-show", () => {
-    mainWindow?.show();
+    // Ouverte par l'agent en mode « reduite » : elle ne doit pas passer
+    // devant le jeu qui vient de demarrer.
+    if (DRAPEAUX.sectionWot && DRAPEAUX.reduite) mainWindow?.minimize();
+    else mainWindow?.show();
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -329,6 +387,23 @@ function createWindow() {
 app.whenReady().then(() => {
   createWindow();
   startLcu();
+  // World of Tanks : agent de surveillance et pont vers la page. La
+  // fenetre et la promesse sont passees par des FONCTIONS, pour la meme
+  // raison que plus bas : elles peuvent etre recreees.
+  //
+  // ⚠️ SEULEMENT SI CE PROCESSUS TIENT LE VERROU. Un second lancement
+  // passe par ici avant de se fermer : sans ce garde, il se connectait
+  // lui aussi a l'agent pendant un instant (constate a l'essai du
+  // 9 decembre 2026 : « agent joint » ecrit deux fois).
+  if (gotLock) brancherWot({
+    app,
+    ipcMain,
+    journal,
+    fenetre: () => mainWindow,
+    urlCible: TARGET_URL,
+    estHoteAutorise,
+    premierChargement: () => premierChargementTermine,
+  });
 
   // ============================================================
   // MISE A JOUR -- notifier, ne pas imposer

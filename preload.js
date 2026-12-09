@@ -81,4 +81,37 @@ contextBridge.exposeInMainWorld("rift", {
       return () => ipcRenderer.removeListener("rift:gameflow-phase", handler);
     },
   },
+
+  /**
+   * World of Tanks -- compagnon de session.
+   *
+   * ⚠️ AJOUT OPTIONNEL. Une version anterieure de l'application ne
+   * porte PAS ce champ : la page doit verifier sa presence. Le contrat
+   * est decrit dans `lib/desktop/rift-bridge.ts`, cote site.
+   *
+   * La page ne recoit ni chemin ni numero de processus, et ne peut
+   * modifier que des reglages d'une liste fermee, verifiee dans le
+   * processus principal.
+   */
+  wot: {
+    /** Etat du compagnon. `null` si l'appel est refuse. */
+    obtenir: () => ipcRenderer.invoke("rift:wot-obtenir"),
+
+    /**
+     * Modifie un ou plusieurs reglages.
+     * @param {object} modification
+     * @returns {Promise<{ok: true, instantane: object} | {ok: false, motif: string}>}
+     */
+    modifierReglages: (modification) => ipcRenderer.invoke("rift:wot-modifier-reglages", modification),
+
+    /**
+     * S'abonne aux changements d'etat. Rend une fonction de desabonnement.
+     * @param {(instantane: object) => void} cb
+     */
+    onChangement(cb) {
+      const handler = (_evt, instantane) => cb(instantane);
+      ipcRenderer.on("rift:wot-changement", handler);
+      return () => ipcRenderer.removeListener("rift:wot-changement", handler);
+    },
+  },
 });

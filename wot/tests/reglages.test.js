@@ -17,7 +17,8 @@ function dossierTemporaire() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "dfx-reglages-"));
 }
 
-test("une installation neuve n'active ni le demarrage Windows ni le suivi de session", () => {
+test("une installation neuve n'active ni la surveillance, ni le demarrage Windows, ni le suivi de session", () => {
+  assert.equal(REGLAGES_PAR_DEFAUT.surveillance, false);
   assert.equal(REGLAGES_PAR_DEFAUT.agentAuDemarrage, false);
   assert.equal(REGLAGES_PAR_DEFAUT.suiviDeSession, false);
   assert.equal(REGLAGES_PAR_DEFAUT.fermerApresLeJeu, false);
