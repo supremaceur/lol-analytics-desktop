@@ -29,6 +29,7 @@ const DRAPEAU_JEU_SECONDAIRE = "--jeu-ecran-secondaire";
 const FICHIERS = Object.freeze({
   reglages: "wot-reglages.json",
   historique: "wot-sessions.json",
+  bilans: "wot-bilans.json",
   journal: "wot-agent.log",
 });
 

@@ -12,6 +12,12 @@
 // remplacee par un script temoin qui note ses arguments.
 //
 // Windows seulement : ailleurs l'essai est saute.
+//
+// ⚠️ SAUTE AUSSI SI UN DRAFTELYX INSTALLE SURVEILLE CE POSTE. Son agent
+// ne peut pas distinguer le faux jeu du vrai : il ouvrait l'application
+// a l'ecran et notait une session de dix secondes a chaque passage
+// (constate le 10 decembre 2026). `DFX_ESSAI_AGENT=1` le lance quand
+// meme, en connaissance de cause.
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -24,9 +30,26 @@ const path = require("node:path");
 const { creerLecteur, nomDuCanal } = require("../canal");
 const { FICHIERS } = require("../lancement");
 const { ecrireReglages, normaliserReglages } = require("../reglages");
+const { PSEUDONYME_JOUEUR, PSEUDONYME_TIERS, blocDebut, blocResultats, fabriquer } = require("./fabrique-replay");
 
 const AGENT = path.join(__dirname, "..", "agent.js");
 const INTERVALLE_MS = 400;
+const NOM_APPLICATION = require("../../package.json").productName;
+
+/** Vrai si l'agent d'une application installee repond sur son canal. */
+function agentInstalleTourne() {
+  if (!process.env.APPDATA || !NOM_APPLICATION) return Promise.resolve(false);
+  return new Promise((resoudre) => {
+    const sonde = net.connect(nomDuCanal(path.join(process.env.APPDATA, NOM_APPLICATION)));
+    const conclure = (reponse) => {
+      sonde.destroy();
+      resoudre(reponse);
+    };
+    sonde.once("connect", () => conclure(true));
+    sonde.once("error", () => conclure(false));
+    setTimeout(() => conclure(false), 2000).unref();
+  });
+}
 
 function attendre(condition, delaiMs, quoi) {
   const debut = Date.now();
@@ -68,9 +91,13 @@ function sortieDe(processus) {
 }
 
 test(
-  "l'agent detecte le faux jeu, ouvre l'application, ignore l'intrus, note la session et s'arrete",
+  "l'agent detecte le faux jeu, ouvre l'application, ignore l'intrus, releve les bilans, note la session et s'arrete",
   { skip: process.platform !== "win32" ? "Windows seulement" : false, timeout: 120000 },
   async (t) => {
+    if (process.env.DFX_ESSAI_AGENT !== "1" && (await agentInstalleTourne())) {
+      t.skip("un Draftelyx installe surveille ce poste : DFX_ESSAI_AGENT=1 pour lancer l'essai quand meme");
+      return;
+    }
     const base = fs.mkdtempSync(path.join(os.tmpdir(), "dfx-agent-"));
     const donnees = path.join(base, "donnees");
     const temoin = path.join(base, "application-ouverte.json");
@@ -89,11 +116,31 @@ test(
     const cheminReglages = path.join(donnees, FICHIERS.reglages);
     ecrireReglages(
       cheminReglages,
-      normaliserReglages({ surveillance: true, ouvrirAvecLeJeu: true, ouverture: "reduite", suiviDeSession: true }),
+      normaliserReglages({
+        surveillance: true,
+        ouvrirAvecLeJeu: true,
+        ouverture: "reduite",
+        suiviDeSession: true,
+        bilansDeBataille: true,
+      }),
     );
     // Espace et accent : PowerShell rendait un tel chemin abime, et le jeu
     // n'etait jamais reconnu (relecture du 9 decembre 2026).
     const jeu = fabriquerFauxJeu(path.join(base, "Jeux été", "World_of_Tanks_EU"));
+    // Deux replays d'avant, et le fichier que le client ecrit en bataille.
+    const replays = path.join(path.dirname(path.dirname(jeu)), "replays");
+    fs.mkdirSync(replays);
+    const poserReplay = (nom, minute, blocs) => {
+      const debut = blocDebut({ dateTime: `09.12.2026 20:${minute}:00` });
+      const chemin = fabriquer(replays, { blocs: blocs(debut), nom });
+      const hier = Date.now() / 1000 - 86400;
+      fs.utimesSync(chemin, hier, hier);
+    };
+    poserReplay("20261209_2001_complete.wotreplay", "01", (debut) => [debut, blocResultats()]);
+    poserReplay("20261209_2005_quittee.wotreplay", "05", (debut) => [debut]);
+    // Signature valide expres : s'il etait ouvert, il donnerait un bilan.
+    poserReplay("temp.wotreplay", "09", (debut) => [debut]);
+    const registre = () => JSON.parse(fs.readFileSync(path.join(donnees, FICHIERS.bilans), "utf8"));
     const dossierIntrus = path.join(base, "ailleurs");
     fs.mkdirSync(dossierIntrus);
     const intrus = path.join(dossierIntrus, "WorldOfTanks.exe");
@@ -141,6 +188,23 @@ test(
     assert.equal(present.verifie, true);
     assert.ok(Date.parse(present.depuis) <= Date.now());
     assert.doesNotMatch(JSON.stringify(present), /dfx-agent-|[A-Za-z]:\\\\/, "l'etat ne porte aucun chemin");
+
+    // --- 4 bis. les replays termines sont releves, puis le suivant ----
+    const premiers = await attendre(() => (registre().bilans.length === 2 ? registre() : null), 20000, "bilans releves");
+    assert.deepEqual(premiers.bilans.map((b) => b.complet), [false, true]);
+    assert.equal(premiers.bilans[1].resultat, "victoire");
+    poserReplay("20261209_2030_suivante.wotreplay", "30", (debut) => [debut, blocResultats({ equipe: 2 })]);
+    const suivants = await attendre(() => (registre().bilans.length === 3 ? registre() : null), 20000, "bilan suivant");
+    assert.equal(suivants.bilans[0].resultat, "defaite");
+    const brut = fs.readFileSync(path.join(donnees, FICHIERS.bilans), "utf8");
+    assert.equal(brut.includes(PSEUDONYME_TIERS) || brut.includes(PSEUDONYME_JOUEUR), false, "aucun pseudonyme garde");
+    assert.doesNotMatch(brut, /dfx-agent-|[A-Za-z]:\\\\/, "le fichier des bilans ne porte aucun chemin");
+    assert.deepEqual(fs.readdirSync(replays).sort(), [
+      "20261209_2001_complete.wotreplay",
+      "20261209_2005_quittee.wotreplay",
+      "20261209_2030_suivante.wotreplay",
+      "temp.wotreplay",
+    ], "le dossier du jeu n'a recu ni perdu aucun fichier");
 
     // --- 5. le faux jeu se ferme : etat « absent », session notee ----
     processusJeu.kill();

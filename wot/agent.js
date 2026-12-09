@@ -24,6 +24,7 @@ const { execFile, spawn } = require("node:child_process");
 const net = require("node:net");
 const path = require("node:path");
 
+const { creerReleveur, dossierDesReplays } = require("./bilans");
 const { encoder, nomDuCanal } = require("./canal");
 const { ajouterSession, ecrireHistorique, lireHistorique } = require("./historique");
 const { delaiAvantOuverture, doitOuvrirApplication } = require("./decisions");
@@ -119,6 +120,8 @@ function demarrer(argv) {
   const journal = creerJournal(path.join(donnees, FICHIERS.journal));
   const cheminReglages = path.join(donnees, FICHIERS.reglages);
   const cheminHistorique = path.join(donnees, FICHIERS.historique);
+  /** Lit les replays termines ; n'ecrit que le registre des bilans, chez nous. */
+  const releverLesBilans = creerReleveur({ chemin: path.join(donnees, FICHIERS.bilans), journal });
   const agentDepuis = new Date().toISOString();
   /** @type {Set<import('node:net').Socket>} */
   const clients = new Set();
@@ -288,6 +291,12 @@ function demarrer(argv) {
       const { evenements } = await surveillance.observerUneFois(Date.now());
       for (const evenement of evenements) traiter(evenement, reglages);
       if (evenements.length > 0) diffuser();
+      // A la fermeture, l'evenement n'arrive qu'apres les absences tolerees :
+      // le dernier replay de la session a deja refroidi.
+      if (reglages.bilansDeBataille) {
+        const change = releverLesBilans(dossierDesReplays(surveillance.etat(), evenements), Date.now());
+        if (change) diffuser();
+      }
     } catch (erreur) {
       journal(`observation echouee : ${erreur?.message || erreur}`);
     } finally {

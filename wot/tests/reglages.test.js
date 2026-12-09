@@ -21,6 +21,7 @@ test("une installation neuve n'active ni la surveillance, ni le demarrage Window
   assert.equal(REGLAGES_PAR_DEFAUT.surveillance, false);
   assert.equal(REGLAGES_PAR_DEFAUT.agentAuDemarrage, false);
   assert.equal(REGLAGES_PAR_DEFAUT.suiviDeSession, false);
+  assert.equal(REGLAGES_PAR_DEFAUT.bilansDeBataille, false);
   assert.equal(REGLAGES_PAR_DEFAUT.fermerApresLeJeu, false);
 });
 

@@ -92,6 +92,9 @@ const CHIFFRES = Object.freeze({
 /** Assistance par detection et par dechenillage ; l'etourdissement n'y est pas. */
 const CHAMPS_ASSISTANCE = Object.freeze(["damageAssistedRadio", "damageAssistedTrack"]);
 
+/** Toutes les cles de `chiffres`, pour qui doit revalider un bilan stocke. */
+const NOMS_DES_CHIFFRES = Object.freeze([...Object.keys(CHIFFRES), "degatsAssistes"]);
+
 // ---- lecture des blocs ---------------------------------------------
 
 function lireOctets(descripteur, longueur, position) {
@@ -291,4 +294,12 @@ function lireBilan(chemin) {
 // ⚠️ `lireBlocs` rend les blocs BRUTS, donnees de tiers comprises : il
 // n'est expose que pour ses tests. Le reste de l'application passe par
 // `lireBilan`.
-module.exports = { SIGNATURE, construireBilan, lireBilan, pourLesTests: { lireBlocs } };
+module.exports = {
+  NOMS_DES_CHIFFRES,
+  SIGNATURE,
+  construireBilan,
+  lireBilan,
+  nombre,
+  texte,
+  pourLesTests: { lireBlocs },
+};

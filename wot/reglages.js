@@ -31,6 +31,7 @@ const OUVERTURES = Object.freeze(["visible", "reduite"]);
  * @property {"visible" | "reduite"} ouverture fenetre visible, ou reduite
  * @property {boolean} suiviDeSession noter l'heure de debut et de fin, sur ce poste
  * @property {boolean} fermerApresLeJeu fermer Draftelyx quand le jeu se ferme
+ * @property {boolean} bilansDeBataille lire les replays termines et garder les bilans, sur ce poste
  */
 
 /** @type {Readonly<ReglagesWot>} */
@@ -42,6 +43,7 @@ const REGLAGES_PAR_DEFAUT = Object.freeze({
   ouverture: "visible",
   suiviDeSession: false,
   fermerApresLeJeu: false,
+  bilansDeBataille: false,
 });
 
 /** Les cles qu'une modification a le droit de porter, et leur controle. */
@@ -52,6 +54,7 @@ const CONTROLES = Object.freeze({
   ouverture: (v) => OUVERTURES.includes(v),
   suiviDeSession: (v) => typeof v === "boolean",
   fermerApresLeJeu: (v) => typeof v === "boolean",
+  bilansDeBataille: (v) => typeof v === "boolean",
 });
 
 function estObjetSimple(valeur) {
