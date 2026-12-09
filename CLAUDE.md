@@ -53,4 +53,4 @@ temporaire. Le reste du dépôt (`main.js`, `lcu.js`, `maj.js`) n'a
 | `preload.js` | Ce que le site voit : `window.rift` |
 | `lcu.js` | Connecteur au client League of Legends |
 | `maj.js` | Mise à jour : télécharge, puis demande avant d'installer |
-| `wot/` | World of Tanks : réglages locaux, reconnaissance de l'installation et du processus, suivi de session |
+| `wot/` | World of Tanks : réglages locaux, reconnaissance de l'installation et du processus, suivi de session, lecteur de replay (`replay.js`, pas encore branché) |
