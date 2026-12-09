@@ -1,0 +1,56 @@
+# DRAFTELYX Desktop — instructions du dépôt
+
+Enveloppe Electron du site DRAFTELYX (`https://draftelyx.fr/`), plus un
+connecteur au client League of Legends et, depuis décembre 2026, le
+socle du compagnon World of Tanks. JavaScript sans TypeScript,
+CommonJS, types en JSDoc.
+
+## La mémoire est dans l'autre dépôt
+
+Ce dépôt ne porte **aucun** état de chantier. Tout est dans le dépôt du
+site, `D:\Dev\lol-analytics` :
+
+| Sujet | Où lire |
+| --- | --- |
+| World of Tanks — état, phase en cours, décisions | `docs/memoire/jeux/wargaming/ETAT.md`, puis la seule phase active de `ROADMAP.md` |
+| World of Tanks — modules de ce dépôt | `docs/memoire/jeux/wargaming/ARCHITECTURE.md`, section « Desktop » |
+| Contrat du pont `window.rift` | `lib/desktop/rift-bridge.ts` |
+
+Le chantier World of Tanks avance **une phase à la fois**, avec arrêt et
+validation du propriétaire entre chacune.
+
+## Règles de ce dépôt
+
+- **Ne jamais lancer World of Tanks**, ni écrire dans son dossier
+  d'installation : `wot/` ne fait que lire.
+- **Ni changement de version, ni installeur, ni publication** sans
+  autorisation explicite : `npm run release` publie sur GitHub et
+  déclenche la mise à jour de tous les postes installés.
+- **Le pont `window.rift` ne se modifie que par ajout optionnel.** Les
+  versions déjà installées chargent le même site : un champ retiré ou
+  renommé les casse.
+- **Aucune dépendance ajoutée** pour les tests : ils tournent avec
+  l'outil intégré à Node.
+- Tout ce qui arrive du rendu (le site distant) est une entrée
+  externe : la valider contre une liste fermée, et vérifier l'émetteur.
+
+## Vérifier
+
+```bash
+npm test
+```
+
+Les tests de `wot/tests/` n'ont besoin ni d'Electron, ni de Windows, ni
+du jeu : ils fabriquent de faux dossiers d'installation dans le dossier
+temporaire. Le reste du dépôt (`main.js`, `lcu.js`, `maj.js`) n'a
+**aucun** test.
+
+## Organisation
+
+| Fichier | Rôle |
+| --- | --- |
+| `main.js` | Fenêtre, navigation automatique, pont League of Legends |
+| `preload.js` | Ce que le site voit : `window.rift` |
+| `lcu.js` | Connecteur au client League of Legends |
+| `maj.js` | Mise à jour : télécharge, puis demande avant d'installer |
+| `wot/` | World of Tanks : réglages locaux, reconnaissance de l'installation et du processus, suivi de session |
