@@ -27,6 +27,25 @@ function doitOuvrirApplication({ reglages, jeu, clients }) {
   );
 }
 
+/**
+ * Apres quel delai l'agent doit-il PREPARER l'ouverture de l'application ?
+ *
+ * ⚠️ Un jeu « redemarre » compte aussi (essai reel du 9 decembre 2026) :
+ * ferme puis relance en moins de dix secondes, il ne produit ni
+ * fermeture ni nouvelle detection -- la session continue. L'application,
+ * fermee entre-temps, ne se rouvrait donc jamais. Si elle est encore
+ * ouverte, `doitOuvrirApplication` dira non : rien ne change pour elle.
+ *
+ * @param {{ type?: string, dejaEnCours?: boolean } | null | undefined} evenement
+ * @param {number} delaiDeGrace attente quand l'agent demarre apres le jeu
+ * @returns {number | null} millisecondes ; `null` : cet evenement n'ouvre rien
+ */
+function delaiAvantOuverture(evenement, delaiDeGrace) {
+  if (evenement?.type === "jeu-detecte") return evenement.dejaEnCours === true ? delaiDeGrace : 0;
+  if (evenement?.type === "jeu-redemarre") return 0;
+  return null;
+}
+
 const SESSIONS_AFFICHEES = 10;
 /** La page refuse un etat de plus de 16 installations : ne jamais en envoyer autant. */
 const INSTALLATIONS_AFFICHEES = 8;
@@ -150,6 +169,7 @@ module.exports = {
   SESSIONS_AFFICHEES,
   actionSurChangement,
   dejaSurLaSection,
+  delaiAvantOuverture,
   doitOuvrirApplication,
   instantane,
   origineAutorisee,

@@ -26,7 +26,7 @@ const path = require("node:path");
 
 const { encoder, nomDuCanal } = require("./canal");
 const { ajouterSession, ecrireHistorique, lireHistorique } = require("./historique");
-const { doitOuvrirApplication } = require("./decisions");
+const { delaiAvantOuverture, doitOuvrirApplication } = require("./decisions");
 const { installationsDuGameCenter } = require("./installation");
 const { creerJournal } = require("./journal");
 const { FICHIERS, commandeApplication, environnement } = require("./lancement");
@@ -127,8 +127,6 @@ function demarrer(argv) {
   let ouvertureDifferee = null;
   /** Change a chaque annulation : une ouverture perimee se reconnait. */
   let generationOuverture = 0;
-  /** Une ouverture est programmee ou attend la lecture de l'ecran. */
-  let ouvertureEnPreparation = false;
   let enCours = false;
   const lireLesReglages = creerLecteurReglages(cheminReglages);
   let lecturesManquees = 0;
@@ -150,7 +148,6 @@ function demarrer(argv) {
 
   const annulerOuvertureDifferee = () => {
     generationOuverture += 1;
-    ouvertureEnPreparation = false;
     if (ouvertureDifferee) clearTimeout(ouvertureDifferee);
     ouvertureDifferee = null;
   };
@@ -217,7 +214,6 @@ function demarrer(argv) {
         jeu: surveillance.etat().phase,
         clients: clients.size,
       });
-    ouvertureEnPreparation = true;
     ouvertureDifferee = setTimeout(async () => {
       ouvertureDifferee = null;
       try {
@@ -227,8 +223,6 @@ function demarrer(argv) {
         ouvrirApplication(lireLesReglages(), ecranDuJeu);
       } catch (erreur) {
         journal(`ouverture de l'application abandonnee : ${erreur?.message || erreur}`);
-      } finally {
-        if (mienne === generationOuverture) ouvertureEnPreparation = false;
       }
     }, delaiMs);
   };
@@ -242,14 +236,17 @@ function demarrer(argv) {
       // l'application qui vient de le relancer n'a pas encore rejoint le
       // canal. Sans ce delai, un second lancement la faisait repasser au
       // premier plan (constate a l'essai reel du 9 decembre 2026).
-      programmerOuverture(evenement.dejaEnCours ? DELAI_GRACE_APPLICATION_MS : 0);
+      programmerOuverture(delaiAvantOuverture(evenement, DELAI_GRACE_APPLICATION_MS));
       return;
     }
     if (evenement.type === "jeu-redemarre") {
       journal("le processus du jeu a redemarre : la session continue");
-      // Le lanceur vient de ceder la place au jeu pendant qu'on cherchait
-      // sa fenetre : on recommence avec les bons processus.
-      if (ouvertureEnPreparation) programmerOuverture(0);
+      // Deux raisons de (re)preparer l'ouverture. Le lanceur vient de
+      // ceder la place au jeu pendant qu'on cherchait sa fenetre : il faut
+      // recommencer avec les bons processus. Ou le joueur a relance le jeu
+      // apres avoir ferme l'application : elle doit se rouvrir. Encore
+      // ouverte, elle ne sera pas relancee (`doitOuvrirApplication`).
+      programmerOuverture(delaiAvantOuverture(evenement, DELAI_GRACE_APPLICATION_MS));
       return;
     }
     if (evenement.type === "jeu-ferme") {

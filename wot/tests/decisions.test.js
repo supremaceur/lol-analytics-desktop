@@ -188,3 +188,16 @@ test("l'agent n'ouvre l'application que si le jeu tourne encore, les reglages le
   assert.equal(doitOuvrirApplication({ reglages: { ...reglages, surveillance: false }, jeu: "present", clients: 0 }), false);
   assert.equal(doitOuvrirApplication({ reglages: null, jeu: "present", clients: 0 }), false);
 });
+
+test("REGRESSION : un jeu relance en quelques secondes prepare aussi l'ouverture de l'application", () => {
+  const { delaiAvantOuverture } = require("../decisions");
+  const GRACE = 5000;
+
+  assert.equal(delaiAvantOuverture({ type: "jeu-detecte", dejaEnCours: false }, GRACE), 0);
+  assert.equal(delaiAvantOuverture({ type: "jeu-detecte", dejaEnCours: true }, GRACE), GRACE);
+  // Ferme puis relance avant la fin de la tolerance : ni fermeture, ni
+  // nouvelle detection. Sans ce cas, l'application fermee restait fermee.
+  assert.equal(delaiAvantOuverture({ type: "jeu-redemarre" }, GRACE), 0);
+  assert.equal(delaiAvantOuverture({ type: "jeu-ferme" }, GRACE), null);
+  assert.equal(delaiAvantOuverture(null, GRACE), null);
+});
