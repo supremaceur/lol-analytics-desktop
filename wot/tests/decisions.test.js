@@ -173,3 +173,18 @@ test("instantane : jamais plus d'installations que la page n'en accepte", () => 
   assert.equal(etat.installations.length, 8);
   assert.deepEqual(Object.keys(etat.installations[0]).sort(), ["royaume", "version"]);
 });
+
+test("l'agent n'ouvre l'application que si le jeu tourne encore, les reglages le veulent et personne n'ecoute", () => {
+  const { doitOuvrirApplication } = require("../decisions");
+  const reglages = { surveillance: true, ouvrirAvecLeJeu: true };
+
+  assert.equal(doitOuvrirApplication({ reglages, jeu: "present", clients: 0 }), true);
+  // Jeu ferme pendant le delai de grace.
+  assert.equal(doitOuvrirApplication({ reglages, jeu: "absent", clients: 0 }), false);
+  // L'application a rejoint l'agent entre-temps.
+  assert.equal(doitOuvrirApplication({ reglages, jeu: "present", clients: 1 }), false);
+  // Reglage coupe entre-temps, ou reglages devenus illisibles.
+  assert.equal(doitOuvrirApplication({ reglages: { ...reglages, ouvrirAvecLeJeu: false }, jeu: "present", clients: 0 }), false);
+  assert.equal(doitOuvrirApplication({ reglages: { ...reglages, surveillance: false }, jeu: "present", clients: 0 }), false);
+  assert.equal(doitOuvrirApplication({ reglages: null, jeu: "present", clients: 0 }), false);
+});

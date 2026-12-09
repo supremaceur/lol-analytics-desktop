@@ -26,6 +26,7 @@ const path = require("node:path");
 
 const { encoder, nomDuCanal } = require("./canal");
 const { ajouterSession, ecrireHistorique, lireHistorique } = require("./historique");
+const { doitOuvrirApplication } = require("./decisions");
 const { installationsDuGameCenter } = require("./installation");
 const { creerJournal } = require("./journal");
 const { FICHIERS, commandeApplication, environnement } = require("./lancement");
@@ -38,6 +39,8 @@ const INTERVALLE_MIN_MS = 250;
 const INTERVALLE_MAX_MS = 60000;
 /** Une commande Windows plus lente que cela est abandonnee. */
 const DELAI_TASKLIST_MS = 4000;
+/** Temps laisse a l'application pour rejoindre un agent qui vient de demarrer. */
+const DELAI_GRACE_APPLICATION_MS = 5000;
 const DELAI_CHEMINS_MS = 15000;
 
 /**
@@ -110,6 +113,8 @@ function demarrer(argv) {
   /** @type {Set<import('node:net').Socket>} */
   const clients = new Set();
   let minuterie = null;
+  /** Ouverture de l'application remise a plus tard : voir `traiter`. */
+  let ouvertureDifferee = null;
   let enCours = false;
   const lireLesReglages = creerLecteurReglages(cheminReglages);
   let lecturesManquees = 0;
@@ -129,9 +134,15 @@ function demarrer(argv) {
     for (const client of clients) client.write(ligne);
   };
 
+  const annulerOuvertureDifferee = () => {
+    if (ouvertureDifferee) clearTimeout(ouvertureDifferee);
+    ouvertureDifferee = null;
+  };
+
   const arreter = (motif, code = 0) => {
     journal(`agent arrete : ${motif}`);
     if (minuterie) clearInterval(minuterie);
+    annulerOuvertureDifferee();
     for (const client of clients) client.destroy();
     serveur.close();
     process.exit(code);
@@ -162,7 +173,23 @@ function demarrer(argv) {
       journal(`jeu detecte${evenement.dejaEnCours ? " (deja en cours au demarrage de l'agent)" : ""}`);
       // L'application ouverte ecoute le canal et s'active d'elle-meme :
       // inutile de lancer un second processus pour le lui dire.
-      if (reglages.ouvrirAvecLeJeu && clients.size === 0) ouvrirApplication(reglages);
+      annulerOuvertureDifferee();
+      if (!evenement.dejaEnCours) {
+        if (doitOuvrirApplication({ reglages, jeu: "present", clients: clients.size })) ouvrirApplication(reglages);
+        return;
+      }
+      // ⚠️ Agent tout juste (re)lance alors que le jeu tournait deja :
+      // l'application qui vient de le relancer n'a pas encore rejoint le
+      // canal. Sans ce delai, un second lancement la faisait repasser au
+      // premier plan (constate a l'essai reel du 9 decembre 2026).
+      // Tout est RELU a l'echeance : le jeu a pu se fermer, les reglages
+      // changer, l'application arriver.
+      ouvertureDifferee = setTimeout(() => {
+        ouvertureDifferee = null;
+        const actuels = lireLesReglages();
+        const contexte = { reglages: actuels, jeu: surveillance.etat().phase, clients: clients.size };
+        if (doitOuvrirApplication(contexte)) ouvrirApplication(actuels);
+      }, DELAI_GRACE_APPLICATION_MS);
       return;
     }
     if (evenement.type === "jeu-redemarre") {
@@ -171,6 +198,7 @@ function demarrer(argv) {
     }
     if (evenement.type === "jeu-ferme") {
       journal("jeu ferme");
+      annulerOuvertureDifferee();
       if (!reglages.suiviDeSession) return;
       try {
         const session = {

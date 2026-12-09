@@ -6,6 +6,27 @@
 // sorti du code Electron pour etre testable : `pont.js` execute, ce
 // fichier choisit.
 
+/**
+ * L'agent doit-il lancer l'application ? Seulement si la surveillance et
+ * l'ouverture avec le jeu sont actives, que le jeu tourne ENCORE, et
+ * qu'aucune application n'ecoute deja l'agent.
+ *
+ * Reevalue au moment d'agir : entre la detection et l'ouverture differee,
+ * le jeu a pu se fermer et les reglages changer.
+ *
+ * @param {{ reglages: object | null, jeu: string, clients: number }} contexte
+ * @returns {boolean}
+ */
+function doitOuvrirApplication({ reglages, jeu, clients }) {
+  return (
+    Boolean(reglages) &&
+    reglages.surveillance === true &&
+    reglages.ouvrirAvecLeJeu === true &&
+    jeu === "present" &&
+    clients === 0
+  );
+}
+
 const SESSIONS_AFFICHEES = 10;
 /** La page refuse un etat de plus de 16 installations : ne jamais en envoyer autant. */
 const INSTALLATIONS_AFFICHEES = 8;
@@ -125,4 +146,11 @@ function instantane({ reglages, etatAgent, installations, sessions, demarrageWin
   };
 }
 
-module.exports = { SESSIONS_AFFICHEES, actionSurChangement, dejaSurLaSection, instantane, origineAutorisee };
+module.exports = {
+  SESSIONS_AFFICHEES,
+  actionSurChangement,
+  dejaSurLaSection,
+  doitOuvrirApplication,
+  instantane,
+  origineAutorisee,
+};

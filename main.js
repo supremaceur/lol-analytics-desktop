@@ -5,11 +5,12 @@
 // Acts as a thin shell : no server-side logic, no auth, just a Chromium
 // view onto the live web app, plus an LCU bridge for live LoL events.
 
-const { app, BrowserWindow, Menu, shell, globalShortcut, ipcMain } = require("electron");
+const { app, BrowserWindow, Menu, shell, globalShortcut, ipcMain, screen } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { LcuConnector } = require("./lcu");
 const { brancherMiseAJour } = require("./maj");
+const { cadreHorsEcranPrincipal } = require("./wot/ecran");
 const { lireDrapeaux } = require("./wot/lancement");
 const { brancherWot, relayerAgent } = require("./wot/pont");
 
@@ -39,6 +40,12 @@ function urlDeDeveloppement() {
     return null;
   }
 }
+
+// ⚠️ Lancee depuis les sources, l'application porte le meme nom que la
+// version installee : son entree de demarrage Windows s'ecrivait donc au
+// MEME endroit, et l'effacait au premier reglage modifie. Un identifiant
+// distinct separe les deux (constate le 9 decembre 2026).
+if (!app.isPackaged) app.setAppUserModelId("com.supremaceur.draftelyx.sources");
 
 if (!app.isPackaged && process.env.DRAFTELYX_DONNEES && path.isAbsolute(process.env.DRAFTELYX_DONNEES)) {
   app.setPath("userData", process.env.DRAFTELYX_DONNEES);
@@ -278,14 +285,21 @@ function journal(message) {
 }
 
 function createWindow() {
+  // Ouverte par le lancement du jeu : pas sur l'ecran principal, ou il
+  // tourne, des qu'un autre ecran existe (demande du proprietaire).
+  const taille = { width: 1440, height: 900 };
+  const minimum = { width: 1024, height: 640 };
+  const cadre = DRAPEAUX.sectionWot
+    ? cadreHorsEcranPrincipal(screen.getAllDisplays(), screen.getPrimaryDisplay().id, taille, minimum)
+    : null;
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1024,
-    minHeight: 640,
+    ...taille,
+    ...(cadre ?? {}),
+    minWidth: minimum.width,
+    minHeight: minimum.height,
     frame: true,
     fullscreen: false,
-    center: true,
+    center: !cadre,
     backgroundColor: "#0b0f17",
     show: false,
     autoHideMenuBar: true,
@@ -315,6 +329,10 @@ function createWindow() {
   Menu.setApplicationMenu(null);
 
   mainWindow.once("ready-to-show", () => {
+    // Deux ecrans d'echelles differentes : Windows peut avoir applique a
+    // la creation l'echelle de l'ecran principal. Redonner le cadre une
+    // fois la fenetre sur son ecran le corrige ; sinon c'est sans effet.
+    if (cadre) mainWindow?.setBounds(cadre);
     // Ouverte par l'agent en mode « reduite » : elle ne doit pas passer
     // devant le jeu qui vient de demarrer.
     if (DRAPEAUX.sectionWot && DRAPEAUX.reduite) mainWindow?.minimize();
