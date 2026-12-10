@@ -25,6 +25,7 @@ const net = require("node:net");
 const path = require("node:path");
 
 const { creerReleveur, dossierDesReplays } = require("./bilans");
+const { dossierDesFiches } = require("./fiches-mod");
 const { encoder, nomDuCanal } = require("./canal");
 const { ajouterSession, ecrireHistorique, lireHistorique } = require("./historique");
 const { delaiAvantOuverture, doitOuvrirApplication } = require("./decisions");
@@ -121,7 +122,12 @@ function demarrer(argv) {
   const cheminReglages = path.join(donnees, FICHIERS.reglages);
   const cheminHistorique = path.join(donnees, FICHIERS.historique);
   /** Lit les replays termines ; n'ecrit que le registre des bilans, chez nous. */
-  const releverLesBilans = creerReleveur({ chemin: path.join(donnees, FICHIERS.bilans), journal });
+  const releverLesBilans = creerReleveur({
+    chemin: path.join(donnees, FICHIERS.bilans),
+    journal,
+    // Fiches du mod Battle Report, s'il est installe (Phase 7) : hors du dossier du jeu.
+    dossierDuMod: dossierDesFiches(process.env.APPDATA),
+  });
   const agentDepuis = new Date().toISOString();
   /** @type {Set<import('node:net').Socket>} */
   const clients = new Set();

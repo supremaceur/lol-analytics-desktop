@@ -324,6 +324,55 @@ function lireEquipes(bloc, depart, chars) {
   };
 }
 
+/**
+ * Les memes sommes et les memes rangs, a partir de lignes deja reduites
+ * (une par char : `team`, `damageDealt`, `kills`, `xp`, `deathReason`).
+ * C'est la forme que le mod Battle Report ecrit (`fiches-mod.js`) : il
+ * ne sort lui-meme ni nom ni compte. `null` au moindre doute.
+ */
+function equipesDepuisLignes(lignes, chars) {
+  const equipeDuJoueur = nombre(chars[0].team);
+  if (!Array.isArray(lignes) || (equipeDuJoueur !== 1 && equipeDuJoueur !== 2)) return null;
+  if (lignes.length < 2 || lignes.length > CHARS_PAR_BATAILLE_MAX) return null;
+  const alliee = equipeVide();
+  const adverse = equipeVide();
+  const allies = [];
+  for (const ligne of lignes) {
+    const equipe = estObjet(ligne) ? nombre(ligne.team) : null;
+    if (equipe !== 1 && equipe !== 2) return null;
+    const char = lireUnChar([ligne]);
+    const somme = equipe === equipeDuJoueur ? alliee : adverse;
+    somme.chars += 1;
+    somme.degats += char.degats;
+    somme.destructions += char.destructions;
+    somme.survivants += char.survivant ? 1 : 0;
+    if (equipe === equipeDuJoueur) allies.push(char);
+  }
+  if (alliee.chars === 0 || adverse.chars === 0) return null;
+  return {
+    alliee,
+    adverse,
+    rangAuxDegats: rang(allies, additionner(chars, ["damageDealt"]), "degats"),
+    rangALExperience: rang(allies, additionner(chars, ["xp"]), "experience"),
+  };
+}
+
+/**
+ * Les resultats du joueur a partir de la section commune et de ses
+ * chars : la partie d'un bilan qu'un replay quitte avant la fin n'a pas.
+ * Memes regles que pour un replay — c'est ce qui permet au resultat
+ * remis par le mod de completer une fiche reduite sans ecart de calcul.
+ */
+function resultatsDuJoueur(commun, chars, lignesDEquipe) {
+  return {
+    resultat: lireIssue(commun, chars),
+    dureeSecondes: nombre(commun.duration),
+    survie: lireSurvie(chars),
+    chiffres: lireChiffres(chars),
+    equipes: equipesDepuisLignes(lignesDEquipe, chars),
+  };
+}
+
 /** Cles d'une equipe et des rangs, pour qui doit revalider un bilan stocke. */
 const NOMS_D_UNE_EQUIPE = Object.freeze(Object.keys(equipeVide()));
 const NOMS_DES_RANGS = Object.freeze(["rangAuxDegats", "rangALExperience"]);
@@ -362,6 +411,9 @@ function construireBilan(blocs) {
     survie: resultats ? lireSurvie(resultats.chars) : null,
     chiffres: resultats ? lireChiffres(resultats.chars) : null,
     equipes: resultats ? lireEquipes(blocs[1], depart, resultats.chars) : null,
+    // Ce module ne lit que des replays ; le mod Battle Report peut
+    // completer une fiche reduite, et c'est alors `fiches-mod.js` qui le dit.
+    source: "replay",
   };
 }
 
@@ -387,8 +439,11 @@ module.exports = {
   NOMS_D_UNE_EQUIPE,
   SIGNATURE,
   construireBilan,
+  estObjet,
+  identifiant,
   lireBilan,
   nombre,
+  resultatsDuJoueur,
   texte,
   pourLesTests: { lireBlocs },
 };

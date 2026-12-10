@@ -227,7 +227,7 @@ test("le bilan n'a que les cles prevues : rien d'autre ne peut sortir du module"
   const bilan = construireBilan([blocDebut(), blocResultats()]);
   assert.deepEqual(Object.keys(bilan).sort(), [
     "carte", "char", "chiffres", "complet", "debut", "dureeSecondes", "equipes", "id", "mode",
-    "resultat", "survie", "typeDeBataille", "versionDuJeu",
+    "resultat", "source", "survie", "typeDeBataille", "versionDuJeu",
   ]);
   assert.deepEqual(Object.keys(bilan.chiffres).sort(), [
     "credits", "degats", "degatsAssistes", "degatsBloques", "degatsRecus", "destructions", "detections",

@@ -27,6 +27,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { ecrireJson, lireJsonDetaille } = require("./fichier-json");
+const { SOURCES, lireFiche, rapprocher, releverFiches } = require("./fiches-mod");
 const {
   CHARS_PAR_BATAILLE_MAX,
   NOMS_DES_CHIFFRES,
@@ -137,6 +138,9 @@ function normaliserBilan(brut) {
     survie: complet && typeof brut.survie === "boolean" ? brut.survie : null,
     chiffres: complet ? normaliserChiffres(brut.chiffres) : null,
     equipes: complet ? normaliserEquipes(brut.equipes) : null,
+    // D'ou viennent les resultats (Phase 7) : du replay, ou du mod Battle
+    // Report (`fiches-mod.js`). Absent des bilans anterieurs : le replay.
+    source: complet && SOURCES.includes(brut.source) ? brut.source : "replay",
   };
 }
 
@@ -321,8 +325,10 @@ function releverBilans({ dossier, bilans, nomsVus, maintenant, depuis = null, li
 
   const connus = new Map(actuels.map((bilan) => [bilan.id, bilan]));
   // Les bilans relus passent devant : un bilan garde par une version
-  // anterieure y gagne ses equipes.
-  const suivants = normaliserBilans([...lus, ...actuels]);
+  // anterieure y gagne ses equipes. Sauf une fiche reduite relue alors
+  // que le mod l'a deja completee : elle ne doit pas reperdre ses resultats.
+  const retenus = lus.filter((lu) => lu.complet || !connus.get(lu.id)?.complet);
+  const suivants = normaliserBilans([...retenus, ...actuels]);
   const traites = aLire.map((fichier) => fichier.nom).filter((nom) => !aRevoir.has(nom));
   return {
     bilans: suivants,
@@ -405,41 +411,62 @@ function lirePourReleve(chemin, memoire, journal) {
  * d'un passage a l'autre, les noms deja traites dans le dossier en cours.
  * Seul le registre, dans le dossier de donnees, est ecrit.
  *
+ * Deux sources, dans cet ordre : les replays du jeu en cours, puis les
+ * fiches du mod Battle Report (`fiches-mod.js`, Phase 7), qui completent
+ * une bataille quittee ou tiennent lieu de replay. Le dossier du mod
+ * n'est pas dans celui du jeu : il est releve meme sans jeu en cours.
+ *
  * ⚠️ Le journal ne recoit ni chemin ni nom de fichier : d'une erreur,
  * seulement le code.
  *
  * @param {object} p
  * @param {string} p.chemin fichier du registre
  * @param {(message: string) => void} p.journal
+ * @param {string | null} [p.dossierDuMod] dossier des fiches du mod ; `null` : jamais lu
  * @param {(chemin: string) => object} [p.lire] `replay.lireBilan`, remplacable en test
+ * @param {(chemin: string) => object} [p.lireUneFiche] `fiches-mod.lireFiche`, remplacable en test
  * @returns {(dossier: string | null, maintenant: number) => boolean} vrai si le registre a change ; ne jette jamais
  */
-function creerReleveur({ chemin, journal, lire = lireBilan }) {
-  const memoire = { dossier: null, nomsVus: new Set(), pasAvant: 0, illisibles: 0 };
+function creerReleveur({ chemin, journal, dossierDuMod = null, lire = lireBilan, lireUneFiche = lireFiche }) {
+  const memoire = { dossier: null, nomsVus: new Set(), fichesVues: new Set(), pasAvant: 0, illisibles: 0 };
 
   return function relever(dossier, maintenant) {
-    if (!dossier || maintenant < memoire.pasAvant) return false;
+    if ((!dossier && !dossierDuMod) || maintenant < memoire.pasAvant) return false;
     try {
       const lecture = lirePourReleve(chemin, memoire, journal);
       if (!lecture) return false;
       const { depuis, bilans } = lecture.registre;
       const nomsVus = memoire.dossier === dossier ? memoire.nomsVus : new Set();
-      const resultat = releverBilans({ dossier, bilans, nomsVus, maintenant, depuis, lire });
-      const change = resultat.nouveaux > 0 || resultat.completes > 0;
+      const replays = dossier
+        ? releverBilans({ dossier, bilans, nomsVus, maintenant, depuis, lire })
+        : { bilans, nomsVus, refus: 0 };
+      const fiches = releverFiches({ dossier: dossierDuMod, nomsVus: memoire.fichesVues, maintenant, depuis, lire: lireUneFiche });
+      // Toujours : un bilan « mod-seul » se fond dans le replay arrive depuis.
+      const suivants = normaliserBilans(rapprocher(replays.bilans, fiches.fiches));
+
+      const avant = new Map(bilans.map((bilan) => [bilan.id, bilan]));
+      const nouveaux = suivants.filter((bilan) => !avant.has(bilan.id)).length;
+      const completes = suivants.filter((bilan) => {
+        const connu = avant.get(bilan.id);
+        return connu && ((bilan.complet && !connu.complet) || (bilan.equipes !== null && connu.equipes === null));
+      }).length;
+      const change = JSON.stringify(suivants) !== JSON.stringify(bilans);
       if (change) {
         // Efface par le joueur pendant la lecture : on ne retient rien,
         // le passage suivant repartira du nouvel effacement.
         const relu = lireRegistreDetaille(chemin);
         if (relu.etat !== lecture.etat || relu.registre.depuis !== depuis) return false;
-        ecrireRegistre(chemin, { depuis, bilans: resultat.bilans });
-        journal(`bilans de bataille : ${resultat.nouveaux} de plus, ${resultat.completes} completes, ${resultat.bilans.length} gardes`);
+        ecrireRegistre(chemin, { depuis, bilans: suivants });
+        journal(`bilans de bataille : ${nouveaux} de plus, ${completes} completes, ${suivants.length} gardes`);
       }
-      if (resultat.refus > 0) journal(`replays inexploitables laisses de cote : ${resultat.refus}`);
+      if (replays.refus > 0) journal(`replays inexploitables laisses de cote : ${replays.refus}`);
+      if (fiches.refus > 0) journal(`fiches du mod inexploitables laissees de cote : ${fiches.refus}`);
       memoire.dossier = dossier;
-      memoire.nomsVus = resultat.nomsVus;
+      memoire.nomsVus = replays.nomsVus;
+      memoire.fichesVues = fiches.nomsVus;
       return change;
     } catch (erreur) {
-      // Rien n'est retenu : les replays seront relus, mais pas avant le delai.
+      // Rien n'est retenu : replays et fiches seront relus, mais pas avant le delai.
       memoire.pasAvant = maintenant + DELAI_APRES_ECHEC_MS;
       journal(`bilans non enregistres (${erreur?.code || "erreur"}) : nouvel essai dans ${DELAI_APRES_ECHEC_MS / 1000} s`);
       return false;

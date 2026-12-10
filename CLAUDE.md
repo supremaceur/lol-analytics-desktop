@@ -53,5 +53,5 @@ temporaire. Le reste du dépôt (`main.js`, `lcu.js`, `maj.js`) n'a
 | `preload.js` | Ce que le site voit : `window.rift` |
 | `lcu.js` | Connecteur au client League of Legends |
 | `maj.js` | Mise à jour : télécharge, puis demande avant d'installer |
-| `wot/` | World of Tanks : réglages locaux, reconnaissance de l'installation et du processus, suivi de session, bilans de bataille lus dans les replays (`replay.js`, `bilans.js`) |
+| `wot/` | World of Tanks : réglages locaux, reconnaissance de l'installation et du processus, suivi de session, bilans de bataille lus dans les replays (`replay.js`, `bilans.js`) et complétés par les fiches du mod Battle Report (`fiches-mod.js`, lues hors du dossier du jeu) |
 | `mod/battle-report/` | Mod World of Tanks (Phase 7), **Python 2.7** — celui du client du jeu. Écrit le résultat des batailles du joueur dans un fichier JSON hors du dossier du jeu. Essais hors du jeu : `C:\dev\outils\python27\python.exe -B -m unittest discover -s tests`, depuis ce dossier ; paquet : `construire.py` → `dist/`. **Jamais vérifié en jeu, jamais installé, jamais distribué** sans autorisation ; absent de l'installeur |
