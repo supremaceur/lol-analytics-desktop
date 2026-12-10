@@ -1,7 +1,7 @@
 {
   "name": "draftelyx-desktop",
   "productName": "DRAFTELYX",
-  "version": "1.2.14",
+  "version": "1.2.15",
   "description": "Desktop wrapper for the DRAFTELYX LoL analytics web app.",
   "main": "main.js",
   "author": "supremaceur",
