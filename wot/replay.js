@@ -28,8 +28,10 @@
 //
 // ⚠️ DONNEES DE TIERS. Les blocs portent le pseudonyme, le clan et
 // l'identifiant de compte des trente joueurs. `construireBilan` ne
-// recopie que des champs nommes ici, tous relatifs au joueur du poste :
-// rien d'autre ne sort de ce module.
+// recopie que des champs nommes ici, tous relatifs au joueur du poste ;
+// des autres joueurs, il ne sort que des SOMMES par equipe et le rang
+// du joueur du poste (`lireEquipes`, Phase 9) : jamais un nom, un
+// compte ni un char, et aucun chiffre rattache a un joueur.
 //
 // ⚠️ LECTURE SEULE. Ce module ne cree, ne modifie et ne supprime rien
 // dans le dossier du jeu.
@@ -243,6 +245,89 @@ function lireChiffres(chars) {
   return chiffres;
 }
 
+// ---- les deux equipes, en sommes -----------------------------------
+
+/** Trente chars par bataille ; au-dela de cette borne, la section n'est pas lue. */
+const CHARS_PAR_BATAILLE_MAX = 64;
+
+function equipeVide() {
+  return { chars: 0, degats: 0, destructions: 0, survivants: 0 };
+}
+
+/** Equipe d'un char : dans ses resultats, sinon dans l'une des deux listes de depart. */
+function equipeDuChar(entrees, ...listes) {
+  for (const source of [...entrees, ...listes]) {
+    const equipe = estObjet(source) ? nombre(source.team) : null;
+    if (equipe === 1 || equipe === 2) return equipe;
+  }
+  return null;
+}
+
+/** Les compteurs d'UN char, tous ses passages additionnes. Aucun nom, aucun compte. */
+function lireUnChar(entrees) {
+  return {
+    degats: additionner(entrees, ["damageDealt"]) ?? 0,
+    destructions: additionner(entrees, ["kills"]) ?? 0,
+    experience: additionner(entrees, ["xp"]) ?? 0,
+    survivant: entrees.some((entree) => entree.deathReason === CHAR_INTACT),
+  };
+}
+
+/** Rang dans l'equipe : 1 + le nombre de chars allies qui ont fait strictement mieux. */
+function rang(allies, valeur, champ) {
+  if (valeur === null) return null;
+  return 1 + allies.filter((char) => char[champ] > valeur).length;
+}
+
+/**
+ * Les deux equipes d'une bataille, reduites a des SOMMES, et le rang du
+ * joueur du poste dans la sienne.
+ *
+ * ⚠️ DONNEES DE TIERS. La section `vehicles` porte un identifiant de
+ * compte par char. Rien n'en est recopie : ni nom, ni compte, ni char,
+ * ni chiffre rattache a un joueur — seulement des totaux par equipe et
+ * deux rangs. `null` si la section manque ou n'a pas la forme
+ * attendue : rien n'est invente.
+ */
+function lireEquipes(bloc, depart, chars) {
+  const tete = Array.isArray(bloc) && estObjet(bloc[0]) ? bloc[0] : null;
+  const equipeDuJoueur = nombre(chars[0].team);
+  if (!tete || !estObjet(tete.vehicles) || (equipeDuJoueur !== 1 && equipeDuJoueur !== 2)) return null;
+  const identifiants = Object.keys(tete.vehicles);
+  if (identifiants.length < 2 || identifiants.length > CHARS_PAR_BATAILLE_MAX) return null;
+
+  const effectifs = estObjet(bloc[1]) ? bloc[1] : {};
+  const auDepart = estObjet(depart.vehicles) ? depart.vehicles : {};
+  const alliee = equipeVide();
+  const adverse = equipeVide();
+  const allies = [];
+  for (const identifiant of identifiants) {
+    const brut = tete.vehicles[identifiant];
+    const entrees = (Array.isArray(brut) ? brut : [brut]).filter(estObjet);
+    const equipe = equipeDuChar(entrees, effectifs[identifiant], auDepart[identifiant]);
+    // Un seul char sans equipe connue : les sommes seraient fausses.
+    if (entrees.length === 0 || equipe === null) return null;
+    const char = lireUnChar(entrees);
+    const somme = equipe === equipeDuJoueur ? alliee : adverse;
+    somme.chars += 1;
+    somme.degats += char.degats;
+    somme.destructions += char.destructions;
+    somme.survivants += char.survivant ? 1 : 0;
+    if (equipe === equipeDuJoueur) allies.push(char);
+  }
+  if (alliee.chars === 0 || adverse.chars === 0) return null;
+  return {
+    alliee,
+    adverse,
+    rangAuxDegats: rang(allies, additionner(chars, ["damageDealt"]), "degats"),
+    rangALExperience: rang(allies, additionner(chars, ["xp"]), "experience"),
+  };
+}
+
+/** Cles d'une equipe et des rangs, pour qui doit revalider un bilan stocke. */
+const NOMS_D_UNE_EQUIPE = Object.freeze(Object.keys(equipeVide()));
+const NOMS_DES_RANGS = Object.freeze(["rangAuxDegats", "rangALExperience"]);
+
 /** Identifiant local et stable d'une bataille ; rien du serveur n'y figure en clair. */
 function identifiant(debut, carte, char) {
   return crypto.createHash("sha256").update(`${debut}|${carte}|${char}`).digest("hex").slice(0, 16);
@@ -276,6 +361,7 @@ function construireBilan(blocs) {
     dureeSecondes: resultats ? nombre(resultats.commun.duration) : null,
     survie: resultats ? lireSurvie(resultats.chars) : null,
     chiffres: resultats ? lireChiffres(resultats.chars) : null,
+    equipes: resultats ? lireEquipes(blocs[1], depart, resultats.chars) : null,
   };
 }
 
@@ -295,7 +381,10 @@ function lireBilan(chemin) {
 // n'est expose que pour ses tests. Le reste de l'application passe par
 // `lireBilan`.
 module.exports = {
+  CHARS_PAR_BATAILLE_MAX,
   NOMS_DES_CHIFFRES,
+  NOMS_DES_RANGS,
+  NOMS_D_UNE_EQUIPE,
   SIGNATURE,
   construireBilan,
   lireBilan,

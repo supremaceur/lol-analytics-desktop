@@ -204,12 +204,17 @@ test("REGRESSION : un jeu relance en quelques secondes prepare aussi l'ouverture
   assert.equal(delaiAvantOuverture(null, GRACE), null);
 });
 
+/** Une minute par rang, sur plusieurs heures : la borne depasse soixante. */
+function instantDuRang(rang) {
+  return new Date(Date.UTC(2026, 11, 9, 0, rang)).toISOString().slice(0, 19);
+}
+
 test("les bilans ne sont montres que si le reglage est allume, bornes et passes au crible", () => {
   const bon = construireBilan([blocDebut(), blocResultats()]);
   const bilans = Array.from({ length: BILANS_AFFICHES + 5 }, (_, rang) => ({
     ...bon,
     id: rang.toString(16).padStart(16, "0"),
-    debut: `2026-12-09T20:${String(rang).padStart(2, "0")}:00`,
+    debut: instantDuRang(rang),
     racine: "C:\\Users\\A\\Jeux\\WoT",
     pseudonyme: "JoueurTiers_42",
   }));
@@ -219,7 +224,7 @@ test("les bilans ne sont montres que si le reglage est allume, bornes et passes 
   assert.equal(allume.bilans.length, BILANS_AFFICHES);
   assert.equal(allume.reglages.bilansDeBataille, true);
   // Le plus recent d'abord, et rien que les cles d'un bilan.
-  assert.equal(allume.bilans[0].debut, `2026-12-09T20:${BILANS_AFFICHES + 4}:00`);
+  assert.equal(allume.bilans[0].debut, instantDuRang(BILANS_AFFICHES + 4));
   assert.deepEqual(Object.keys(allume.bilans[0]).sort(), Object.keys(bon).sort());
   assert.doesNotMatch(JSON.stringify(allume), /Users|racine|JoueurTiers/);
 

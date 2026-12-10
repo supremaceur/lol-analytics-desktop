@@ -39,7 +39,20 @@ function blocDebut(surcharge = {}) {
   };
 }
 
-function blocResultats({ personnel = {}, commun = {}, equipe = 1 } = {}) {
+/**
+ * Quatre chars, deux par equipe, a la forme de la section `vehicles` :
+ * une liste de passages par char, avec le compte de son joueur.
+ */
+function vehiculesParDefaut() {
+  return {
+    101: [{ accountDBID: 500000001, team: 1, damageDealt: 5644, kills: 4, xp: 10218, deathReason: -1 }],
+    102: [{ accountDBID: COMPTE_TIERS, team: 2, damageDealt: 100, kills: 1, xp: 310, deathReason: 0 }],
+    103: [{ accountDBID: 502222222, team: 1, damageDealt: 6000, kills: 1, xp: 900, deathReason: 0 }],
+    104: [{ accountDBID: 503333333, team: 2, damageDealt: 2400, kills: 0, xp: 700, deathReason: 0 }],
+  };
+}
+
+function blocResultats({ personnel = {}, commun = {}, equipe = 1, vehicules = vehiculesParDefaut() } = {}) {
   return [
     {
       arenaUniqueID: 123456789012345,
@@ -71,7 +84,7 @@ function blocResultats({ personnel = {}, commun = {}, equipe = 1 } = {}) {
         avatar: { avatarKills: 0 },
       },
       players: { [COMPTE_TIERS]: { name: PSEUDONYME_TIERS, realName: PSEUDONYME_TIERS, clanDBID: 9 } },
-      vehicles: { 102: [{ accountDBID: COMPTE_TIERS, damageDealt: 100 }] },
+      vehicles: vehicules,
       avatars: {},
     },
     { 102: { name: PSEUDONYME_TIERS } },
@@ -106,4 +119,5 @@ module.exports = {
   blocResultats,
   dossierTemporaire,
   fabriquer,
+  vehiculesParDefaut,
 };

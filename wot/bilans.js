@@ -27,9 +27,21 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { ecrireJson, lireJsonDetaille } = require("./fichier-json");
-const { NOMS_DES_CHIFFRES, lireBilan, nombre, texte } = require("./replay");
+const {
+  CHARS_PAR_BATAILLE_MAX,
+  NOMS_DES_CHIFFRES,
+  NOMS_DES_RANGS,
+  NOMS_D_UNE_EQUIPE,
+  lireBilan,
+  nombre,
+  texte,
+} = require("./replay");
 
-const BILANS_MAX = 50;
+/**
+ * Releve de 50 a 200 a la Phase 9 : sessions et evolution se lisent sur
+ * plus de batailles. Un bilan pese moins d'un kilo-octet.
+ */
+const BILANS_MAX = 200;
 const VERSION_REGISTRE = 1;
 
 /** Sous-dossier de l'installation ou le client range ses replays. */
@@ -72,6 +84,35 @@ function normaliserChiffres(brut) {
   return Object.fromEntries(NOMS_DES_CHIFFRES.map((nom) => [nom, nombre(brut[nom])]));
 }
 
+function estObjetSimple(brut) {
+  return typeof brut === "object" && brut !== null && !Array.isArray(brut);
+}
+
+function normaliserUneEquipe(brut) {
+  if (!estObjetSimple(brut)) return null;
+  const equipe = Object.fromEntries(NOMS_D_UNE_EQUIPE.map((nom) => [nom, nombre(brut[nom])]));
+  const plausible =
+    Object.values(equipe).every((valeur) => valeur !== null) &&
+    equipe.chars >= 1 &&
+    equipe.chars <= CHARS_PAR_BATAILLE_MAX &&
+    equipe.survivants <= equipe.chars;
+  return plausible ? equipe : null;
+}
+
+/** Sommes par equipe et rangs du joueur ; 
+ull au moindre doute. Absent des bilans d'avant la Phase 9. */
+function normaliserEquipes(brut) {
+  if (!estObjetSimple(brut)) return null;
+  const alliee = normaliserUneEquipe(brut.alliee);
+  const adverse = normaliserUneEquipe(brut.adverse);
+  if (!alliee || !adverse) return null;
+  const rangs = NOMS_DES_RANGS.map((nom) => {
+    const rang = nombre(brut[nom]);
+    return [nom, rang !== null && rang >= 1 && rang <= alliee.chars ? rang : null];
+  });
+  return { alliee, adverse, ...Object.fromEntries(rangs) };
+}
+
 /**
  * @param {unknown} brut
  * @returns {object | null} un bilan a la forme de `replay.construireBilan`, ou `null`
@@ -95,6 +136,7 @@ function normaliserBilan(brut) {
     dureeSecondes: complet ? nombre(brut.dureeSecondes) : null,
     survie: complet && typeof brut.survie === "boolean" ? brut.survie : null,
     chiffres: complet ? normaliserChiffres(brut.chiffres) : null,
+    equipes: complet ? normaliserEquipes(brut.equipes) : null,
   };
 }
 
@@ -254,15 +296,17 @@ function trierLesNouveaux(dossier, noms, nomsVus, { maintenant, depuis }) {
  * @param {number} p.maintenant horodatage en millisecondes
  * @param {number | null} [p.depuis] instant du dernier effacement : rien d'anterieur n'est lu
  * @param {(chemin: string) => object} [p.lire] `replay.lireBilan`, remplacable en test
- * @returns {{ bilans: object[], nomsVus: Set<string>, nouveaux: number, refus: number, aRevoir: number }}
+ * @returns {{ bilans: object[], nomsVus: Set<string>, nouveaux: number, completes: number, refus: number, aRevoir: number }}
  *   de NOUVELLES valeurs ; celles confiees ne sont pas modifiees.
  *   `refus` : fichiers qui ne sont pas des replays exploitables, marques
  *   vus. `aRevoir` : fichiers illisibles cette fois-ci, a retenter.
+ *   `completes` : bilans deja gardes sans les equipes (version
+ *   anterieure), que la relecture de leur replay vient de completer.
  */
 function releverBilans({ dossier, bilans, nomsVus, maintenant, depuis = null, lire = lireBilan }) {
   const actuels = normaliserBilans(bilans);
   const noms = listerNoms(dossier);
-  if (noms === null) return { bilans: actuels, nomsVus: new Set(nomsVus), nouveaux: 0, refus: 0, aRevoir: 0 };
+  if (noms === null) return { bilans: actuels, nomsVus: new Set(nomsVus), nouveaux: 0, completes: 0, refus: 0, aRevoir: 0 };
 
   const { aLire, aOublier } = trierLesNouveaux(dossier, noms, nomsVus, { maintenant, depuis });
   const lus = [];
@@ -275,13 +319,16 @@ function releverBilans({ dossier, bilans, nomsVus, maintenant, depuis = null, li
     else aRevoir.add(nom);
   }
 
-  const connus = new Set(actuels.map((bilan) => bilan.id));
+  const connus = new Map(actuels.map((bilan) => [bilan.id, bilan]));
+  // Les bilans relus passent devant : un bilan garde par une version
+  // anterieure y gagne ses equipes.
   const suivants = normaliserBilans([...lus, ...actuels]);
   const traites = aLire.map((fichier) => fichier.nom).filter((nom) => !aRevoir.has(nom));
   return {
     bilans: suivants,
     nomsVus: new Set([...nomsVus, ...aOublier, ...traites]),
     nouveaux: suivants.filter((bilan) => !connus.has(bilan.id)).length,
+    completes: suivants.filter((bilan) => bilan.equipes !== null && connus.get(bilan.id)?.equipes === null).length,
     refus,
     aRevoir: aRevoir.size,
   };
@@ -330,18 +377,19 @@ function creerReleveur({ chemin, journal, lire = lireBilan }) {
       const { depuis, bilans } = lecture.registre;
       const nomsVus = memoire.dossier === dossier ? memoire.nomsVus : new Set();
       const resultat = releverBilans({ dossier, bilans, nomsVus, maintenant, depuis, lire });
-      if (resultat.nouveaux > 0) {
+      const change = resultat.nouveaux > 0 || resultat.completes > 0;
+      if (change) {
         // Efface par le joueur pendant la lecture : on ne retient rien,
         // le passage suivant repartira du nouvel effacement.
         const relu = lireRegistreDetaille(chemin);
         if (relu.etat !== lecture.etat || relu.registre.depuis !== depuis) return false;
         ecrireRegistre(chemin, { depuis, bilans: resultat.bilans });
-        journal(`bilans de bataille : ${resultat.nouveaux} de plus, ${resultat.bilans.length} gardes`);
+        journal(`bilans de bataille : ${resultat.nouveaux} de plus, ${resultat.completes} completes, ${resultat.bilans.length} gardes`);
       }
       if (resultat.refus > 0) journal(`replays inexploitables laisses de cote : ${resultat.refus}`);
       memoire.dossier = dossier;
       memoire.nomsVus = resultat.nomsVus;
-      return resultat.nouveaux > 0;
+      return change;
     } catch (erreur) {
       // Rien n'est retenu : les replays seront relus, mais pas avant le delai.
       memoire.pasAvant = maintenant + DELAI_APRES_ECHEC_MS;

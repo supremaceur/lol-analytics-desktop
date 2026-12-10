@@ -12,6 +12,7 @@ const {
   blocResultats,
   dossierTemporaire,
   fabriquer,
+  vehiculesParDefaut,
 } = require("./fabrique-replay");
 
 const { lireBlocs } = pourLesTests;
@@ -189,6 +190,8 @@ test("aucune donnee d'un autre joueur, ni le pseudonyme du joueur, ne passe dans
     assert.equal(texte.includes(String(COMPTE_TIERS)), false);
     assert.equal(texte.includes("500000001"), false);
     assert.equal(texte.includes("CLAN"), false);
+    assert.equal(texte.includes("502222222"), false);
+    assert.equal(texte.includes("A85_T110E3"), false);
   }
 });
 
@@ -223,7 +226,7 @@ test("sans date de bataille plausible, il n'y a pas de bilan", () => {
 test("le bilan n'a que les cles prevues : rien d'autre ne peut sortir du module", () => {
   const bilan = construireBilan([blocDebut(), blocResultats()]);
   assert.deepEqual(Object.keys(bilan).sort(), [
-    "carte", "char", "chiffres", "complet", "debut", "dureeSecondes", "id", "mode",
+    "carte", "char", "chiffres", "complet", "debut", "dureeSecondes", "equipes", "id", "mode",
     "resultat", "survie", "typeDeBataille", "versionDuJeu",
   ]);
   assert.deepEqual(Object.keys(bilan.chiffres).sort(), [
@@ -232,6 +235,75 @@ test("le bilan n'a que les cles prevues : rien d'autre ne peut sortir du module"
     "tirs", "tirsAuBut",
   ]);
   assert.deepEqual(Object.keys(construireBilan([blocDebut()])).sort(), Object.keys(bilan).sort());
+});
+
+// ---- les deux equipes ----------------------------------------------
+
+test("les deux equipes sortent en sommes, avec le rang du joueur dans la sienne", () => {
+  const { equipes } = construireBilan([blocDebut(), blocResultats()]);
+  assert.deepEqual(equipes, {
+    alliee: { chars: 2, degats: 11644, destructions: 5, survivants: 1 },
+    adverse: { chars: 2, degats: 2500, destructions: 1, survivants: 0 },
+    // Un allie a fait plus de degats (6000 contre 5644), aucun plus d'experience.
+    rangAuxDegats: 2,
+    rangALExperience: 1,
+  });
+});
+
+test("les equipes n'ont que des sommes et deux rangs : aucune cle de plus", () => {
+  const { equipes } = construireBilan([blocDebut(), blocResultats()]);
+  assert.deepEqual(Object.keys(equipes).sort(), ["adverse", "alliee", "rangALExperience", "rangAuxDegats"]);
+  for (const equipe of [equipes.alliee, equipes.adverse]) {
+    assert.deepEqual(Object.keys(equipe).sort(), ["chars", "degats", "destructions", "survivants"]);
+  }
+});
+
+test("vu de l'autre equipe, alliee et adverse s'echangent", () => {
+  const { equipes } = construireBilan([blocDebut(), blocResultats({ equipe: 2, personnel: { damageDealt: 2400, xp: 700 } })]);
+  assert.equal(equipes.alliee.degats, 2500);
+  assert.equal(equipes.adverse.degats, 11644);
+  assert.equal(equipes.rangAuxDegats, 1);
+});
+
+test("l'equipe d'un char se lit a defaut dans les listes de depart", () => {
+  const vehicules = vehiculesParDefaut();
+  for (const passages of Object.values(vehicules)) delete passages[0].team;
+  const depart = blocDebut({ vehicles: { 101: { team: 1 }, 102: { team: 2 }, 103: { team: 1 } } });
+  const resultats = blocResultats({ vehicules });
+  resultats[1] = { 104: { team: 2 } };
+  assert.equal(construireBilan([depart, resultats]).equipes.adverse.chars, 2);
+});
+
+test("un char sans equipe connue, une section absente ou abimee : pas d'equipes, le bilan reste", () => {
+  const sansEquipe = vehiculesParDefaut();
+  delete sansEquipe[104][0].team;
+  const cas = [
+    blocResultats({ vehicules: sansEquipe }),
+    blocResultats({ vehicules: null }),
+    blocResultats({ vehicules: "abime" }),
+    blocResultats({ vehicules: { 101: vehiculesParDefaut()[101] } }),
+    blocResultats({ vehicules: { 101: vehiculesParDefaut()[101], 103: vehiculesParDefaut()[103] } }),
+    blocResultats({ vehicules: Object.fromEntries(Array.from({ length: 80 }, (_, i) => [i, [{ team: 1 + (i % 2) }]])) }),
+    blocResultats({ equipe: 7 }),
+  ];
+  for (const resultats of cas) {
+    if (resultats[0].vehicles === null) delete resultats[0].vehicles;
+    const bilan = construireBilan([blocDebut({ vehicles: {} }), [resultats[0]]]);
+    assert.equal(bilan.equipes, null);
+    assert.equal(bilan.chiffres.degats, 5644);
+  }
+});
+
+test("des compteurs abimes chez un autre char comptent pour zero, sans rien casser", () => {
+  const vehicules = vehiculesParDefaut();
+  vehicules[103] = [{ team: 1, damageDealt: "beaucoup", kills: -3, xp: Number.NaN, deathReason: "?" }];
+  const { equipes } = construireBilan([blocDebut(), blocResultats({ vehicules })]);
+  assert.deepEqual(equipes.alliee, { chars: 2, degats: 5644, destructions: 4, survivants: 1 });
+  assert.equal(equipes.rangAuxDegats, 1);
+});
+
+test("une bataille quittee n'a pas d'equipes", () => {
+  assert.equal(construireBilan([blocDebut()]).equipes, null);
 });
 
 test("plusieurs chars joues dans une bataille : les compteurs s'additionnent", () => {

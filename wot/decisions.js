@@ -6,7 +6,7 @@
 // sorti du code Electron pour etre testable : `pont.js` execute, ce
 // fichier choisit.
 
-const { normaliserBilans } = require("./bilans");
+const { BILANS_MAX, normaliserBilans } = require("./bilans");
 
 /**
  * L'agent doit-il lancer l'application ? Seulement si la surveillance et
@@ -49,8 +49,11 @@ function delaiAvantOuverture(evenement, delaiDeGrace) {
 }
 
 const SESSIONS_AFFICHEES = 10;
-/** Bilans de bataille envoyes a la page : les plus recents. */
-const BILANS_AFFICHES = 20;
+/**
+ * Bilans de bataille envoyes a la page : tous ceux que le poste garde
+ * (20 avant la Phase 9). La page les lit sans rien renvoyer au site.
+ */
+const BILANS_AFFICHES = BILANS_MAX;
 /** La page refuse un etat de plus de 16 installations : ne jamais en envoyer autant. */
 const INSTALLATIONS_AFFICHEES = 8;
 

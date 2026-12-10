@@ -386,3 +386,40 @@ test("apres un effacement, les batailles d'avant ne reviennent pas", () => {
   assert.deepEqual(releve.bilans.map((b) => b.debut), ["2026-12-09T20:05:00"]);
   assert.equal(releve.nomsVus.size, 2);
 });
+
+// ---- les equipes dans le registre (Phase 9) --------------------------
+
+test("les equipes d'un bilan garde sont repassees au crible, cle par cle", () => {
+  const bon = construireBilan([blocDebut(), blocResultats()]);
+  const relu = (equipes) => normaliserBilans([{ ...bon, equipes }])[0].equipes;
+
+  assert.deepEqual(relu({ ...bon.equipes, pseudonymes: ["JoueurTiers_42"], alliee: { ...bon.equipes.alliee, compte: 501234567 } }), bon.equipes);
+  // Un bilan garde avant la Phase 9 n'a pas la cle.
+  assert.equal(normaliserBilans([{ ...bon, equipes: undefined }])[0].equipes, null);
+  assert.equal(relu("abime"), null);
+  assert.equal(relu({ ...bon.equipes, adverse: null }), null);
+  assert.equal(relu({ ...bon.equipes, alliee: { ...bon.equipes.alliee, degats: -1 } }), null);
+  assert.equal(relu({ ...bon.equipes, alliee: { ...bon.equipes.alliee, chars: 0 } }), null);
+  assert.equal(relu({ ...bon.equipes, alliee: { ...bon.equipes.alliee, survivants: 3 } }), null);
+  // Un rang hors de l'equipe est efface, pas arrange.
+  assert.equal(relu({ ...bon.equipes, rangAuxDegats: 9 }).rangAuxDegats, null);
+  assert.equal(relu({ ...bon.equipes, rangALExperience: 0 }).rangALExperience, null);
+  // Une fiche reduite n'a pas d'equipes, quoi que dise le fichier.
+  assert.equal(normaliserBilans([{ ...bon, complet: false }])[0].equipes, null);
+});
+
+test("un bilan garde sans equipes est complete a la relecture de son replay", () => {
+  const dossier = dossierTemporaire("dfx-bilans-");
+  poser(dossier, "20261209_2001_x.wotreplay", { minute: 1 });
+  const premier = relever(dossier);
+  assert.equal(premier.nouveaux, 1);
+  assert.equal(premier.completes, 0);
+
+  const ancien = premier.bilans.map((bilan) => ({ ...bilan, equipes: null }));
+  const relu = relever(dossier, { bilans: ancien });
+  assert.equal(relu.nouveaux, 0);
+  assert.equal(relu.completes, 1);
+  assert.notEqual(relu.bilans[0].equipes, null);
+  // Deja complet : rien a signaler.
+  assert.equal(relever(dossier, { bilans: relu.bilans }).completes, 0);
+});
