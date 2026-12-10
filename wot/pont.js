@@ -20,7 +20,7 @@ const { spawn } = require("node:child_process");
 const net = require("node:net");
 const path = require("node:path");
 
-const { ecrireRegistre, lireRegistre, registreEfface } = require("./bilans");
+const { ecrireRegistre, importerBilans, lireRegistre, lireRegistreDetaille, registreEfface } = require("./bilans");
 const { creerLecteur, nomDuCanal } = require("./canal");
 const { actionSurChangement, dejaSurLaSection, instantane, origineAutorisee } = require("./decisions");
 const { ecrireHistorique, lireHistorique } = require("./historique");
@@ -304,6 +304,32 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
     }
     journal("wot: bilans de bataille effaces");
     return { ok: true, instantane: photographier() };
+  });
+
+  // Import demande par le joueur : les replays deja presents dans les
+  // installations que le Game Center declare, sans attendre le jeu.
+  // ⚠️ Le reglage doit etre allume : sans lui, rien n'est lu.
+  // La page ne recoit que des nombres — ni chemin, ni nom de fichier.
+  ipcMain.handle("rift:wot-importer-bilans", (evenement) => {
+    if (!appelAutorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    if (!reglagesActuels().bilansDeBataille) return { ok: false, motif: "bilans-coupes" };
+    const dossiers = installationsDuGameCenter().map((installation) => path.join(installation.racine, "replays"));
+    if (dossiers.length === 0) return { ok: false, motif: "aucune-installation" };
+    try {
+      const lecture = lireRegistreDetaille(cheminBilans);
+      // Illisible n'est pas vide : on n'ecrase pas un registre mal lu.
+      if (lecture.etat === "illisible") return { ok: false, motif: "registre-illisible" };
+      const { registre, rapport } = importerBilans({ dossiers, bilans: lecture.registre.bilans, maintenant: Date.now() });
+      ecrireRegistre(cheminBilans, registre);
+      journal(
+        `wot: import des replays : ${rapport.dossiers} dossier(s), ${rapport.nouveaux} de plus, ${rapport.completes} completes, ${rapport.refus} inexploitables, ${rapport.gardes} gardes`,
+      );
+      prevenirLaPage();
+      return { ok: true, instantane: photographier(), rapport };
+    } catch (erreur) {
+      journal(`wot: import des replays echoue : ${erreur?.code || "erreur"}`);
+      return { ok: false, motif: "ecriture-impossible" };
+    }
   });
 
   app.on("second-instance", (_evenement, argv) => {

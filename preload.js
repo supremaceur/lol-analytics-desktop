@@ -118,6 +118,14 @@ contextBridge.exposeInMainWorld("rift", {
     effacerBilans: () => ipcRenderer.invoke("rift:wot-effacer-bilans"),
 
     /**
+     * Relit les replays deja presents dans les installations du jeu,
+     * sans attendre qu'il tourne. Refuse si le reglage des bilans est
+     * eteint. Le rapport ne porte que des nombres.
+     * @returns {Promise<{ok: true, instantane: object, rapport: object} | {ok: false, motif: string}>}
+     */
+    importerBilans: () => ipcRenderer.invoke("rift:wot-importer-bilans"),
+
+    /**
      * S'abonne aux changements d'etat. Rend une fonction de desabonnement.
      * @param {(instantane: object) => void} cb
      */

@@ -11,6 +11,7 @@ const {
   creerReleveur,
   dossierDesReplays,
   ecrireRegistre,
+  importerBilans,
   lireRegistre,
   normaliserBilans,
   registreEfface,
@@ -422,4 +423,70 @@ test("un bilan garde sans equipes est complete a la relecture de son replay", ()
   assert.notEqual(relu.bilans[0].equipes, null);
   // Deja complet : rien a signaler.
   assert.equal(relever(dossier, { bilans: relu.bilans }).completes, 0);
+});
+
+// ---- l'import demande par le joueur (Phase 9) -------------------------
+
+test("l'import relit les replays deja presents, de plusieurs installations, et rend un rapport en nombres", () => {
+  const eu = dossierTemporaire("dfx-bilans-");
+  const test = dossierTemporaire("dfx-bilans-");
+  poser(eu, "20261209_2001_a.wotreplay", { minute: 1 });
+  poser(eu, "20261209_2002_b.wotreplay", { minute: 2, complet: false });
+  poser(eu, "20261209_2003_c.wotreplay", { minute: 3, signature: 0xdeadbeef });
+  poser(eu, "temp.wotreplay", { minute: 9 });
+  poser(test, "20261209_2004_d.wotreplay", { minute: 4 });
+
+  const { registre, rapport } = importerBilans({
+    dossiers: [eu, test, path.join(eu, "absent")],
+    bilans: [],
+    maintenant: MAINTENANT,
+  });
+
+  assert.deepEqual(rapport, { dossiers: 2, nouveaux: 3, reduits: 1, completes: 0, refus: 1, aRevoir: 0, gardes: 3 });
+  assert.deepEqual(registre.bilans.map((b) => b.debut), ["2026-12-09T20:04:00", "2026-12-09T20:02:00", "2026-12-09T20:01:00"]);
+  assert.doesNotMatch(JSON.stringify(rapport), /dfx-bilans|wotreplay/);
+});
+
+test("un second import n'ajoute rien, et complete les bilans gardes sans equipes", () => {
+  const dossier = dossierTemporaire("dfx-bilans-");
+  poser(dossier, "20261209_2001_a.wotreplay", { minute: 1 });
+  const premier = importerBilans({ dossiers: [dossier], bilans: [], maintenant: MAINTENANT });
+
+  const second = importerBilans({ dossiers: [dossier], bilans: premier.registre.bilans, maintenant: MAINTENANT });
+  assert.equal(second.rapport.nouveaux, 0);
+  assert.equal(second.rapport.gardes, 1);
+
+  const anciens = premier.registre.bilans.map((bilan) => ({ ...bilan, equipes: null }));
+  const complete = importerBilans({ dossiers: [dossier], bilans: anciens, maintenant: MAINTENANT });
+  assert.equal(complete.rapport.completes, 1);
+  assert.notEqual(complete.registre.bilans[0].equipes, null);
+});
+
+test("l'import passe outre l'effacement : le registre rendu n'a plus de date", () => {
+  const dossier = dossierTemporaire("dfx-bilans-");
+  poser(dossier, "20261209_2001_a.wotreplay", { minute: 1 });
+  // Le releve, lui, ne lit rien d'anterieur a l'effacement.
+  assert.equal(relever(dossier, {}, { depuis: MAINTENANT }).nouveaux, 0);
+
+  const { registre, rapport } = importerBilans({ dossiers: [dossier], bilans: [], maintenant: MAINTENANT });
+  assert.equal(rapport.nouveaux, 1);
+  assert.equal(registre.depuis, null);
+});
+
+test("l'import garde ce qui est deja la, reste borne et ne jette pas sur des entrees abimees", () => {
+  const dossier = dossierTemporaire("dfx-bilans-");
+  poser(dossier, "20261209_2001_a.wotreplay", { minute: 1 });
+  const garde = construireBilan([blocDebut({ dateTime: "01.12.2026 10:00:00" }), blocResultats()]);
+
+  const { registre, rapport } = importerBilans({ dossiers: [dossier], bilans: [garde], maintenant: MAINTENANT });
+  assert.equal(rapport.nouveaux, 1);
+  assert.equal(rapport.gardes, 2);
+  assert.ok(registre.bilans.some((b) => b.id === garde.id));
+
+  for (const dossiers of [undefined, "texte", [], [42, null, "relatif"]]) {
+    const vide = importerBilans({ dossiers, bilans: [garde], maintenant: MAINTENANT });
+    assert.deepEqual(vide.rapport, { dossiers: 0, nouveaux: 0, reduits: 0, completes: 0, refus: 0, aRevoir: 0, gardes: 1 });
+  }
+  const trop = Array.from({ length: 12 }, () => dossier);
+  assert.equal(importerBilans({ dossiers: trop, bilans: [], maintenant: MAINTENANT }).rapport.dossiers, 8);
 });

@@ -334,6 +334,54 @@ function releverBilans({ dossier, bilans, nomsVus, maintenant, depuis = null, li
   };
 }
 
+// ---- l'import demande par le joueur ----------------------------------
+
+/** Installations examinees par un import : la page n'en annonce jamais davantage. */
+const DOSSIERS_IMPORTES_MAX = 8;
+
+/**
+ * Import demande par le joueur (Phase 9) : relit les replays DEJA
+ * presents dans les dossiers donnes, sans attendre que le jeu tourne.
+ *
+ * ⚠️ UN GESTE EXPLICITE. Il passe outre l'effacement : un joueur qui a
+ * efface ses bilans puis demande l'import veut les retrouver. Le
+ * registre rendu n'a donc plus de date d'effacement.
+ *
+ * Memes garanties que le releve : lecture seule dans le dossier du jeu,
+ * `temp.wotreplay` jamais ouvert, au plus `BILANS_MAX` fichiers lus par
+ * dossier, liste bornee. Ne jette jamais.
+ *
+ * @param {object} p
+ * @param {string[]} p.dossiers dossiers `replays` d'installations VERIFIEES
+ * @param {object[]} p.bilans liste actuelle
+ * @param {number} p.maintenant horodatage en millisecondes
+ * @param {(chemin: string) => object} [p.lire] `replay.lireBilan`, remplacable en test
+ * @returns {{ registre: Registre, rapport: object }} le rapport ne
+ *   porte que des nombres : ni chemin, ni nom de fichier.
+ */
+function importerBilans({ dossiers, bilans, maintenant, lire = lireBilan }) {
+  const avant = normaliserBilans(bilans);
+  const connus = new Map(avant.map((bilan) => [bilan.id, bilan]));
+  const rapport = { dossiers: 0, nouveaux: 0, reduits: 0, completes: 0, refus: 0, aRevoir: 0, gardes: avant.length };
+  let courants = avant;
+  for (const dossier of (Array.isArray(dossiers) ? dossiers : []).slice(0, DOSSIERS_IMPORTES_MAX)) {
+    if (listerNoms(dossier) === null) continue;
+    const releve = releverBilans({ dossier, bilans: courants, nomsVus: new Set(), maintenant, depuis: null, lire });
+    rapport.dossiers += 1;
+    rapport.refus += releve.refus;
+    rapport.aRevoir += releve.aRevoir;
+    courants = releve.bilans;
+  }
+  // Compte sur la liste FINALE : un bilan lu puis pousse hors de la borne
+  // par de plus recents n'a pas ete importe.
+  const nouveaux = courants.filter((bilan) => !connus.has(bilan.id));
+  rapport.nouveaux = nouveaux.length;
+  rapport.reduits = nouveaux.filter((bilan) => !bilan.complet).length;
+  rapport.completes = courants.filter((bilan) => bilan.equipes !== null && connus.get(bilan.id)?.equipes === null).length;
+  rapport.gardes = courants.length;
+  return { registre: normaliserRegistre({ depuis: null, bilans: courants }), rapport };
+}
+
 // ---- le releveur de l'agent -----------------------------------------
 
 /**
@@ -407,7 +455,9 @@ module.exports = {
   creerReleveur,
   dossierDesReplays,
   ecrireRegistre,
+  importerBilans,
   lireRegistre,
+  lireRegistreDetaille,
   normaliserBilans,
   registreEfface,
   releverBilans,
