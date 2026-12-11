@@ -8,6 +8,13 @@
       "sha256": "cecbab778955824fb96fdaf0037e836bdd2d05cd664516b0f3ae49ce1b763ea9"
     },
     {
+      "id": "reticules",
+      "version": "0.1.0",
+      "fichier": "fr.draftelyx.reticules_0.1.0.wotmod",
+      "octets": 160013,
+      "sha256": "7d1c78cdbca185becca8f2240518223184b338163a58c28420e0575204cb114e"
+    },
+    {
       "id": "sixieme_sens_icone",
       "version": "0.1.0",
       "fichier": "fr.draftelyx.sixieme_sens_icone_0.1.0.wotmod",

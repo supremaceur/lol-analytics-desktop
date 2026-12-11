@@ -64,7 +64,10 @@ def _lire_constantes():
 
 
 def lire_png(octets):
-    """Decode un PNG 8 bits RVBA non entrelace. Rend (largeur, hauteur, pixels RVBA)."""
+    """Decode un PNG 8 bits non entrelace, RVBA ou RVB (image sans transparence).
+
+    Rend (largeur, hauteur, pixels RVBA).
+    """
     if octets[:8] != b'\x89PNG\r\n\x1a\n':
         raise ValueError('ce fichier n\'est pas un PNG')
     position, comprime, entete = 8, [], None
@@ -77,10 +80,11 @@ def lire_png(octets):
             comprime.append(contenu)
         position += 12 + longueur
     largeur, hauteur, profondeur, couleur, _, _, entrelace = entete
-    if (profondeur, couleur, entrelace) != (8, 6, 0):
-        raise ValueError('PNG attendu : 8 bits, RVBA, non entrelace')
+    if (profondeur, entrelace) != (8, 0) or couleur not in (2, 6):
+        raise ValueError('PNG attendu : 8 bits, RVBA ou RVB, non entrelace')
+    canaux = 4 if couleur == 6 else 3
     brut = bytearray(zlib.decompress(b''.join(comprime)))
-    pas = largeur * 4
+    pas = largeur * canaux
     pixels = bytearray(pas * hauteur)
     precedente = bytearray(pas)
     lu = 0
@@ -89,9 +93,9 @@ def lire_png(octets):
         ligne = brut[lu + 1:lu + 1 + pas]
         lu += 1 + pas
         for x in range(pas):
-            gauche = ligne[x - 4] if x >= 4 else 0
+            gauche = ligne[x - canaux] if x >= canaux else 0
             haut = precedente[x]
-            coin = precedente[x - 4] if x >= 4 else 0
+            coin = precedente[x - canaux] if x >= canaux else 0
             if filtre == 1:
                 ajout = gauche
             elif filtre == 2:
@@ -107,6 +111,11 @@ def lire_png(octets):
             ligne[x] = (ligne[x] + ajout) & 0xFF
         pixels[y * pas:(y + 1) * pas] = ligne
         precedente = ligne
+    if canaux == 3:
+        opaques = bytearray(b'\xff' * (largeur * hauteur * 4))
+        for canal in range(3):
+            opaques[canal::4] = pixels[canal::3]
+        pixels = opaques
     return largeur, hauteur, pixels
 
 
