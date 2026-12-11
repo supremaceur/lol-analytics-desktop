@@ -31,7 +31,7 @@
       "build/icon.ico",
       "build/icon.png",
       "maj.js",
-      "wot/*.js"
+      "wot/*.js", "wot/paquets/*"
     ],
     "directories": {
       "output": "dist"

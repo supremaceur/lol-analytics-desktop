@@ -22,7 +22,12 @@ validation du propriétaire entre chacune.
 ## Règles de ce dépôt
 
 - **Ne jamais lancer World of Tanks**, ni écrire dans son dossier
-  d'installation : `wot/` ne fait que lire.
+  d'installation : `wot/` ne fait que lire. **Une seule exception**,
+  levée par le propriétaire le 11 décembre 2026 (« Oui, lance le lot 3 »,
+  Phase 5) : `wot/installeur-mods.js` pose et retire **nos** paquets
+  `fr.draftelyx.*.wotmod` dans `mods/<version>/`, jamais un autre
+  fichier ni un autre dossier, et jamais pendant que le jeu tourne. Les
+  tests, eux, ne touchent que de faux dossiers.
 - **Ni changement de version, ni installeur, ni publication** sans
   autorisation explicite : `npm run release` publie sur GitHub et
   déclenche la mise à jour de tous les postes installés.
@@ -55,4 +60,5 @@ temporaire. Le reste du dépôt (`main.js`, `lcu.js`, `maj.js`) n'a
 | `maj.js` | Mise à jour : télécharge, puis demande avant d'installer |
 | `wot/` | World of Tanks : réglages locaux, reconnaissance de l'installation et du processus, suivi de session, bilans de bataille lus dans les replays (`replay.js`, `bilans.js`) et complétés par les fiches du mod Battle Report (`fiches-mod.js`, lues hors du dossier du jeu) |
 | `wot/mods.js` | Phase 5, lot 2 : relève, en LECTURE SEULE, les paquets `fr.draftelyx.*.wotmod` présents dans le dossier `mods/` du jeu. N'écrit rien, n'ouvre aucun paquet. |
+| `wot/installeur-mods.js`, `wot/paquets/` | Phase 5, lot 3 : pose, retire, sauvegarde et restaure nos paquets de mods (voir la règle ci-dessus). `wot/paquets/` porte les paquets embarqués et leur manifeste, régénérés par `node mod/embarquer.js` après chaque reconstruction d'un mod. |
 | `mod/battle-report/` | Mod World of Tanks (Phase 7), **Python 2.7** — celui du client du jeu. Écrit le résultat des batailles du joueur dans un fichier JSON hors du dossier du jeu. Essais hors du jeu : `C:\dev\outils\python27\python.exe -B -m unittest discover -s tests`, depuis ce dossier ; paquet : `construire.py` → `dist/`. **Jamais vérifié en jeu, jamais installé, jamais distribué** sans autorisation ; absent de l'installeur |

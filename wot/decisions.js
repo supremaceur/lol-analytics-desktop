@@ -146,7 +146,7 @@ function actionSurChangement({ avant, apres, reglages, ouverteParLAgent }) {
  * @param {unknown} [sources.bilans] contenu du registre des bilans, repasse au crible ici
  * @param {object[]} [sources.mods] ce que `releverMods` rend, par installation
  */
-function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans, mods = [] }) {
+function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans, mods = [], pack = null }) {
   const { version: _version, ...reglagesVisibles } = reglages;
   return {
     reglages: reglagesVisibles,
@@ -186,6 +186,26 @@ function instantane({ reglages, etatAgent, installations, sessions, demarrageWin
       })),
       autres: Number.isSafeInteger(m.autres) ? m.autres : 0,
     })),
+    // Phase 5, lot 3 : ce que l'application sait poser, ses sauvegardes et
+    // son historique. `null` : cette application ne pose rien.
+    packMods: pack
+      ? {
+          paquets: pack.paquets.map((p) => ({ id: p.id, version: p.version, octets: p.octets })),
+          sauvegardes: pack.sauvegardes.map((s) => ({
+            id: s.id,
+            quand: s.quand,
+            automatique: s.automatique === true,
+            jeu: s.jeu ?? null,
+            mods: s.mods.map((m) => ({ id: m.id, version: m.version })),
+          })),
+          historique: pack.historique.map((e) => ({
+            quand: e.quand,
+            action: e.action,
+            mod: e.mod ?? null,
+            version: e.version ?? null,
+          })),
+        }
+      : null,
   };
 }
 

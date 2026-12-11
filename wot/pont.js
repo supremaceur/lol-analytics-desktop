@@ -26,6 +26,7 @@ const { actionSurChangement, dejaSurLaSection, instantane, origineAutorisee } = 
 const { ecrireHistorique, lireHistorique } = require("./historique");
 const { installationsDuGameCenter } = require("./installation");
 const { releverMods } = require("./mods");
+const { creerInstalleur } = require("./installeur-mods");
 const { FICHIERS, commandeAgent, demarrageWindows, environnement, lireDrapeaux } = require("./lancement");
 const { lireJsonDetaille } = require("./fichier-json");
 const { appliquerModification, creerLecteurReglages, ecrireReglages, normaliserReglages } = require("./reglages");
@@ -122,8 +123,12 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
   let reessai = null;
   let dernierLancement = 0;
 
+  // Phase 5, lot 3 : le seul objet qui ecrit dans le dossier du jeu.
+  const installeur = creerInstalleur({ dossierPaquets: path.join(__dirname, "paquets"), dossierDonnees: donnees });
+
   const photographier = (installations = installationsDuGameCenter()) =>
     instantane({
+      pack: installeur.resume(),
       reglages: reglagesActuels(),
       etatAgent,
       installations,
@@ -281,6 +286,33 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
 
   // Le joueur doit pouvoir effacer ce que le poste a retenu de lui.
   // Couper le suivi masque l'historique ; ceci le supprime.
+  // Phase 5, lot 3 : poser, retirer, sauvegarder, restaurer NOS mods.
+  // La page nomme une action d'une liste fermee, le rang d'une
+  // installation et un identifiant : jamais un chemin.
+  ipcMain.handle("rift:wot-mods", (evenement, demande) => {
+    if (!appelAutorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    const { action, rang, id } = demande && typeof demande === "object" ? demande : {};
+    const actions = {
+      installer: (installation) => installeur.installer(installation, id),
+      retirer: (installation) => installeur.retirer(installation, id),
+      sauvegarder: (installation) => installeur.sauvegarder(installation),
+      restaurer: (installation) => installeur.restaurer(installation, id),
+      reinitialiser: (installation) => installeur.reinitialiser(installation),
+    };
+    if (typeof action !== "string" || !Object.hasOwn(actions, action)) return { ok: false, motif: "action-inconnue" };
+    // Le jeu charge ses mods au demarrage et garde ses fichiers ouverts :
+    // on ne change rien pendant qu'il tourne.
+    if (etatAgent?.jeu === "present") return { ok: false, motif: "jeu-en-cours" };
+    const installations = installationsDuGameCenter();
+    const installation = Number.isInteger(rang) ? installations[rang] : undefined;
+    if (!installation) return { ok: false, motif: "aucune-installation" };
+    const resultat = actions[action](installation);
+    journal(`wot: mods, ${action}${typeof id === "string" && /^[a-z0-9_-]{1,40}$/.test(id) ? ` ${id}` : ""} : ${resultat.ok ? "fait" : resultat.motif}`);
+    if (!resultat.ok) return { ok: false, motif: resultat.motif };
+    prevenirLaPage();
+    return { ok: true, instantane: photographier(installations) };
+  });
+
   ipcMain.handle("rift:wot-effacer-sessions", (evenement) => {
     if (!appelAutorise(evenement)) return { ok: false, motif: "origine-refusee" };
     try {

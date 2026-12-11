@@ -160,3 +160,21 @@ test("l'instantane ne laisse passer des mods que les champs nommes", () => {
   ]);
   assert.deepEqual(instantane(base).mods, []);
 });
+
+test("l'instantane ne laisse passer du pack que les champs nommes", () => {
+  const base = { reglages: { version: 1 }, etatAgent: null, installations: [], sessions: [], demarrageWindows: false };
+  assert.equal(instantane(base).packMods, null);
+  const lu = instantane({
+    ...base,
+    pack: {
+      paquets: [{ id: "battle_report", version: "0.2.0", octets: 5, sha256: "x", fichier: "y" }],
+      sauvegardes: [{ id: "20261211-100000", quand: "q", automatique: true, jeu: "2.4.2.1", dossier: "C:\\x", mods: [{ id: "battle_report", version: "0.1.1", sha256: "x" }] }],
+      historique: [{ quand: "q", action: "installer", mod: "battle_report", version: "0.2.0", autre: 1 }],
+    },
+  }).packMods;
+  assert.deepEqual(lu, {
+    paquets: [{ id: "battle_report", version: "0.2.0", octets: 5 }],
+    sauvegardes: [{ id: "20261211-100000", quand: "q", automatique: true, jeu: "2.4.2.1", mods: [{ id: "battle_report", version: "0.1.1" }] }],
+    historique: [{ quand: "q", action: "installer", mod: "battle_report", version: "0.2.0" }],
+  });
+});

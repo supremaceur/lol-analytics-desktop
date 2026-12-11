@@ -1,0 +1,11 @@
+{
+  "paquets": [
+    {
+      "id": "battle_report",
+      "version": "0.2.0",
+      "fichier": "fr.draftelyx.battle_report_0.2.0.wotmod",
+      "octets": 24974,
+      "sha256": "cecbab778955824fb96fdaf0037e836bdd2d05cd664516b0f3ae49ce1b763ea9"
+    }
+  ]
+}

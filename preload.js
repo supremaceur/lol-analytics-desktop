@@ -126,6 +126,20 @@ contextBridge.exposeInMainWorld("rift", {
     importerBilans: () => ipcRenderer.invoke("rift:wot-importer-bilans"),
 
     /**
+     * Pack de mods Draftelyx (Phase 5). Chaque appel nomme le RANG d'une
+     * installation reconnue et, au besoin, un identifiant de mod ou de
+     * sauvegarde : jamais un chemin. Refuse quand le jeu tourne.
+     * @returns {Promise<{ok: true, instantane: object} | {ok: false, motif: string}>}
+     */
+    mods: {
+      installer: (rang, id) => ipcRenderer.invoke("rift:wot-mods", { action: "installer", rang, id }),
+      retirer: (rang, id) => ipcRenderer.invoke("rift:wot-mods", { action: "retirer", rang, id }),
+      sauvegarder: (rang) => ipcRenderer.invoke("rift:wot-mods", { action: "sauvegarder", rang }),
+      restaurer: (rang, id) => ipcRenderer.invoke("rift:wot-mods", { action: "restaurer", rang, id }),
+      reinitialiser: (rang) => ipcRenderer.invoke("rift:wot-mods", { action: "reinitialiser", rang }),
+    },
+
+    /**
      * S'abonne aux changements d'etat. Rend une fonction de desabonnement.
      * @param {(instantane: object) => void} cb
      */
