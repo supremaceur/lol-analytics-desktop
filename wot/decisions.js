@@ -7,6 +7,7 @@
 // fichier choisit.
 
 const { BILANS_MAX, normaliserBilans } = require("./bilans");
+const { MODS_MAX } = require("./mods");
 
 /**
  * L'agent doit-il lancer l'application ? Seulement si la surveillance et
@@ -143,8 +144,9 @@ function actionSurChangement({ avant, apres, reglages, ouverteParLAgent }) {
  * @param {object[]} sources.sessions
  * @param {boolean} sources.demarrageWindows ce que Windows dit, pas ce que le reglage demande
  * @param {unknown} [sources.bilans] contenu du registre des bilans, repasse au crible ici
+ * @param {object[]} [sources.mods] ce que `releverMods` rend, par installation
  */
-function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans }) {
+function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans, mods = [] }) {
   const { version: _version, ...reglagesVisibles } = reglages;
   return {
     reglages: reglagesVisibles,
@@ -171,6 +173,19 @@ function instantane({ reglages, etatAgent, installations, sessions, demarrageWin
       : [],
     bilans: reglages.bilansDeBataille ? normaliserBilans(bilans).slice(0, BILANS_AFFICHES) : [],
     demarrageWindows: demarrageWindows === true,
+    // Phase 5, lot 2 : les mods Draftelyx poses dans le jeu. Lecture seule.
+    mods: (Array.isArray(mods) ? mods : []).slice(0, INSTALLATIONS_AFFICHEES).map((m) => ({
+      version: m.version ?? null,
+      royaume: m.royaume ?? null,
+      dossier: m.dossier ?? null,
+      draftelyx: (Array.isArray(m.draftelyx) ? m.draftelyx : []).slice(0, MODS_MAX).map((mod) => ({
+        id: mod.id,
+        version: mod.version,
+        courant: mod.courant === true,
+        octets: mod.octets ?? null,
+      })),
+      autres: Number.isSafeInteger(m.autres) ? m.autres : 0,
+    })),
   };
 }
 

@@ -25,6 +25,7 @@ const { creerLecteur, nomDuCanal } = require("./canal");
 const { actionSurChangement, dejaSurLaSection, instantane, origineAutorisee } = require("./decisions");
 const { ecrireHistorique, lireHistorique } = require("./historique");
 const { installationsDuGameCenter } = require("./installation");
+const { releverMods } = require("./mods");
 const { FICHIERS, commandeAgent, demarrageWindows, environnement, lireDrapeaux } = require("./lancement");
 const { lireJsonDetaille } = require("./fichier-json");
 const { appliquerModification, creerLecteurReglages, ecrireReglages, normaliserReglages } = require("./reglages");
@@ -121,11 +122,12 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
   let reessai = null;
   let dernierLancement = 0;
 
-  const photographier = () =>
+  const photographier = (installations = installationsDuGameCenter()) =>
     instantane({
       reglages: reglagesActuels(),
       etatAgent,
-      installations: installationsDuGameCenter(),
+      installations,
+      mods: installations.map((installation) => releverMods(installation)),
       sessions: lireHistorique(cheminHistorique),
       bilans: lireRegistre(cheminBilans).bilans,
       demarrageWindows: app.getLoginItemSettings(inscription(reglagesActuels())).openAtLogin,
