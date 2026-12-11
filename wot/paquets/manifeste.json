@@ -6,6 +6,13 @@
       "fichier": "fr.draftelyx.battle_report_0.2.0.wotmod",
       "octets": 24974,
       "sha256": "cecbab778955824fb96fdaf0037e836bdd2d05cd664516b0f3ae49ce1b763ea9"
+    },
+    {
+      "id": "sixieme_sens_son",
+      "version": "0.1.0",
+      "fichier": "fr.draftelyx.sixieme_sens_son_0.1.0.wotmod",
+      "octets": 15106,
+      "sha256": "edb9b896ed27c5ea2fdb4b09f2018fdc6ffcd90012552a6a14caab87abc86f19"
     }
   ]
 }
