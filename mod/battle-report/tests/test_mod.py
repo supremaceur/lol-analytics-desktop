@@ -387,14 +387,22 @@ class Branchement(unittest.TestCase):
         self.evenements = evenements.g_playerEvents
 
         self.canal = Evenement()
+        # Forme relue dans les scripts du client 2.4.2 : l'evenement est sur
+        # `messenger.proto.events.g_messengerEvents.serviceChannel`, emis avec
+        # (numero, message). Le gestionnaire du canal, lui, n'a PAS cet
+        # evenement : c'est l'erreur de la version 0.1.0.
         messenger = types.ModuleType('messenger')
-        entree = type('M', (), {})()
-        entree.g_instance = type('I', (), {})()
-        entree.g_instance.protos = type('P', (), {})()
-        entree.g_instance.protos.BW = type('B', (), {})()
-        entree.g_instance.protos.BW.serviceChannel = type('S', (), {})()
-        entree.g_instance.protos.BW.serviceChannel.onChatMessageReceived = self.canal
-        messenger.MessengerEntry = entree
+        proto = types.ModuleType('messenger.proto')
+        self.evenements_du_canal = types.ModuleType('messenger.proto.events')
+        self.evenements_du_canal.g_messengerEvents = type('G', (), {})()
+        self.evenements_du_canal.g_messengerEvents.serviceChannel = type('S', (), {})()
+        self.evenements_du_canal.g_messengerEvents.serviceChannel.onChatMessageReceived = self.canal
+        gestionnaire = type('M', (), {})()
+        gestionnaire.g_instance = type('I', (), {})()
+        gestionnaire.g_instance.protos = type('P', (), {})()
+        gestionnaire.g_instance.protos.BW = type('B', (), {})()
+        gestionnaire.g_instance.protos.BW.serviceChannel = type('ServiceChannelManager', (), {})()
+        messenger.MessengerEntry = gestionnaire
 
         chat = types.ModuleType('chat_shared')
         type_resultats = type('T', (), {'index': staticmethod(lambda: 7)})
@@ -408,6 +416,7 @@ class Branchement(unittest.TestCase):
         arenes.g_cache = {65547: type('A', (), {'geometryName': '02_malinovka'})()}
 
         faux = {'BigWorld': bigworld, 'PlayerEvents': evenements, 'messenger': messenger,
+                'messenger.proto': proto, 'messenger.proto.events': self.evenements_du_canal,
                 'chat_shared': chat, 'items': items, 'ArenaType': arenes}
         for nom, module in faux.items():
             sys.modules[nom] = module
@@ -468,13 +477,32 @@ class Branchement(unittest.TestCase):
         mod.fini()
 
     def test_le_canal_absent_au_chargement_est_branche_au_garage(self):
-        entree = sys.modules['messenger'].MessengerEntry
-        instance, entree.g_instance = entree.g_instance, None
+        pret = self.evenements_du_canal.g_messengerEvents
+        del self.evenements_du_canal.g_messengerEvents
         mod.init()
         self.assertEqual(self.canal.abonnes, [])
-        entree.g_instance = instance
+        self.evenements_du_canal.g_messengerEvents = pret
+        self.evenements.onAccountBecomePlayer()
         self.evenements.onAccountBecomePlayer()
         self.assertEqual(len(self.canal.abonnes), 1)
+
+    def test_essai_reel_du_11_decembre_la_bataille_quittee_puis_une_autre(self):
+        # Bataille 1 quittee, bataille 2 jouee aussitot : au retour au garage,
+        # le serveur remet l'annonce de la bataille 1, finie entre-temps.
+        mod.init()
+        self.assertEqual(len(self.canal.abonnes), 1)
+        compte, self.joueur = self.joueur, type('Avatar', (), {})()
+        self.joueur = compte
+        self.evenements.onAccountBecomePlayer()
+        self.canal(41, self.message(7, {'arenaUniqueID': 111}))
+        self.canal(42, self.message(7, {'arenaUniqueID': 222}))
+        self.assertEqual([i for i, _ in self.cache.demandes], [111])
+        self.cache.demandes[0][1](1, resultat(111, quittee=True))
+        self.assertEqual([i for i, _ in self.cache.demandes], [111, 222])
+        self.cache.demandes[1][1](1, resultat(222))
+        self.assertEqual(sorted(os.listdir(self.sortie)), ['111.json', '222.json'])
+        with open(os.path.join(self.sortie, '111.json')) as fichier:
+            self.assertEqual(json.load(fichier)['quittee'], True)
 
     def test_la_fermeture_retire_les_abonnements(self):
         mod.init()

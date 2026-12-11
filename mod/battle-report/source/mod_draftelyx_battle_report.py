@@ -35,7 +35,7 @@ import os
 import time
 
 ID_MOD = 'fr.draftelyx.battle_report'
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 FORMAT = 1
 
 # Sous le dossier des preferences du jeu (%APPDATA%\Wargaming.net\WorldOfTanks).
@@ -405,7 +405,7 @@ def _borner(dossier):
 # Branchement au client -- tout ce qui suit n'est JAMAIS verifie hors du jeu
 # ---------------------------------------------------------------------
 
-_etat = {'collecteur': None, 'canal': False}
+_etat = {'collecteur': None, 'canal': False, 'canal_signale': False}
 
 
 def _journal(message):
@@ -489,16 +489,32 @@ def _sur_garage(*_):
         _journal('garage : erreur ignoree')
 
 
+def _canal():
+    """L'evenement « message de service recu » du client.
+
+    Relu dans les scripts du client 2.4.2 (ServiceChannelManager.py) :
+    c'est `g_messengerEvents.serviceChannel.onChatMessageReceived` qui est
+    emis, avec (numero, message). La version 0.1.0 visait un autre objet,
+    qui n'a pas cet evenement : elle ne recevait aucun message (essai reel
+    du 11 decembre 2026).
+    """
+    from messenger.proto.events import g_messengerEvents
+    return g_messengerEvents.serviceChannel.onChatMessageReceived
+
+
 def _brancher_le_canal():
-    """S'abonne au canal de service. Refait au garage si le client n'etait pas pret."""
+    """S'abonne au canal de service. Retente au garage si le client n'etait pas pret."""
     if _etat['canal']:
         return
     try:
-        from messenger import MessengerEntry
-        MessengerEntry.g_instance.protos.BW.serviceChannel.onChatMessageReceived += _sur_message
+        evenement = _canal()
+        evenement += _sur_message
         _etat['canal'] = True
+        _journal('canal des messages branche')
     except Exception:
-        pass
+        if not _etat['canal_signale']:
+            _etat['canal_signale'] = True
+            _journal('canal des messages indisponible : nouvel essai au garage')
 
 
 def init():
@@ -528,9 +544,10 @@ def fini():
         g_playerEvents.onBattleResultsReceived -= _sur_resultats
         g_playerEvents.onAccountBecomePlayer -= _sur_garage
         if _etat['canal']:
-            from messenger import MessengerEntry
-            MessengerEntry.g_instance.protos.BW.serviceChannel.onChatMessageReceived -= _sur_message
+            evenement = _canal()
+            evenement -= _sur_message
             _etat['canal'] = False
     except Exception:
         pass
+    _etat['canal_signale'] = False
     _etat['collecteur'] = None
