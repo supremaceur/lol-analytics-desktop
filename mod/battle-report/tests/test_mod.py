@@ -81,10 +81,14 @@ class Extraction(unittest.TestCase):
         self.assertIsNone(fiche['chars'][0]['mileage'])
 
     def test_rien_d_un_tiers_ne_sort_ni_nom_ni_compte(self):
-        texte = json.dumps(mod.extraire(resultat()))
-        for interdit in ('UnTiers', 'MoiMeme', '504151737', 'accountDBID', 'name', 'players',
-                         'avatars', 'secret', 'details', '1002', '1001'):
-            self.assertNotIn(interdit, texte)
+        fiche = mod.extraire(resultat())
+        # Aucune VALEUR d'un tiers, nulle part dans la fiche.
+        for interdit in ('UnTiers', 'MoiMeme', '504151737', 'secret', '1002', '1001'):
+            self.assertNotIn(interdit, json.dumps(fiche))
+        # Hors de la liste des noms recus, pas meme le nom d'un champ ecarte.
+        sans_les_noms = dict(fiche, champsRecus=None)
+        for interdit in ('accountDBID', 'name', 'players', 'avatars', 'details'):
+            self.assertNotIn(interdit, json.dumps(sans_les_noms))
 
     def test_les_equipes_ne_gardent_que_cinq_chiffres_par_char(self):
         fiche = mod.extraire(resultat())
@@ -142,6 +146,97 @@ class Extraction(unittest.TestCase):
         self.assertIsNone(mod.identifiant(0))
         self.assertIsNone(mod.identifiant('12a'))
         self.assertIsNone(mod.identifiant(True))
+
+
+class Version020(unittest.TestCase):
+    """Phase 7 bis : economie, marques, detail du combat, noms des champs recus."""
+
+    def riche(self):
+        brut = resultat()
+        brut['personal'][14881].update({
+            'originalCredits': 21000, 'autoRepairCost': 9800, 'autoLoadCost': 4200, 'autoEquipCost': 0,
+            'creditsPenalty': 0, 'isPremium': True, 'appliedPremiumCreditsFactor100': 150,
+            'marksOnGun': 2, 'damageRating': 8312, 'movingAvgDamage': 2950, 'markOfMastery': 3,
+            'sniperDamageDealt': 400, 'noDamageDirectHitsReceived': 5, 'piercingsReceived': 3,
+            'achievements': [41, 152], 'killerID': 1002, 'xpByTmen': {7: 12},
+        })
+        brut['personal']['avatar'].update({
+            'watchedBattleToTheEnd': False, 'fareTeamXPPosition': 4, 'fairplayViolations': (0, 0, 0),
+            'clanDBID': 500010,
+        })
+        return brut
+
+    def test_l_economie_les_marques_et_le_combat_sortent(self):
+        char = mod.extraire(self.riche())['chars'][0]
+        self.assertEqual(char['autoRepairCost'], 9800)
+        self.assertEqual(char['autoLoadCost'], 4200)
+        self.assertEqual(char['originalCredits'], 21000)
+        self.assertIs(char['isPremium'], True)
+        self.assertEqual(char['damageRating'], 8312)
+        self.assertEqual(char['marksOnGun'], 2)
+        self.assertEqual(char['noDamageDirectHitsReceived'], 5)
+        self.assertEqual(char['achievements'], [41, 152])
+
+    def test_un_champ_que_le_client_ne_remet_pas_reste_inconnu(self):
+        char = mod.extraire(resultat())['chars'][0]
+        for champ in mod.CHAMPS_ECONOMIE + mod.CHAMPS_MARQUES + mod.CHAMPS_COMBAT:
+            self.assertIsNone(char[champ], champ)
+        self.assertIsNone(char['isPremium'])
+        self.assertIsNone(char['achievements'])
+
+    def test_la_section_du_joueur(self):
+        joueur = mod.extraire(self.riche())['joueur']
+        self.assertEqual(joueur, {'fareTeamXPPosition': 4, 'isPrematureLeave': False,
+                                  'watchedBattleToTheEnd': False, 'fairplayViolations': [0, 0, 0]})
+        brut = resultat()
+        del brut['personal']['avatar']
+        self.assertIsNone(mod.extraire(brut)['joueur'])
+
+    def test_la_liste_reste_fermee(self):
+        fiche = mod.extraire(self.riche())
+        attendus = set(mod.CHAMPS_PERSONNELS + mod.CHAMPS_ECONOMIE + mod.CHAMPS_MARQUES + mod.CHAMPS_COMBAT
+                       + mod.CHAMPS_VRAI_FAUX + mod.CHAMPS_LISTES + ('nom',))
+        self.assertEqual(set(fiche['chars'][0].keys()), attendus)
+        texte = json.dumps(dict(fiche, champsRecus=None))
+        for interdit in ('killerID', 'xpByTmen', 'clanDBID', '500010'):
+            self.assertNotIn(interdit, texte)
+
+    def test_les_noms_des_champs_recus_sont_des_noms_et_rien_d_autre(self):
+        recus = mod.extraire(self.riche())['champsRecus']
+        self.assertIn('killerID', recus['char'])
+        self.assertIn('autoRepairCost', recus['char'])
+        self.assertIn('clanDBID', recus['joueur'])
+        self.assertIn('arenaCreateTime', recus['commun'])
+        self.assertEqual(recus['char'], sorted(recus['char']))
+        for noms in recus.values():
+            for nom in noms:
+                self.assertIsInstance(nom, str)
+        self.assertNotIn('500010', json.dumps(recus))
+        self.assertNotIn('1002', json.dumps(recus))
+
+    def test_un_nom_de_champ_douteux_n_est_pas_recopie(self):
+        source = {'bon_nom': 1, 14881: 2, '12': 3, 'a b': 4, '<script>': 5, 'x' * 200: 6, u'\xe9t\xe9': 7, '': 8}
+        self.assertEqual(mod.noms_recus(source), ['bon_nom'])
+        self.assertIsNone(mod.noms_recus([1, 2]))
+        beaucoup = dict(('c%04d' % i, i) for i in range(mod.NOMS_RECUS_MAX + 50))
+        self.assertEqual(len(mod.noms_recus(beaucoup)), mod.NOMS_RECUS_MAX)
+
+    def test_les_valeurs_de_mauvaise_nature_sont_refusees(self):
+        self.assertIsNone(mod.vrai_faux(1))
+        self.assertIsNone(mod.vrai_faux('True'))
+        self.assertIs(mod.vrai_faux(False), False)
+        self.assertEqual(mod.liste_de_nombres((1, 2L)), [1, 2])
+        self.assertEqual(mod.liste_de_nombres([]), [])
+        for mauvaise in ('12', [1, 'a'], [1.5], [True], [[1]], range(mod.ELEMENTS_PAR_LISTE_MAX + 1), None, {1: 2}):
+            self.assertIsNone(mod.liste_de_nombres(mauvaise), repr(mauvaise)[:40])
+
+    def test_la_fiche_reste_lisible_par_l_application_deja_publiee(self):
+        # Meme format, memes cles qu'en 0.1.1 : la 0.2.0 ne fait qu'en ajouter.
+        fiche = mod.extraire(self.riche())
+        self.assertEqual(fiche['format'], 1)
+        for cle in ('mod', 'idBataille', 'commun', 'carte', 'quittee', 'chars', 'equipes'):
+            self.assertIn(cle, fiche)
+        self.assertTrue(len(json.dumps(fiche)) < 64 * 1024)
 
 
 class FauxClient(object):

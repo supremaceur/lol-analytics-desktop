@@ -35,7 +35,7 @@ import os
 import time
 
 ID_MOD = 'fr.draftelyx.battle_report'
-VERSION = '0.1.1'
+VERSION = '0.2.0'
 FORMAT = 1
 
 # Sous le dossier des preferences du jeu (%APPDATA%\Wargaming.net\WorldOfTanks).
@@ -68,6 +68,39 @@ CHAMPS_PERSONNELS = (
     'lifeTime', 'deathReason', 'mileage',
     'capturePoints', 'droppedCapturePoints', 'stunned', 'stunDuration',
 )
+
+# Ajouts de la version 0.2.0 (Phase 7 bis). Noms releves dans la
+# definition des resultats du client 2.4.2 (battle_results_common.py).
+# ⚠️ Declare ne veut pas dire remis au client : un champ absent reste
+# None, et CHAMPS_RECUS dit ce qui est reellement arrive.
+CHAMPS_ECONOMIE = (
+    'autoRepairCost', 'autoLoadCost', 'autoEquipCost', 'autoEquipBoostersCost',
+    'creditsPenalty', 'creditsContributionIn', 'creditsContributionOut',
+    'appliedPremiumCreditsFactor100', 'boosterCredits', 'eventCredits',
+    'piggyBank', 'freeXP', 'crystal',
+)
+CHAMPS_MARQUES = (
+    'marksOnGun', 'damageRating', 'movingAvgDamage',
+    'markOfMastery', 'prevMarkOfMastery',
+)
+CHAMPS_COMBAT = (
+    'sniperDamageDealt', 'damageReceivedFromInvisibles',
+    'directHitsReceived', 'noDamageDirectHitsReceived', 'piercingsReceived',
+    'explosionHitsReceived', 'damageAssistedSmoke', 'damageAssistedInspire',
+    'stunNum', 'tdamageDealt', 'tkills', 'percentFromTotalTeamDamage',
+)
+CHAMPS_VRAI_FAUX = ('isPremium',)
+# Listes de numeros : les medailles obtenues dans la bataille.
+CHAMPS_LISTES = ('achievements',)
+
+# De la section du joueur (« avatar ») : rien qui concerne un tiers.
+CHAMPS_DU_JOUEUR = ('fareTeamXPPosition',)
+CHAMPS_DU_JOUEUR_VRAI_FAUX = ('isPrematureLeave', 'watchedBattleToTheEnd')
+CHAMPS_DU_JOUEUR_LISTES = ('fairplayViolations',)
+
+ELEMENTS_PAR_LISTE_MAX = 100
+NOMS_RECUS_MAX = 800
+LONGUEUR_MAX_NOM = 48
 
 # Des AUTRES chars : de quoi faire des sommes par equipe, rien qui
 # rattache un chiffre a un joueur.
@@ -134,6 +167,65 @@ def retenir(source, champs):
     return dict((champ, nombre(source.get(champ))) for champ in champs)
 
 
+def vrai_faux(valeur):
+    """Un booleen, sinon None : 0 et 1 ne sont pas des booleens."""
+    return valeur if isinstance(valeur, bool) else None
+
+
+def liste_de_nombres(valeur):
+    """Une liste courte d'entiers, sinon None."""
+    if not isinstance(valeur, (list, tuple)) or len(valeur) > ELEMENTS_PAR_LISTE_MAX:
+        return None
+    nombres = [nombre(element) for element in valeur]
+    if any(element is None or isinstance(element, float) for element in nombres):
+        return None
+    return nombres
+
+
+def noms_recus(source):
+    """Les NOMS des champs presents dans une section du resultat, tries.
+
+    Des noms seulement, jamais une valeur : ils disent ce que le client
+    remet reellement, ce qu'aucune documentation ne garantit.
+    """
+    if not isinstance(source, dict):
+        return None
+    noms = []
+    for cle in source.keys():
+        if not isinstance(cle, basestring) or not 0 < len(cle) <= LONGUEUR_MAX_NOM:
+            continue
+        try:
+            nom = str(cle)
+        except UnicodeError:
+            continue
+        if nom.replace('_', '').isalnum() and not nom.isdigit():
+            noms.append(nom)
+    noms.sort()
+    return noms[:NOMS_RECUS_MAX]
+
+
+def retenir_le_char(source):
+    """Tout ce qui sort du char du joueur : listes fermees, par nature de valeur."""
+    char = retenir(source, CHAMPS_PERSONNELS + CHAMPS_ECONOMIE + CHAMPS_MARQUES + CHAMPS_COMBAT)
+    for champ in CHAMPS_VRAI_FAUX:
+        char[champ] = vrai_faux(source.get(champ))
+    for champ in CHAMPS_LISTES:
+        char[champ] = liste_de_nombres(source.get(champ))
+    return char
+
+
+def retenir_le_joueur(avatar):
+    """Ce qui sort de la section du joueur ; None si elle manque."""
+    if not isinstance(avatar, dict):
+        return None
+    joueur = retenir(avatar, CHAMPS_DU_JOUEUR)
+    for champ in CHAMPS_DU_JOUEUR_VRAI_FAUX:
+        joueur[champ] = vrai_faux(avatar.get(champ))
+    for champ in CHAMPS_DU_JOUEUR_LISTES:
+        joueur[champ] = liste_de_nombres(avatar.get(champ))
+    return joueur
+
+
 def _entrees(brut):
     """Un char peut porter une entree ou une liste d'entrees."""
     if isinstance(brut, dict):
@@ -170,10 +262,12 @@ def extraire(resultats, id_demande=None, nommer_char=None, nommer_carte=None, ma
         return None
 
     chars = []
+    recus_du_char = None
     for cle, valeur in personnel.items():
         if cle == 'avatar' or not isinstance(valeur, dict):
             continue
-        char = retenir(valeur, CHAMPS_PERSONNELS)
+        char = retenir_le_char(valeur)
+        recus_du_char = recus_du_char or noms_recus(valeur)
         if char['typeCompDescr'] is None:
             char['typeCompDescr'] = nombre(cle) if not isinstance(cle, basestring) else (
                 int(cle) if cle.isdigit() else None)
@@ -197,7 +291,13 @@ def extraire(resultats, id_demande=None, nommer_char=None, nommer_carte=None, ma
         'carte': texte_sur(_appeler(nommer_carte, fiche_commune['arenaTypeID'])),
         'quittee': quittee if isinstance(quittee, bool) else None,
         'chars': chars,
+        'joueur': retenir_le_joueur(avatar),
         'equipes': _extraire_equipes(resultats.get('vehicles')),
+        'champsRecus': {
+            'char': recus_du_char,
+            'joueur': noms_recus(avatar),
+            'commun': noms_recus(commun),
+        },
     }
 
 
