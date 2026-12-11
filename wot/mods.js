@@ -143,4 +143,4 @@ function releverMods(installation, { lister = listerDossier, lire = lireTexte } 
   };
 }
 
-module.exports = { MODS_MAX, comparerVersions, dossierCourant, releverMods };
+module.exports = { MODS_MAX, NOM_DE_DOSSIER, NOM_DE_PAQUET, comparerVersions, dossierCourant, releverMods };

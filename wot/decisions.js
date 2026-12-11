@@ -8,6 +8,11 @@
 
 const { BILANS_MAX, normaliserBilans } = require("./bilans");
 const { MODS_MAX } = require("./mods");
+const { FORME_DE_CODE } = require("./codes-mods");
+
+/** Un mot d'une liste fermee : identifiant, etat, motif, nom de journal. */
+const MOT = /^[a-z0-9_.-]{1,40}$/;
+const PASTILLES = ["vert", "orange", "rouge", "gris"];
 
 /**
  * L'agent doit-il lancer l'application ? Seulement si la surveillance et
@@ -145,8 +150,9 @@ function actionSurChangement({ avant, apres, reglages, ouverteParLAgent }) {
  * @param {boolean} sources.demarrageWindows ce que Windows dit, pas ce que le reglage demande
  * @param {unknown} [sources.bilans] contenu du registre des bilans, repasse au crible ici
  * @param {object[]} [sources.mods] ce que `releverMods` rend, par installation
+ * @param {object[]} [sources.sante] ce que `diagnostiquer` rend, par installation
  */
-function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans, mods = [], pack = null }) {
+function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans, mods = [], pack = null, sante = [] }) {
   const { version: _version, ...reglagesVisibles } = reglages;
   return {
     reglages: reglagesVisibles,
@@ -206,6 +212,31 @@ function instantane({ reglages, etatAgent, installations, sessions, demarrageWin
           })),
         }
       : null,
+    // Phase 6, lot 2 : la sante de nos mods, par installation. Lecture
+    // seule ; des mots d'une liste fermee, jamais une ligne du journal.
+    santeMods: (Array.isArray(sante) ? sante : []).slice(0, INSTALLATIONS_AFFICHEES).map((s) => ({
+      dossier: typeof s?.dossier === "string" ? s.dossier : null,
+      journal:
+        s?.journal && MOT.test(s.journal.fichier ?? "") && typeof s.journal.quand === "string"
+          ? { fichier: s.journal.fichier, quand: s.journal.quand }
+          : null,
+      mods: (Array.isArray(s?.mods) ? s.mods : []).slice(0, MODS_MAX).flatMap((mod) =>
+        MOT.test(mod?.id ?? "") && PASTILLES.includes(mod.pastille)
+          ? [
+              {
+                id: mod.id,
+                version: String(mod.version),
+                pastille: mod.pastille,
+                codes: (Array.isArray(mod.codes) ? mod.codes : []).filter((c) => FORME_DE_CODE.test(c)).slice(0, 12),
+                controles: (Array.isArray(mod.controles) ? mod.controles : [])
+                  .filter((c) => MOT.test(c?.id ?? "") && MOT.test(c.etat ?? "") && MOT.test(c.motif ?? ""))
+                  .slice(0, 16)
+                  .map((c) => ({ id: c.id, etat: c.etat, motif: c.motif })),
+              },
+            ]
+          : [],
+      ),
+    })),
   };
 }
 

@@ -27,6 +27,7 @@ const { ecrireHistorique, lireHistorique } = require("./historique");
 const { installationsDuGameCenter } = require("./installation");
 const { releverMods } = require("./mods");
 const { creerInstalleur } = require("./installeur-mods");
+const { diagnostiquer } = require("./sante-mods");
 const { FICHIERS, commandeAgent, demarrageWindows, environnement, lireDrapeaux } = require("./lancement");
 const { lireJsonDetaille } = require("./fichier-json");
 const { appliquerModification, creerLecteurReglages, ecrireReglages, normaliserReglages } = require("./reglages");
@@ -126,6 +127,19 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
   // Phase 5, lot 3 : le seul objet qui ecrit dans le dossier du jeu.
   const installeur = creerInstalleur({ dossierPaquets: path.join(__dirname, "paquets"), dossierDonnees: donnees });
 
+  // Phase 6, lot 2 : la sante de nos mods. Lecture seule ; les empreintes
+  // deja prises sont gardees tant que le fichier n'a pas change.
+  const empreintesConnues = new Map();
+  function diagnostiquerTout(installations) {
+    try {
+      const paquets = installeur.paquets();
+      return installations.map((installation) => diagnostiquer(installation, paquets, { cache: empreintesConnues }));
+    } catch (erreur) {
+      journal(`wot: diagnostic des mods impossible (${erreur?.code || "erreur"})`);
+      return [];
+    }
+  }
+
   const photographier = (installations = installationsDuGameCenter()) =>
     instantane({
       pack: installeur.resume(),
@@ -133,6 +147,7 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
       etatAgent,
       installations,
       mods: installations.map((installation) => releverMods(installation)),
+      sante: diagnostiquerTout(installations),
       sessions: lireHistorique(cheminHistorique),
       bilans: lireRegistre(cheminBilans).bilans,
       demarrageWindows: app.getLoginItemSettings(inscription(reglagesActuels())).openAtLogin,
