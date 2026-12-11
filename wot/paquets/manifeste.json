@@ -8,6 +8,13 @@
       "sha256": "cecbab778955824fb96fdaf0037e836bdd2d05cd664516b0f3ae49ce1b763ea9"
     },
     {
+      "id": "garage_insight",
+      "version": "0.1.0",
+      "fichier": "fr.draftelyx.garage_insight_0.1.0.wotmod",
+      "octets": 18995,
+      "sha256": "118d901bffe8744cf11b08796659ab7ad53c00a5f9ad473a0445f701c6a31106"
+    },
+    {
       "id": "reticules",
       "version": "0.1.0",
       "fichier": "fr.draftelyx.reticules_0.1.0.wotmod",
