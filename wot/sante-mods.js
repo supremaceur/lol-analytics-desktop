@@ -218,7 +218,7 @@ function pastilleDe(controles) {
  *   dossier: string | null,
  *   journal: { fichier: string, quand: string } | null,
  *   mods: { id: string, version: string, pastille: string, codes: string[],
- *           controles: { id: string, etat: string, motif: string }[] }[],
+ *           controles: { id: string, etat: string, motif: string, code: string | null }[] }[],
  * }}
  */
 function diagnostiquer(installation, paquets, { cache } = {}) {
@@ -284,7 +284,7 @@ function diagnostiquer(installation, paquets, { cache } = {}) {
       version: paquet.version,
       pastille: pastilleDe(controles),
       codes: [...new Set(controles.flatMap((c) => (c.code ? [c.code] : [])))].sort(),
-      controles: controles.map((c) => ({ id: c.id, etat: c.etat, motif: c.motif })),
+      controles: controles.map((c) => ({ id: c.id, etat: c.etat, motif: c.motif, code: c.code ?? null })),
     };
   });
 

@@ -135,7 +135,7 @@ test("paquet altere dans le jeu -> rouge, code d'integrite", () => {
   m.journal(["[fr.draftelyx.reticules 0.1.0] pret (essai : True)"]);
   const mod = leMod(diagnostiquer(m.installation, PAQUETS), "reticules");
   assert.equal(mod.pastille, "rouge");
-  assert.deepEqual(controle(mod, "integrite"), { id: "integrite", etat: "rouge", motif: "differente" });
+  assert.deepEqual(controle(mod, "integrite"), { id: "integrite", etat: "rouge", motif: "differente", code: CODES_MOD.PAQUET_POSE_DIFFERENT });
   assert.deepEqual(mod.codes, [CODES_MOD.PAQUET_POSE_DIFFERENT]);
   nettoyer(m);
 });
@@ -148,7 +148,7 @@ test("mod reste dans l'ancien dossier du jeu -> orange, et rien sur son chargeme
   assert.equal(mod.pastille, "orange");
   assert.equal(controle(mod, "presence").motif, "ancien-dossier");
   assert.equal(controle(mod, "integrite").etat, "vert");
-  assert.deepEqual(controle(mod, "chargement"), { id: "chargement", etat: "gris", motif: "ancien-dossier" });
+  assert.deepEqual(controle(mod, "chargement"), { id: "chargement", etat: "gris", motif: "ancien-dossier", code: null });
   assert.deepEqual(mod.codes, [CODES_MOD.ANCIEN_DOSSIER]);
   nettoyer(m);
 });
@@ -203,7 +203,7 @@ test("le son n'a pas de code : son chargement n'est pas lisible, et ne l'empeche
   const m = monde();
   m.poser("sixieme_sens_son", "0.1.0", SANS_CODE);
   const mod = leMod(diagnostiquer(m.installation, PAQUETS), "sixieme_sens_son");
-  assert.deepEqual(controle(mod, "chargement"), { id: "chargement", etat: "sans-code", motif: "sans-code" });
+  assert.deepEqual(controle(mod, "chargement"), { id: "chargement", etat: "sans-code", motif: "sans-code", code: null });
   assert.equal(controle(mod, "conflit").etat, "non-verifie");
   assert.equal(mod.pastille, "vert");
   nettoyer(m);
@@ -327,7 +327,7 @@ test("instantane : la sante passe au crible, champ par champ", () => {
     {
       dossier: "2.4.2.1",
       journal: null,
-      mods: [{ id: "reticules", version: "0.1.0", pastille: "vert", codes: ["DFX-MOD-004"], controles: [{ id: "integrite", etat: "vert", motif: "identique" }] }],
+      mods: [{ id: "reticules", version: "0.1.0", pastille: "vert", codes: ["DFX-MOD-004"], controles: [{ id: "integrite", etat: "vert", motif: "identique", code: null }] }],
     },
     { dossier: null, journal: null, mods: [] },
   ]);

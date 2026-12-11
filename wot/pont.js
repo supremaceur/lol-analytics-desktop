@@ -28,6 +28,7 @@ const { installationsDuGameCenter } = require("./installation");
 const { releverMods } = require("./mods");
 const { creerInstalleur } = require("./installeur-mods");
 const { diagnostiquer } = require("./sante-mods");
+const { creerJournalDesMods } = require("./journal-mods");
 const { FICHIERS, commandeAgent, demarrageWindows, environnement, lireDrapeaux } = require("./lancement");
 const { lireJsonDetaille } = require("./fichier-json");
 const { appliquerModification, creerLecteurReglages, ecrireReglages, normaliserReglages } = require("./reglages");
@@ -130,10 +131,14 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
   // Phase 6, lot 2 : la sante de nos mods. Lecture seule ; les empreintes
   // deja prises sont gardees tant que le fichier n'a pas change.
   const empreintesConnues = new Map();
+  // Lot 3 : ce qui ne va pas est note, avec un code et un incident.
+  const journalDesMods = creerJournalDesMods({ dossierDonnees: donnees });
   function diagnostiquerTout(installations) {
     try {
       const paquets = installeur.paquets();
-      return installations.map((installation) => diagnostiquer(installation, paquets, { cache: empreintesConnues }));
+      const sante = installations.map((installation) => diagnostiquer(installation, paquets, { cache: empreintesConnues }));
+      journalDesMods.constater(sante);
+      return sante;
     } catch (erreur) {
       journal(`wot: diagnostic des mods impossible (${erreur?.code || "erreur"})`);
       return [];
@@ -148,6 +153,7 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
       installations,
       mods: installations.map((installation) => releverMods(installation)),
       sante: diagnostiquerTout(installations),
+      journalMods: journalDesMods.entrees(),
       sessions: lireHistorique(cheminHistorique),
       bilans: lireRegistre(cheminBilans).bilans,
       demarrageWindows: app.getLoginItemSettings(inscription(reglagesActuels())).openAtLogin,
@@ -317,13 +323,20 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
     if (typeof action !== "string" || !Object.hasOwn(actions, action)) return { ok: false, motif: "action-inconnue" };
     // Le jeu charge ses mods au demarrage et garde ses fichiers ouverts :
     // on ne change rien pendant qu'il tourne.
-    if (etatAgent?.jeu === "present") return { ok: false, motif: "jeu-en-cours" };
+    // Phase 6, lot 3 : un refus qui est une anomalie recoit un code et un
+    // incident, notes au journal des mods et rendus a la page en plus du motif.
+    const modNomme = typeof id === "string" && /^[a-z0-9_]{1,40}$/.test(id) && action !== "restaurer" ? id : null;
+    const refuser = (motif) => {
+      const note = journalDesMods.noterRefus({ operation: action, motif, mod: modNomme });
+      return note ? { ok: false, motif, code: note.code, incident: note.incident } : { ok: false, motif };
+    };
+    if (etatAgent?.jeu === "present") return refuser("jeu-en-cours");
     const installations = installationsDuGameCenter();
     const installation = Number.isInteger(rang) ? installations[rang] : undefined;
-    if (!installation) return { ok: false, motif: "aucune-installation" };
+    if (!installation) return refuser("aucune-installation");
     const resultat = actions[action](installation);
     journal(`wot: mods, ${action}${typeof id === "string" && /^[a-z0-9_-]{1,40}$/.test(id) ? ` ${id}` : ""} : ${resultat.ok ? "fait" : resultat.motif}`);
-    if (!resultat.ok) return { ok: false, motif: resultat.motif };
+    if (!resultat.ok) return refuser(resultat.motif);
     prevenirLaPage();
     return { ok: true, instantane: photographier(installations) };
   });

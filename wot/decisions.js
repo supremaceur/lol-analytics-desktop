@@ -12,6 +12,7 @@ const { FORME_DE_CODE } = require("./codes-mods");
 
 /** Un mot d'une liste fermee : identifiant, etat, motif, nom de journal. */
 const MOT = /^[a-z0-9_.-]{1,40}$/;
+const JOURNAL_AFFICHE = 50;
 const PASTILLES = ["vert", "orange", "rouge", "gris"];
 
 /**
@@ -152,7 +153,7 @@ function actionSurChangement({ avant, apres, reglages, ouverteParLAgent }) {
  * @param {object[]} [sources.mods] ce que `releverMods` rend, par installation
  * @param {object[]} [sources.sante] ce que `diagnostiquer` rend, par installation
  */
-function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans, mods = [], pack = null, sante = [] }) {
+function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans, mods = [], pack = null, sante = [], journalMods = [] }) {
   const { version: _version, ...reglagesVisibles } = reglages;
   return {
     reglages: reglagesVisibles,
@@ -231,11 +232,25 @@ function instantane({ reglages, etatAgent, installations, sessions, demarrageWin
                 controles: (Array.isArray(mod.controles) ? mod.controles : [])
                   .filter((c) => MOT.test(c?.id ?? "") && MOT.test(c.etat ?? "") && MOT.test(c.motif ?? ""))
                   .slice(0, 16)
-                  .map((c) => ({ id: c.id, etat: c.etat, motif: c.motif })),
+                  .map((c) => ({ id: c.id, etat: c.etat, motif: c.motif, code: FORME_DE_CODE.test(c.code ?? "") ? c.code : null })),
               },
             ]
           : [],
       ),
+    })),
+    // Phase 6, lot 3 : ce qui n'a pas marche, deja passe au crible par
+    // `journal-mods.js`. Des mots et des codes, rien d'autre.
+    journalMods: (Array.isArray(journalMods) ? journalMods : []).slice(0, JOURNAL_AFFICHE).map((e) => ({
+      quand: e.quand,
+      mod: e.mod ?? null,
+      version: e.version ?? null,
+      service: e.service,
+      operation: e.operation,
+      code: e.code,
+      incident: e.incident,
+      diagnostic: e.diagnostic,
+      action: e.action,
+      resultat: e.resultat,
     })),
   };
 }
