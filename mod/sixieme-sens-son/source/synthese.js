@@ -64,19 +64,24 @@ function bruit(graine) {
   };
 }
 
-/** Note de cloche : fondamentale + partiels inharmoniques qui s'eteignent plus vite. */
-function cloche(frequence, duree, chute) {
-  const partiels = [
-    [1, 1],
-    [2.76, 0.45],
-    [5.4, 0.22],
-    [8.93, 0.1],
-  ];
-  return tampon(duree, (t) =>
-    partiels.reduce((somme, [rapport, gain]) => somme + Math.sin(TAU * frequence * rapport * t) * gain * frappe(t, 0.002, chute / rapport), 0),
-  );
-}
+/** Onde riche en harmoniques (dent de scie a bande limitee) : un timbre rauque, cuivre. */
+const rauque = (phase, harmoniques = 14) => {
+  let somme = 0;
+  for (let k = 1; k <= harmoniques; k += 1) somme += Math.sin(k * phase) / k;
+  return somme * 0.6;
+};
+/** Ecretage doux : durcit le son sans le faire saturer. */
+const durcir = (v, force) => Math.tanh(v * force) / Math.tanh(force);
 
+/** Un coup sourd : sinus qui plonge vers le grave, plus un claquement de bruit. */
+function coupSourd(graine, grave = 48) {
+  const hasard = bruit(graine);
+  let phase = 0;
+  return tampon(0.7, (t) => {
+    phase += (TAU * (grave + 170 * Math.exp(-t / 0.035))) / FREQ;
+    return durcir(Math.sin(phase) * frappe(t, 0.001, 0.2), 2.5) + hasard() * 0.5 * frappe(t, 0.0005, 0.008);
+  });
+}
 const SONS = {
   // Un ping net, puis son echo plus sourd : l'idee d'un sonar qui vous a trouve.
   sonar: () => {
@@ -95,23 +100,56 @@ const SONS = {
     return melanger(0.5, [[bip(740)], [bip(1110), 0.16]]);
   },
 
-  // Trois notes de cloche qui montent vite (quarte, puis quinte) : clair, presque musical.
-  cristal: () =>
-    melanger(1.3, [
-      [cloche(1046.5, 1.0, 0.35)],
-      [cloche(1396.9, 1.0, 0.35), 0.085, 0.9],
-      [cloche(2093.0, 1.1, 0.45), 0.17, 0.8],
-    ]),
-
-  // Un coup grave qui descend, coiffe d'un clic : la menace plutot que l'information.
-  menace: () => {
-    const coup = glisse(0.8, (t) => 70 + 150 * Math.exp(-t / 0.05), (t) => frappe(t, 0.002, 0.22));
-    const hasard = bruit(20261211);
-    const clic = tampon(0.05, (t) => hasard() * frappe(t, 0.0005, 0.006));
-    const corps = tampon(0.8, (t) => Math.sin(TAU * 620 * t) * frappe(t, 0.004, 0.11));
-    return melanger(0.9, [[coup, 0, 1], [clic, 0, 0.5], [corps, 0.01, 0.45]]);
+  // Menace, version 1 : un coup sourd et, par-dessus, un accord rauque et faux
+  // (triton, l'intervalle du danger) qui tombe d'un demi-ton en s'eteignant.
+  "menace-accord": () => {
+    const voix = (f, desaccord) => {
+      let phase = 0;
+      return tampon(1.0, (t) => {
+        phase += (TAU * f * desaccord * (1 - 0.06 * Math.min(1, t / 0.6))) / FREQ;
+        return durcir(rauque(phase), 3) * frappe(t, 0.004, 0.3);
+      });
+    };
+    return melanger(1.1, [
+      [coupSourd(20261211), 0, 1],
+      [voix(110, 1), 0.005, 0.55],
+      [voix(155.56, 1.004), 0.005, 0.5],
+      [voix(220, 0.996), 0.005, 0.3],
+    ]);
   },
 
+  // Menace, version 2 : un grondement qui monte en une demi-seconde et se
+  // termine par le coup. La tension d'abord, la frappe ensuite.
+  "menace-montee": () => {
+    let phase = 0;
+    const duree = 0.5;
+    const grondement = tampon(duree, (t) => {
+      const avance = t / duree;
+      phase += (TAU * (55 + 75 * avance * avance)) / FREQ;
+      const tremble = 0.7 + 0.3 * Math.sin(TAU * (14 + 30 * avance) * t);
+      return durcir(rauque(phase, 18) * tremble, 2 + 4 * avance) * Math.pow(avance, 1.6) * Math.min(1, (duree - t) / 0.004);
+    });
+    return melanger(1.15, [
+      [grondement, 0, 0.8],
+      [coupSourd(11122026, 42), duree - 0.004, 1],
+    ]);
+  },
+
+  // Menace, version 3 : deux battements de coeur graves, puis une note aigue
+  // qui grince (deux frequences voisines qui frottent) : le frisson d'etre vu.
+  "menace-frisson": () => {
+    const battement = (graine) => coupSourd(graine, 52);
+    const grince = tampon(0.75, (t) => {
+      const enveloppe = Math.min(1, t / 0.02) * Math.exp(-t / 0.28);
+      const vibrato = 1 + 0.004 * Math.sin(TAU * 7 * t);
+      return (Math.sin(TAU * 1245 * vibrato * t) + Math.sin(TAU * 1319 * vibrato * t) + 0.4 * Math.sin(TAU * 2637 * t)) * enveloppe;
+    });
+    return melanger(1.25, [
+      [battement(7), 0, 1],
+      [battement(8), 0.2, 0.8],
+      [grince, 0.38, 0.4],
+    ]);
+  },
   // Un balayage montant tres court avec un leger battement : le radar qui accroche.
   radar: () =>
     glisse(
