@@ -1,0 +1,176 @@
+{
+ "chars": [
+  {
+   "classe": "heavyTank", 
+   "consommables": [
+    {
+     "id": 249, 
+     "nom": "smallRepairkit"
+    }, 
+    null, 
+    null
+   ], 
+   "directives": [
+    null
+   ], 
+   "equipage": [
+    null
+   ], 
+   "equipements": [
+    null, 
+    null, 
+    null
+   ], 
+   "id": 3329, 
+   "isCrewFull": false, 
+   "isElite": true, 
+   "isFavorite": false, 
+   "isPremium": false, 
+   "isRented": false, 
+   "modifications": {
+    "actives": [
+     12, 
+     31
+    ], 
+    "avancement": "partial"
+   }, 
+   "modules": {
+    "chassis": {
+     "id": 6030, 
+     "nom": "Tiger_I_chassis"
+    }, 
+    "engine": {
+     "id": 5522, 
+     "nom": "Maybach_HL_230"
+    }, 
+    "gun": {
+     "id": 2068, 
+     "nom": "_88mm_KwK_43_L71"
+    }, 
+    "radio": {
+     "id": 7007, 
+     "nom": "FuG_12"
+    }, 
+    "turret": {
+     "id": 4441, 
+     "nom": "Tiger_I_turret"
+    }
+   }, 
+   "niveau": 7, 
+   "nom": "ussr:R01_IS", 
+   "obus": [
+    {
+     "id": 1034, 
+     "nom": "_88mm_Pzgr_39", 
+     "nombre": 60
+    }, 
+    {
+     "id": 1290, 
+     "nom": "_88mm_Pzgr_40", 
+     "nombre": 12
+    }
+   ]
+  }, 
+  {
+   "classe": "heavyTank", 
+   "consommables": [
+    {
+     "id": 249, 
+     "nom": "smallRepairkit"
+    }, 
+    null, 
+    null
+   ], 
+   "directives": [
+    null
+   ], 
+   "equipage": [
+    {
+     "competences": [
+      {
+       "niveau": 100, 
+       "nom": "commander_sixthSense"
+      }, 
+      {
+       "niveau": 62, 
+       "nom": "brotherhood"
+      }
+     ], 
+     "niveau": 100, 
+     "role": "commander"
+    }, 
+    null, 
+    {
+     "competences": [], 
+     "niveau": 87, 
+     "role": "gunner"
+    }
+   ], 
+   "equipements": [
+    {
+     "id": 1273, 
+     "nom": "improvedVentilation_tier2"
+    }, 
+    null, 
+    {
+     "id": 2553, 
+     "nom": "rammer_tier2"
+    }
+   ], 
+   "id": 14881, 
+   "isCrewFull": false, 
+   "isElite": true, 
+   "isFavorite": true, 
+   "isPremium": false, 
+   "isRented": false, 
+   "modifications": {
+    "actives": [
+     12, 
+     31
+    ], 
+    "avancement": "partial"
+   }, 
+   "modules": {
+    "chassis": {
+     "id": 6030, 
+     "nom": "Tiger_I_chassis"
+    }, 
+    "engine": {
+     "id": 5522, 
+     "nom": "Maybach_HL_230"
+    }, 
+    "gun": {
+     "id": 2068, 
+     "nom": "_88mm_KwK_43_L71"
+    }, 
+    "radio": {
+     "id": 7007, 
+     "nom": "FuG_12"
+    }, 
+    "turret": {
+     "id": 4441, 
+     "nom": "Tiger_I_turret"
+    }
+   }, 
+   "niveau": 7, 
+   "nom": "germany:G04_PzVI_Tiger_I", 
+   "obus": [
+    {
+     "id": 1034, 
+     "nom": "_88mm_Pzgr_39", 
+     "nombre": 60
+    }, 
+    {
+     "id": 1290, 
+     "nom": "_88mm_Pzgr_40", 
+     "nombre": 12
+    }
+   ]
+  }
+ ], 
+ "ecritLe": 1797000000, 
+ "format": 1, 
+ "mod": "fr.draftelyx.garage_insight", 
+ "tronque": false, 
+ "version": "0.1.0"
+}

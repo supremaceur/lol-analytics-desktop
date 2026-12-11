@@ -29,6 +29,7 @@ const { releverMods } = require("./mods");
 const { creerInstalleur } = require("./installeur-mods");
 const { diagnostiquer } = require("./sante-mods");
 const { creerJournalDesMods } = require("./journal-mods");
+const { creerLecteurDuGarage, fichierDuGarage } = require("./garage");
 const { FICHIERS, commandeAgent, demarrageWindows, environnement, lireDrapeaux } = require("./lancement");
 const { lireJsonDetaille } = require("./fichier-json");
 const { appliquerModification, creerLecteurReglages, ecrireReglages, normaliserReglages } = require("./reglages");
@@ -145,6 +146,10 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
     }
   }
 
+  // Phase 10 : le garage ecrit par le mod Garage Insight. Lecture seule,
+  // refaite seulement quand le fichier a change.
+  const lireLeGarage = creerLecteurDuGarage(fichierDuGarage(process.env.APPDATA));
+
   const photographier = (installations = installationsDuGameCenter()) =>
     instantane({
       pack: installeur.resume(),
@@ -154,6 +159,7 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
       mods: installations.map((installation) => releverMods(installation)),
       sante: diagnostiquerTout(installations),
       journalMods: journalDesMods.entrees(),
+      garage: lireLeGarage(),
       sessions: lireHistorique(cheminHistorique),
       bilans: lireRegistre(cheminBilans).bilans,
       demarrageWindows: app.getLoginItemSettings(inscription(reglagesActuels())).openAtLogin,

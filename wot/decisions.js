@@ -152,8 +152,9 @@ function actionSurChangement({ avant, apres, reglages, ouverteParLAgent }) {
  * @param {unknown} [sources.bilans] contenu du registre des bilans, repasse au crible ici
  * @param {object[]} [sources.mods] ce que `releverMods` rend, par installation
  * @param {object[]} [sources.sante] ce que `diagnostiquer` rend, par installation
+ * @param {object | null} [sources.garage] ce que `garage.js` rend, DEJA passe a son crible
  */
-function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans, mods = [], pack = null, sante = [], journalMods = [] }) {
+function instantane({ reglages, etatAgent, installations, sessions, demarrageWindows, bilans, mods = [], pack = null, sante = [], journalMods = [], garage = null }) {
   const { version: _version, ...reglagesVisibles } = reglages;
   return {
     reglages: reglagesVisibles,
@@ -252,6 +253,10 @@ function instantane({ reglages, etatAgent, installations, sessions, demarrageWin
       action: e.action,
       resultat: e.resultat,
     })),
+    // Phase 10 : la configuration des chars, ecrite par le mod Garage
+    // Insight et deja passee au crible de `garage.js`. `null` : pas de
+    // fichier du mod sur ce poste.
+    garage: garage && Array.isArray(garage.chars) ? garage : null,
   };
 }
 

@@ -217,6 +217,19 @@ class Fiche(unittest.TestCase):
         self.assertNotEqual(avant, mod.empreinte(mod.construire_fiche([char(isFavorite=False)], 1000)))
 
 
+class Contrat(unittest.TestCase):
+    """La fiche d'exemple est lue aussi par les essais de l'application (wot/tests/garage.test.js)."""
+
+    def test_la_fiche_d_exemple_est_celle_que_le_mod_ecrit(self):
+        fiche = mod.construire_fiche([
+            char(),
+            char(3329, name='ussr:R01_IS', isFavorite=False, crew=[(0, None)],
+                 optDevices=Objet(installed=[None, None, None])),
+        ], 1797000000)
+        with open(os.path.join(ICI, 'fiche-exemple.json'), 'rb') as fichier:
+            self.assertEqual(json.loads(fichier.read()), json.loads(json.dumps(fiche)))
+
+
 class Banc(object):
     """Un faux client pour le releveur : une horloge, des rappels, un disque."""
 
