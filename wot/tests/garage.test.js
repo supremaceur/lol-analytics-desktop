@@ -22,7 +22,7 @@ function dossierTemporaire(t) {
 
 test("la fiche du mod est lue : chars, modules, equipements, equipage", () => {
   const garage = construireGarage(exemple());
-  assert.equal(garage.version, "0.1.0");
+  assert.equal(garage.version, "0.1.1");
   assert.equal(garage.quand, new Date(1797000000 * 1000).toISOString());
   assert.equal(garage.tronque, false);
   assert.deepEqual(garage.chars.map((c) => c.id), [3329, 14881]);

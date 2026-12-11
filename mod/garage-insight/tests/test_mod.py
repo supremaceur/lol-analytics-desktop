@@ -97,6 +97,15 @@ class Reduction(unittest.TestCase):
         self.assertEqual(fiche['isElite'], True)
         self.assertEqual(fiche['isCrewFull'], False)
 
+    def test_l_equipage_complet_se_lit_aussi_comme_un_effectif(self):
+        # Le client rend `None not in crew and len(crew)` : False, ou un entier.
+        self.assertEqual(mod.reduire_char(char(isCrewFull=5))['isCrewFull'], True)
+        self.assertEqual(mod.reduire_char(char(isCrewFull=0))['isCrewFull'], False)
+        self.assertEqual(mod.reduire_char(char(isCrewFull=False))['isCrewFull'], False)
+        self.assertEqual(mod.reduire_char(char(isCrewFull='oui'))['isCrewFull'], None)
+        # Les autres drapeaux restent stricts : 1 n'est pas un booleen.
+        self.assertEqual(mod.reduire_char(char(isElite=1))['isElite'], None)
+
     def test_un_emplacement_vide_reste_vide_a_sa_place(self):
         fiche = mod.reduire_char(char())
         self.assertEqual(fiche['equipements'], [

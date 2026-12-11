@@ -39,7 +39,7 @@ import os
 import time
 
 ID_MOD = 'fr.draftelyx.garage_insight'
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 FORMAT = 1
 
 # Sous le dossier des preferences du jeu (%APPDATA%\Wargaming.net\WorldOfTanks).
@@ -76,6 +76,19 @@ def nombre(valeur):
 def vrai_faux(valeur):
     """Un booleen, sinon None : 0 et 1 ne sont pas des booleens."""
     return valeur if isinstance(valeur, bool) else None
+
+
+def effectif_plein(valeur):
+    """isCrewFull : le client 2.4.2.1 rend False, ou l'EFFECTIF de l'equipage (un entier).
+
+    Vu a l'essai reel du 11 decembre 2026 : la version 0.1.0 attendait un
+    booleen et rendait None pour tout equipage complet.
+    """
+    if isinstance(valeur, bool):
+        return valeur
+    if isinstance(valeur, (int, long)):
+        return valeur > 0
+    return None
 
 
 def texte_sur(valeur):
@@ -227,7 +240,7 @@ def reduire_char(char):
         'equipage': reduire_equipage(lire(char, 'crew')),
     }
     for nom in VRAI_FAUX_DU_CHAR:
-        fiche[nom] = vrai_faux(lire(char, nom))
+        fiche[nom] = (effectif_plein if nom == 'isCrewFull' else vrai_faux)(lire(char, nom))
     return fiche
 
 
