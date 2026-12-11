@@ -81,8 +81,9 @@ function motifDErreur(erreur) {
  * @param {string} p.dossierPaquets dossier des paquets embarques et de leur manifeste
  * @param {string} p.dossierDonnees dossier de donnees de l'application (sauvegardes, historique)
  * @param {() => number} [p.maintenant]
+ * @param {(chemin: string, contenu: Buffer) => void} [p.ecrire] pour les essais : simuler un disque qui refuse
  */
-function creerInstalleur({ dossierPaquets, dossierDonnees, maintenant = Date.now }) {
+function creerInstalleur({ dossierPaquets, dossierDonnees, maintenant = Date.now, ecrire = fs.writeFileSync }) {
   const dossierSauvegardes = path.join(dossierDonnees, DOSSIER_SAUVEGARDES);
   const cheminHistorique = path.join(dossierDonnees, FICHIER_HISTORIQUE);
 
@@ -233,8 +234,8 @@ function creerInstalleur({ dossierPaquets, dossierDonnees, maintenant = Date.now
   function poser(lieu, nom, contenu, attendue) {
     const destination = path.join(lieu.chemin, nom);
     const temporaire = destination + SUFFIXE_TEMPORAIRE;
-    fs.writeFileSync(temporaire, contenu);
     try {
+      ecrire(temporaire, contenu);
       if (empreinte(fs.readFileSync(temporaire)) !== attendue) {
         throw Object.assign(new Error("relecture differente"), { code: "DRAFTELYX_RELECTURE" });
       }
@@ -338,6 +339,90 @@ function creerInstalleur({ dossierPaquets, dossierDonnees, maintenant = Date.now
     });
   }
 
+  /** Nos paquets d'un mod, partout dans `mods/`, avec leur contenu. */
+  function photographierLeMod(racineDesMods, id) {
+    return dossiersDeVersion(racineDesMods).flatMap((dossier) =>
+      nosPaquets(dossier)
+        .filter((p) => p.id === id)
+        .map((p) => {
+          const chemin = path.join(dossier, p.nom);
+          if (fs.lstatSync(chemin).size > TAILLE_MAX_PAQUET) throw Object.assign(new Error("paquet trop gros"), { code: "EFBIG" });
+          return { dossier, nom: p.nom, contenu: fs.readFileSync(chemin) };
+        }),
+    );
+  }
+
+  /**
+   * Phase 6, lot 4 : REPARER un mod deja present dans le jeu. Repose le
+   * paquet d'origine a la place de ce qui s'y trouve (fichier modifie,
+   * doublon, mod reste dans un ancien dossier), puis VERIFIE. Si quoi que
+   * ce soit echoue, l'etat d'avant est remis, fichier pour fichier.
+   *
+   * Meme limite que le reste : nos fichiers `fr.draftelyx.*` seulement,
+   * et l'appelant refuse quand le jeu tourne.
+   *
+   * Motifs propres : `reparation-echouee` (l'etat d'avant est revenu) et
+   * `restauration-echouee` (il n'a pas pu l'etre : etat intermediaire).
+   */
+  function reparer(installation, id) {
+    return proteger(() => {
+      const paquet = paquets().find((p) => p.id === id);
+      if (!paquet) return { ok: false, motif: "paquet-inconnu" };
+      let contenu;
+      try {
+        contenu = fs.readFileSync(path.join(dossierPaquets, paquet.fichier));
+      } catch {
+        return { ok: false, motif: "paquet-corrompu" };
+      }
+      if (contenu.length !== paquet.octets || empreinte(contenu) !== paquet.sha256) {
+        return { ok: false, motif: "paquet-corrompu" };
+      }
+      const lieu = cible(installation, { creer: true });
+      if (!lieu.ok) return lieu;
+      // Reparer n'est pas installer : un mod absent du jeu ne se repare pas.
+      const avant = photographierLeMod(lieu.racineDesMods, id);
+      if (avant.length === 0) return { ok: false, motif: "mod-absent" };
+      const sauvegarde = copierEtat(lieu, true);
+
+      const garderLeBon = (p, dossier) => p.id !== id || (dossier === lieu.chemin && p.nom === paquet.fichier);
+      try {
+        poser(lieu, paquet.fichier, contenu, paquet.sha256);
+        retirerDePartout(lieu.racineDesMods, garderLeBon);
+        // Verification : le fichier relu est l'original, et il est seul.
+        const apres = photographierLeMod(lieu.racineDesMods, id);
+        const seul = apres.length === 1 && apres[0].dossier === lieu.chemin && apres[0].nom === paquet.fichier;
+        if (!seul || empreinte(apres[0].contenu) !== paquet.sha256) {
+          throw Object.assign(new Error("verification"), { code: "DRAFTELYX_VERIFICATION" });
+        }
+      } catch {
+        try {
+          retirerDePartout(lieu.racineDesMods, (p) => p.id !== id);
+          for (const fichier of avant) {
+            const temporaire = path.join(fichier.dossier, fichier.nom + SUFFIXE_TEMPORAIRE);
+            try {
+              ecrire(temporaire, fichier.contenu);
+              fs.renameSync(temporaire, path.join(fichier.dossier, fichier.nom));
+            } catch (erreur) {
+              fs.rmSync(temporaire, { force: true });
+              throw erreur;
+            }
+          }
+          const revenu = photographierLeMod(lieu.racineDesMods, id);
+          const identique =
+            revenu.length === avant.length &&
+            avant.every((a) => revenu.some((r) => r.dossier === a.dossier && r.nom === a.nom && r.contenu.equals(a.contenu)));
+          if (!identique) throw new Error("retour incomplet");
+        } catch {
+          // L'historique ne note que ce qui a reussi ; l'echec va au journal des mods.
+          return { ok: false, motif: "restauration-echouee" };
+        }
+        return { ok: false, motif: "reparation-echouee" };
+      }
+      noter("reparer", { mod: id, version: paquet.version });
+      return { ok: true, version: paquet.version, sauvegarde };
+    });
+  }
+
   /** Ce que la page recoit du pack : ni chemin, ni empreinte. */
   function resume() {
     return {
@@ -357,7 +442,7 @@ function creerInstalleur({ dossierPaquets, dossierDonnees, maintenant = Date.now
     };
   }
 
-  return { installer, paquets, reinitialiser, restaurer, resume, retirer, sauvegarder, sauvegardes, historique };
+  return { installer, paquets, reinitialiser, reparer, restaurer, resume, retirer, sauvegarder, sauvegardes, historique };
 }
 
 module.exports = { SAUVEGARDES_MAX, comparerVersions, creerInstalleur, empreinte };

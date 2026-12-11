@@ -316,6 +316,8 @@ function brancherWot({ app, ipcMain, journal, fenetre, urlCible, estHoteAutorise
     const actions = {
       installer: (installation) => installeur.installer(installation, id),
       retirer: (installation) => installeur.retirer(installation, id),
+      // Phase 6, lot 4 : reposer le paquet d'origine, verifier, revenir en arriere si echec.
+      reparer: (installation) => installeur.reparer(installation, id),
       sauvegarder: (installation) => installeur.sauvegarder(installation),
       restaurer: (installation) => installeur.restaurer(installation, id),
       reinitialiser: (installation) => installeur.reinitialiser(installation),

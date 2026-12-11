@@ -137,6 +137,8 @@ contextBridge.exposeInMainWorld("rift", {
       sauvegarder: (rang) => ipcRenderer.invoke("rift:wot-mods", { action: "sauvegarder", rang }),
       restaurer: (rang, id) => ipcRenderer.invoke("rift:wot-mods", { action: "restaurer", rang, id }),
       reinitialiser: (rang) => ipcRenderer.invoke("rift:wot-mods", { action: "reinitialiser", rang }),
+      /** Phase 6 : repose le paquet d'origine d'un mod present, verifie, revient en arriere si echec. */
+      reparer: (rang, id) => ipcRenderer.invoke("rift:wot-mods", { action: "reparer", rang, id }),
     },
 
     /**

@@ -52,6 +52,8 @@ const CODE_DU_MOTIF = Object.freeze({
   "ecriture-incomplete": CODES_MOD.ECRITURE_REFUSEE,
   "sauvegarde-inconnue": CODES_MOD.SAUVEGARDE_ALTEREE,
   "sauvegarde-corrompue": CODES_MOD.SAUVEGARDE_ALTEREE,
+  "reparation-echouee": CODES_MOD.REPARATION_ECHOUEE,
+  "restauration-echouee": CODES_MOD.RESTAURATION_ECHOUEE,
 });
 
 /** Ce que l'on propose au joueur pour un code. Des mots, que la page traduit. */
