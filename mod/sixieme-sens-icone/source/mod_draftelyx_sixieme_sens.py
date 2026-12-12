@@ -17,10 +17,15 @@ CE QU'IL NE FAIT PAS, ET NE DOIT JAMAIS FAIRE
     - aucun reseau, aucun fichier ecrit, aucune publicite ;
     - rien sur les autres joueurs.
 
-VERSION D'ESSAI (0.1.x) -- MODE_ESSAI = True
-    L'ampoule du jeu RESTE affichee, et notre image se pose A COTE. Si
-    notre image n'apparait pas, le joueur ne perd rien. Ce n'est qu'apres
-    l'avoir VUE en jeu qu'une version suivante masquera l'ampoule.
+VERSION 0.2.0 -- MODE_ESSAI = False (demande du proprietaire, 12 dec. 2026)
+    Notre image REMPLACE l'ampoule du jeu : elle se pose a sa place, et
+    l'ampoule n'est plus allumee. Si notre image ne peut pas etre creee
+    (erreur du moteur), l'ampoule du jeu est allumee comme avant.
+    ⚠️ La version 0.1.x (image A COTE de l'ampoule) devait d'abord etre
+    VUE en jeu ; elle ne l'a pas ete de facon certaine. Si le moteur cree
+    l'image sans erreur mais ne la dessine pas, le joueur n'a plus de
+    signal VISUEL du sixieme sens (le son du jeu, lui, ne depend pas de
+    ce mod). Dans ce cas : retirer le mod, ou remettre MODE_ESSAI = True.
 
 REGLE DE CONSTRUCTION
     Le mod ne doit JAMAIS gener le jeu : toute erreur est attrapee et
@@ -36,10 +41,11 @@ site, docs/memoire/jeux/wargaming/ETUDE-MODS-POSSIBLES.md, § 5 bis.
 """
 
 ID_MOD = 'fr.draftelyx.sixieme_sens_icone'
-VERSION = '0.1.0'
+VERSION = '0.2.0'
 
 # True : l'ampoule du jeu reste, notre image se pose a cote.
-MODE_ESSAI = True
+# False : notre image prend la place de l'ampoule.
+MODE_ESSAI = False
 
 # Chemin relatif a la racine des ressources du jeu (`res/` dans le paquet).
 TEXTURE = 'gui/maps/icons/draftelyx/sixieme_sens.dds'

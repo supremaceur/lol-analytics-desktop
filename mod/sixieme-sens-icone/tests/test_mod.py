@@ -94,6 +94,9 @@ class Greffe(unittest.TestCase):
         self.classe = fausse_classe()
         self.defaire = mod.greffer(self.classe, self.image, self.notes.append)
         self.indicateur = self.classe()
+        # Ces essais-ci decrivent le mode « a cote » ; le mode publie est essaye plus bas.
+        self.mode, mod.MODE_ESSAI = mod.MODE_ESSAI, True
+        self.addCleanup(setattr, mod, 'MODE_ESSAI', self.mode)
 
     def test_l_image_suit_l_ampoule_et_l_ampoule_reste(self):
         self.assertEqual(self.moteur.crees, [])  # rien avant la premiere detection
@@ -227,8 +230,30 @@ class Branchement(unittest.TestCase):
         self.assertIsNone(mod._etat['defaire'])
         self.assertEqual([n for n in SansGeste.__dict__ if n.startswith('as_')], ['as_showS'])
 
-    def test_la_version_publiee_est_bien_celle_d_essai(self):
-        self.assertTrue(mod.MODE_ESSAI)
+    def test_la_version_publiee_remplace_l_ampoule(self):
+        # Demande du proprietaire, 12 decembre 2026.
+        self.assertFalse(mod.MODE_ESSAI)
+        classe = fausse_classe()
+        self._installer(classe)
+        mod.init()
+        indicateur = classe()
+        self.assertIsNone(indicateur.as_showS())
+        self.assertEqual(indicateur.appels, [], 'l ampoule du jeu n est pas allumee')
+        composant = sys.modules['GUI'].racines[0]
+        self.assertTrue(composant.visible)
+        self.assertEqual(composant.position[:2], (0.0, 0.5), 'a la place de l ampoule')
+        indicateur.as_hideS(False)
+        self.assertFalse(composant.visible)
+        self.assertEqual(indicateur.appels, [('hide', False)])
+
+    def test_la_version_publiee_rend_l_ampoule_si_l_image_echoue(self):
+        classe = fausse_classe()
+        self._installer(classe)
+        sys.modules['GUI'] = FauxMoteur(panne=True)
+        mod.init()
+        indicateur = classe()
+        self.assertEqual(indicateur.as_showS(), 'montree')
+        self.assertEqual(indicateur.appels, ['show'])
 
 
 class Paquet(unittest.TestCase):
