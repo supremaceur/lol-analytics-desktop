@@ -15,6 +15,13 @@
       "sha256": "18c73995d566158f70a4505b22e5b1549547f6608a4157019e2b42b762547b09"
     },
     {
+      "id": "penetration",
+      "version": "0.1.0",
+      "fichier": "fr.draftelyx.penetration_0.1.0.wotmod",
+      "octets": 101707,
+      "sha256": "baaf51cbf1675b3140b105ae624668b8088d902acc27f0f2bba25a31a94eb9a5"
+    },
+    {
       "id": "reticules",
       "version": "0.2.0",
       "fichier": "fr.draftelyx.reticules_0.2.0.wotmod",
