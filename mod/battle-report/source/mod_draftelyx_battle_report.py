@@ -8,7 +8,13 @@ CE QUE FAIT CE MOD
     DRAFTELYX lit ce fichier. Rien d'autre.
 
 CE QU'IL NE FAIT PAS, ET NE DOIT JAMAIS FAIRE
-    - rien pendant le combat : aucune lecture, aucun affichage, aucune aide ;
+    - rien pendant le combat : aucun affichage, aucune aide, aucune lecture
+      -- A UNE EXCEPTION PRES, decidee par le proprietaire le 12 decembre
+      2026 (version 0.3.0) : le mod ecoute le compteur des munitions du
+      char DU JOUEUR, pour dire apres la bataille combien d'obus de chaque
+      type il a tires. Il n'en fait RIEN pendant le combat : pas d'ecran,
+      pas de son, pas de fichier, rien sur aucun autre char. Ne jamais
+      elargir cette exception sans une nouvelle decision ;
     - aucun reseau, aucun port : seulement des fichiers sur le disque ;
     - aucune publicite, aucun message dans le jeu ;
     - aucun fichier dans le dossier d'installation du jeu ;
@@ -35,7 +41,7 @@ import os
 import time
 
 ID_MOD = 'fr.draftelyx.battle_report'
-VERSION = '0.2.2'
+VERSION = '0.3.0'
 FORMAT = 1
 
 # Sous le dossier des preferences du jeu (%APPDATA%\Wargaming.net\WorldOfTanks).
@@ -110,6 +116,20 @@ CHAMPS_DE_CIBLE = (
     'crits', 'fire', 'targetKills',
 )
 CIBLES_MAX = 64
+
+# Version 0.3.0 : les types d'obus, tels que le client les nomme
+# (common/constants.py, SHELL_TYPES, relu le 12 decembre 2026). Liste
+# FERMEE : un type inconnu sort sous « AUTRE ».
+GENRES_D_OBUS = (
+    'ARMOR_PIERCING', 'ARMOR_PIERCING_CR', 'ARMOR_PIERCING_HE', 'ARMOR_PIERCING_FSDS',
+    'HOLLOW_CHARGE', 'HIGH_EXPLOSIVE', 'SMOKE', 'FLAME',
+)
+GENRE_AUTRE = 'AUTRE'
+OBUS_PAR_TYPE_MAX = 10000
+TYPES_D_OBUS_MAX = 16
+BATAILLES_COMPTEES_MAX = 20
+ESSAIS_MUNITIONS_MAX = 15
+DELAI_MUNITIONS_S = 1.0
 
 # De la section du joueur (« avatar ») : rien qui concerne un tiers.
 CHAMPS_DU_JOUEUR = ('fareTeamXPPosition',)
@@ -386,6 +406,97 @@ def _extraire_equipes(vehicules):
     return lignes
 
 
+def genre_d_obus(valeur):
+    """Le type d'un obus dans la liste fermee, sinon « AUTRE »."""
+    return str(valeur) if isinstance(valeur, basestring) and valeur in GENRES_D_OBUS else GENRE_AUTRE
+
+
+def quantite_d_obus(valeur):
+    """Un nombre d'obus plausible, sinon None."""
+    valeur = nombre(valeur)
+    if valeur is None or isinstance(valeur, float) or not 0 <= valeur <= OBUS_PAR_TYPE_MAX:
+        return None
+    return valeur
+
+
+class CompteurDObus(object):
+    """Compte les obus tires par type, d'apres le compteur de munitions du joueur.
+
+    Un obus est « tire » quand la reserve d'un type BAISSE. Une reserve
+    qui monte, ou qui est remise a neuf par le client (changement
+    d'equipement avant le depart), ne compte rien et sert de nouveau
+    point de depart. Rien n'est ecrit ni montre ici : `bilan` n'est lu
+    qu'apres la bataille, quand la fiche s'ecrit.
+    """
+
+    def __init__(self, journal=None):
+        self._journal = journal or (lambda message: None)
+        self._batailles = {}    # identifiant -> {code: [genre, reserve, emportes, tires]}
+        self._ordre = []
+        self._courante = None
+
+    def commencer(self, id_brut):
+        """Une bataille commence : les evenements suivants lui appartiennent."""
+        try:
+            id_bataille = identifiant(id_brut)
+            self._courante = id_bataille
+            if id_bataille is None or id_bataille in self._batailles:
+                return
+            self._batailles[id_bataille] = {}
+            self._ordre.append(id_bataille)
+            for ancienne in self._ordre[:-BATAILLES_COMPTEES_MAX]:
+                self._batailles.pop(ancienne, None)
+            del self._ordre[:-BATAILLES_COMPTEES_MAX]
+        except Exception:
+            self._courante = None
+            self._journal('obus, commencer : erreur ignoree')
+
+    def finir(self):
+        """La bataille est quittee : plus aucun evenement n'est compte."""
+        self._courante = None
+
+    def voir(self, code, quantite, genre=None):
+        """La reserve d'un type d'obus vient d'etre annoncee ou de changer."""
+        try:
+            obus = self._batailles.get(self._courante)
+            quantite = quantite_d_obus(quantite)
+            if obus is None or quantite is None or isinstance(code, bool) or not isinstance(code, (int, long)):
+                return
+            ligne = obus.get(code)
+            if ligne is None:
+                if len(obus) >= TYPES_D_OBUS_MAX:
+                    return
+                obus[code] = [genre_d_obus(genre), quantite, quantite, 0]
+                return
+            if ligne[1] is not None and quantite < ligne[1]:
+                ligne[3] += ligne[1] - quantite
+            ligne[1] = quantite
+            ligne[2] = max(ligne[2], quantite)
+        except Exception:
+            self._journal('obus, voir : erreur ignoree')
+
+    def vider(self):
+        """Le client remet les munitions a neuf : les reserves connues ne valent plus."""
+        for ligne in (self._batailles.get(self._courante) or {}).values():
+            ligne[1] = None
+
+    def bilan(self, id_brut):
+        """Par type : obus emportes et tires. None si la bataille n'a pas ete comptee."""
+        try:
+            obus = self._batailles.get(identifiant(id_brut))
+            if not obus:
+                return None
+            par_genre = {}
+            for genre, _, emportes, tires in obus.values():
+                cumul = par_genre.setdefault(genre, [0, 0])
+                cumul[0] += emportes
+                cumul[1] += tires
+            return [{'genre': genre, 'emportes': par_genre[genre][0], 'tires': par_genre[genre][1]}
+                    for genre in sorted(par_genre)]
+        except Exception:
+            return None
+
+
 class Collecteur(object):
     """File d'attente des batailles dont on attend le resultat.
 
@@ -394,7 +505,7 @@ class Collecteur(object):
     """
 
     def __init__(self, demander, planifier, ecrire, est_au_garage, journal,
-                 nommer_char=None, nommer_carte=None, horloge=time.time):
+                 nommer_char=None, nommer_carte=None, horloge=time.time, obus_de=None):
         self._demander = demander
         self._planifier = planifier
         self._ecrire = ecrire
@@ -403,6 +514,7 @@ class Collecteur(object):
         self._nommer_char = nommer_char
         self._nommer_carte = nommer_carte
         self._horloge = horloge
+        self._obus_de = obus_de
         self._attente = []      # identifiants, le plus ancien en tete
         self._essais = {}
         self._faits = []
@@ -506,6 +618,9 @@ class Collecteur(object):
         self._essais.pop(id_bataille, None)
         if id_bataille in self._faits:
             return
+        # Les obus tires par type, comptes pendant CETTE bataille ; None si
+        # elle n'a pas ete comptee (jeu relance entre-temps, par exemple).
+        fiche['obus'] = _appeler(self._obus_de, id_bataille)
         self._ecrire(id_bataille + '.json', json.dumps(fiche, sort_keys=True))
         self._faits.append(id_bataille)
         del self._faits[:-FAITS_MAX]
@@ -571,7 +686,7 @@ def _borner(dossier):
 # Branchement au client -- tout ce qui suit n'est JAMAIS verifie hors du jeu
 # ---------------------------------------------------------------------
 
-_etat = {'collecteur': None, 'canal': False, 'canal_signale': False}
+_etat = {'collecteur': None, 'canal': False, 'canal_signale': False, 'compteur': None, 'munitions': None}
 
 
 def _journal(message):
@@ -655,6 +770,87 @@ def _sur_garage(*_):
         _journal('garage : erreur ignoree')
 
 
+# -- munitions du joueur (version 0.3.0) --------------------------------
+# Relu le 12 decembre 2026 dans les scripts publies du client
+# (gui/battle_control/controllers/consumables/ammo_ctrl.py) :
+#   onShellsAdded(intCD, descriptor, quantity, quantityInClip, gunSettings)
+#   onShellsUpdated(intCD, quantity, quantityInClip, result)
+#   onShellsCleared(snapshot)
+#   getOrderedShellsLayout() -> [(intCD, descriptor, quantity, quantityInClip, gunSettings)]
+# et `descriptor.kind` porte le type. ⚠️ JAMAIS verifie en jeu. Le client
+# retire lui-meme les abonnes en quittant la bataille.
+
+def _sur_obus_ajoute(code, descripteur, quantite, *_):
+    try:
+        if _etat['compteur'] is not None:
+            _etat['compteur'].voir(code, quantite, getattr(descripteur, 'kind', None))
+    except Exception:
+        pass
+
+
+def _sur_obus_change(code, quantite, *_):
+    try:
+        if _etat['compteur'] is not None:
+            _etat['compteur'].voir(code, quantite)
+    except Exception:
+        pass
+
+
+def _sur_obus_vides(*_):
+    try:
+        if _etat['compteur'] is not None:
+            _etat['compteur'].vider()
+    except Exception:
+        pass
+
+
+def _id_de_l_arene():
+    import BigWorld
+    return getattr(BigWorld.player(), 'arenaUniqueID', None)
+
+
+def _brancher_les_munitions(essai=0):
+    """S'abonne au compteur de munitions du joueur ; retente tant qu'il n'existe pas."""
+    try:
+        from helpers import dependency
+        from skeletons.gui.battle_session import IBattleSessionProvider
+        munitions = dependency.instance(IBattleSessionProvider).shared.ammo
+        if munitions is None:
+            if essai < ESSAIS_MUNITIONS_MAX:
+                _planifier(DELAI_MUNITIONS_S, lambda: _brancher_les_munitions(essai + 1))
+            return
+        if _etat['munitions'] is munitions:
+            return
+        _etat['munitions'] = munitions
+        munitions.onShellsAdded += _sur_obus_ajoute
+        munitions.onShellsUpdated += _sur_obus_change
+        munitions.onShellsCleared += _sur_obus_vides
+        for ligne in munitions.getOrderedShellsLayout():
+            _sur_obus_ajoute(ligne[0], ligne[1], ligne[2])
+    except Exception:
+        _journal('munitions : branchement impossible, types d obus inconnus')
+
+
+def _sur_bataille(*_):
+    """Le joueur entre en bataille : on compte ses obus, et rien d'autre."""
+    try:
+        if _etat['compteur'] is None:
+            return
+        _etat['compteur'].commencer(_id_de_l_arene())
+        _brancher_les_munitions()
+    except Exception:
+        _journal('bataille : erreur ignoree')
+
+
+def _sur_fin_de_bataille(*_):
+    try:
+        _etat['munitions'] = None
+        if _etat['compteur'] is not None:
+            _etat['compteur'].finir()
+    except Exception:
+        pass
+
+
 def _canal():
     """L'evenement « message de service recu » du client.
 
@@ -691,15 +887,25 @@ def init():
         if ecrire is None:
             _journal('dossier de sortie refuse, mod inactif')
             return
+        _etat['compteur'] = CompteurDObus(_journal)
         _etat['collecteur'] = Collecteur(
-            _demander, _planifier, ecrire, _est_au_garage, _journal, _nommer_char, _nommer_carte)
+            _demander, _planifier, ecrire, _est_au_garage, _journal, _nommer_char, _nommer_carte,
+            obus_de=_etat['compteur'].bilan)
         from PlayerEvents import g_playerEvents
         g_playerEvents.onBattleResultsReceived += _sur_resultats
         g_playerEvents.onAccountBecomePlayer += _sur_garage
+        try:
+            # A part : si ces evenements manquent, le bilan de bataille
+            # continue de s'ecrire, sans les types d'obus.
+            g_playerEvents.onAvatarReady += _sur_bataille
+            g_playerEvents.onAvatarBecomeNonPlayer += _sur_fin_de_bataille
+        except Exception:
+            _journal('evenements de bataille indisponibles : types d obus inconnus')
         _brancher_le_canal()
         _journal('charge, version %s' % VERSION)
     except Exception:
         _etat['collecteur'] = None
+        _etat['compteur'] = None
         _journal('chargement impossible, mod inactif')
 
 
@@ -715,5 +921,13 @@ def fini():
             _etat['canal'] = False
     except Exception:
         pass
+    try:
+        from PlayerEvents import g_playerEvents
+        g_playerEvents.onAvatarReady -= _sur_bataille
+        g_playerEvents.onAvatarBecomeNonPlayer -= _sur_fin_de_bataille
+    except Exception:
+        pass
     _etat['canal_signale'] = False
     _etat['collecteur'] = None
+    _etat['compteur'] = None
+    _etat['munitions'] = None

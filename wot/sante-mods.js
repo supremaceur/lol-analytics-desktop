@@ -34,7 +34,14 @@ const { CODES_MOD } = require("./codes-mods");
 const { MODS_MAX, NOM_DE_DOSSIER, NOM_DE_PAQUET, comparerVersions, releverMods } = require("./mods");
 
 const JOURNAUX = ["game.log", "python.log"];
-const FIN_DU_JOURNAL = 512 * 1024;
+// ⚠️ 12 decembre 2026 : seule la fin (512 Ko) du journal le plus recent
+// etait lue. Or nos mods n'ecrivent qu'AU CHARGEMENT, donc au debut de la
+// seance, et par `print`, que rien ne garantit dans `game.log` plutot que
+// dans `python.log`. Sur le poste du proprietaire, quatre mods sur cinq
+// restaient « non controles ». Les DEUX journaux sont donc lus, et sur
+// une longueur bien plus grande, par morceaux.
+const FIN_DU_JOURNAL = 64 * 1024 * 1024;
+const MORCEAU = 1024 * 1024;
 const TAILLE_MAX_PAQUET = 64 * 1024 * 1024;
 const LIGNES_MAX = 4000;
 const DOSSIERS_MAX = 40;
@@ -69,17 +76,45 @@ function estVraiDossier(chemin) {
   }
 }
 
-/** Les `octets` derniers octets d'un fichier, sans le charger entier. */
-function lireLaFin(chemin, taille, octets) {
-  const longueur = Math.min(taille, octets);
-  const tampon = Buffer.alloc(longueur);
+/**
+ * Nos lignes dans les `octets` derniers octets d'un fichier, lu par
+ * morceaux : le fichier n'est jamais charge entier, et seules nos lignes
+ * (deja reduites a ce que `lireLigne` en comprend) sont gardees.
+ * Nos lignes sont en ASCII : `latin1` evite de couper un caractere.
+ */
+function nosLignesDe(chemin, taille, octets = FIN_DU_JOURNAL) {
+  const depart = Math.max(0, taille - octets);
+  const tampon = Buffer.alloc(Math.min(MORCEAU, Math.max(1, taille - depart)));
+  const lignes = [];
+  let reste = "";
+  // Lu a partir du milieu du fichier, le premier morceau est une ligne coupee.
+  let coupee = depart > 0;
+  const garder = (ligne) => {
+    if (coupee) {
+      coupee = false;
+      return;
+    }
+    const lue = lireLigne(ligne);
+    if (lue) lignes.push(lue);
+  };
   const descripteur = fs.openSync(chemin, "r");
   try {
-    fs.readSync(descripteur, tampon, 0, longueur, taille - longueur);
+    for (let position = depart; position < taille; ) {
+      const lus = fs.readSync(descripteur, tampon, 0, Math.min(tampon.length, taille - position), position);
+      if (lus <= 0) break;
+      position += lus;
+      const morceaux = (reste + tampon.toString("latin1", 0, lus)).split("\n");
+      reste = morceaux.pop();
+      // Une « ligne » sans fin (fichier binaire) ne doit pas grossir sans borne.
+      if (reste.length > MORCEAU) reste = reste.slice(-1024);
+      morceaux.forEach(garder);
+      if (lignes.length > LIGNES_MAX * 2) lignes.splice(0, lignes.length - LIGNES_MAX);
+    }
   } finally {
     fs.closeSync(descripteur);
   }
-  return tampon.toString("utf8");
+  if (reste) garder(reste);
+  return lignes.slice(-LIGNES_MAX);
 }
 
 /**
@@ -114,27 +149,36 @@ function lireLigne(ligne) {
  * @param {string} racine dossier d'installation du jeu
  * @returns {{ fichier: string, modifie: number, lignes: ReturnType<typeof lireLigne>[] } | null}
  */
-function lireJournal(racine) {
-  const candidats = JOURNAUX.flatMap((fichier) => {
+function lireJournal(racine, cache) {
+  // Du plus ancien au plus recent : les lignes du plus recent comptent en dernier.
+  const journaux = JOURNAUX.flatMap((fichier) => {
     const etat = etatDuFichier(path.join(racine, fichier));
-    return etat ? [{ fichier, ...etat }] : [];
-  }).sort((a, b) => b.modifie - a.modifie);
-  const [journal] = candidats;
-  if (!journal) return null;
-  let texte;
-  try {
-    texte = lireLaFin(path.join(racine, journal.fichier), journal.octets, FIN_DU_JOURNAL);
-  } catch {
-    return null;
-  }
-  const brutes = texte.split(/\r?\n/);
-  // Lu a partir du milieu du fichier, le premier morceau est une ligne coupee.
-  if (journal.octets > FIN_DU_JOURNAL) brutes.shift();
-  const lignes = brutes.flatMap((ligne) => {
-    const lue = lireLigne(ligne);
-    return lue ? [lue] : [];
-  });
-  return { fichier: journal.fichier, modifie: journal.modifie, lignes: lignes.slice(-LIGNES_MAX) };
+    if (!etat) return [];
+    const chemin = path.join(racine, fichier);
+    const cle = `journal|${chemin}|${etat.octets}|${etat.modifie}`;
+    let lignes = cache?.get(cle);
+    if (!lignes) {
+      try {
+        lignes = nosLignesDe(chemin, etat.octets);
+      } catch {
+        return [];
+      }
+      if (cache) {
+        if (cache.size > 200) cache.clear();
+        cache.set(cle, lignes);
+      }
+    }
+    return [{ fichier, ...etat, lignes }];
+  }).sort((a, b) => a.modifie - b.modifie);
+  if (journaux.length === 0) return null;
+  // Le journal annonce a l'ecran est celui ou nos mods ecrivent, s'il y en a un.
+  const parlants = journaux.filter((journal) => journal.lignes.length > 0);
+  const montre = (parlants.length > 0 ? parlants : journaux).at(-1);
+  return {
+    fichier: montre.fichier,
+    modifie: Math.max(...journaux.map((journal) => journal.modifie)),
+    lignes: journaux.flatMap((journal) => journal.lignes).slice(-LIGNES_MAX),
+  };
 }
 
 /** Nos paquets d'un dossier, avec leur taille et leur date. */
@@ -242,7 +286,7 @@ function diagnostiquer(installation, paquets, { cache } = {}) {
     ailleurs = [];
   }
 
-  const lu = lireJournal(installation.racine);
+  const lu = lireJournal(installation.racine, cache);
   const plusHaute = (liste) => liste.reduce((a, b) => (comparerVersions(a.version, b.version) >= 0 ? a : b));
   const ids = [...new Set([...dansLeCourant, ...ailleurs].map((p) => p.id))].sort().slice(0, MODS_MAX);
 

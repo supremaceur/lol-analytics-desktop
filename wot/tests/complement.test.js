@@ -94,6 +94,24 @@ test("le detail des tirs reprend les compteurs du jeu, et ne lit des cibles que 
   assert.equal(normaliserComplement(ancien).marques.marques, 2);
 });
 
+test("les obus par type du mod 0.3.0 : liste fermee, tout ou rien", () => {
+  const obus = [
+    { genre: "HOLLOW_CHARGE", emportes: 12, tires: 1 },
+    { genre: "ARMOR_PIERCING", emportes: 30, tires: 4 },
+    { genre: "AUTRE", emportes: 2, tires: 0 },
+  ];
+  const complement = construireComplement([char()], obus);
+  assert.deepEqual(complement.obus.map((ligne) => ligne.genre), ["ARMOR_PIERCING", "HOLLOW_CHARGE", "AUTRE"]);
+  assert.deepEqual(complement.obus[0], { genre: "ARMOR_PIERCING", emportes: 30, tires: 4 });
+  assert.deepEqual(normaliserComplement(JSON.parse(JSON.stringify(complement))).obus, complement.obus);
+  // Fiche d'un mod anterieur, ou liste abimee : inconnu, jamais une liste a moitie.
+  assert.equal(construireComplement([char()]).obus, null);
+  for (const abimee of [[], "AP", [{ genre: "ARMOR_PIERCING", emportes: 30, tires: -1 }], [{ genre: "LASER", emportes: 1, tires: 1 }], [obus[0], obus[0]], [null]]) {
+    assert.equal(construireComplement([char()], abimee).obus, null);
+  }
+  assert.equal(JSON.stringify(construireComplement([char()], [{ ...obus[0], pseudo: "Tiers" }])).includes("Tiers"), false);
+});
+
 test("une valeur hors echelle est ecartee, pas rabotee", () => {
   const complement = construireComplement([char({ marksOnGun: 7, damageRating: 10001, markOfMastery: -1, sniperDamageDealt: 1.5 })]);
   assert.equal(complement.marques.marques, null);

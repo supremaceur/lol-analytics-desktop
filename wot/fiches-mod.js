@@ -116,7 +116,7 @@ function construireFiche(brut) {
     char,
     ...resultatsDuJoueur(brut.commun, chars, brut.equipes),
     // Phase 7 bis : absent d'une fiche du mod 0.1.x.
-    complement: construireComplement(chars),
+    complement: construireComplement(chars, brut.obus),
   };
 }
 

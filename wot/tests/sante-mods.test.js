@@ -209,26 +209,48 @@ test("le son n'a pas de code : son chargement n'est pas lisible, et ne l'empeche
   nettoyer(m);
 });
 
-test("python.log sert quand game.log manque ; le plus recent des deux l'emporte", () => {
+test("les deux journaux sont lus : un game.log plus recent ne cache pas nos lignes de python.log", () => {
   const m = monde();
   m.poser("reticules", "0.1.0", AVEC_CODE);
   m.journal(["[fr.draftelyx.reticules 0.1.0] pret (essai : True)"], { fichier: "python.log" });
   assert.equal(diagnostiquer(m.installation, PAQUETS).journal.fichier, "python.log");
+  // Constat du 12 dec. 2026 : le jeu ecrit sans cesse dans game.log, nos mods ailleurs.
   m.journal(["rien de nous"], { fichier: "game.log", quand: APRES + 60 });
   const diagnostic = diagnostiquer(m.installation, PAQUETS);
-  assert.equal(diagnostic.journal.fichier, "game.log");
-  assert.equal(controle(leMod(diagnostic, "reticules"), "chargement").motif, "pas-de-ligne");
+  assert.equal(diagnostic.journal.fichier, "python.log");
+  assert.equal(controle(leMod(diagnostic, "reticules"), "chargement").etat, "vert");
+  // Les deux parlent : le plus recent a le dernier mot.
+  m.journal(["[fr.draftelyx.reticules 0.1.0] chargement abandonne, le jeu garde son viseur"], { fichier: "game.log", quand: APRES + 120 });
+  const apres = diagnostiquer(m.installation, PAQUETS);
+  assert.equal(apres.journal.fichier, "game.log");
+  assert.equal(controle(leMod(apres, "reticules"), "chargement").motif, "abandon");
   nettoyer(m);
 });
 
-test("un gros journal : seule la fin est lue, et la ligne coupee est ecartee", () => {
+test("un long journal : la ligne de chargement du debut de seance est retrouvee", () => {
   const m = monde();
   const remplissage = "x".repeat(199);
-  const debut = ["[fr.draftelyx.reticules 0.1.0] chargement abandonne, le jeu garde son viseur : vieux"];
-  const milieu = Array.from({ length: Math.ceil((FIN_DU_JOURNAL * 2) / 200) }, () => remplissage);
-  m.journal([...debut, ...milieu, "[fr.draftelyx.reticules 0.1.0] pret (essai : True)"]);
+  // Trois mega-octets de jeu apres le chargement : l'ancienne lecture (512 Ko) ne voyait plus rien.
+  const milieu = Array.from({ length: 15000 }, () => remplissage);
+  m.journal(["[fr.draftelyx.reticules 0.1.0] pret (essai : True)", ...milieu, "[DRAFTELYX Battle Report] charge, version 0.2.0"]);
   const lu = lireJournal(m.racine);
-  assert.deepEqual(lu.lignes, [{ id: "reticules", version: "0.1.0", genre: "pret" }]);
+  assert.deepEqual(lu.lignes, [
+    { id: "reticules", version: "0.1.0", genre: "pret" },
+    { id: "battle_report", version: "0.2.0", genre: "pret" },
+  ]);
+  assert.ok(FIN_DU_JOURNAL >= 32 * 1024 * 1024);
+  nettoyer(m);
+});
+
+test("le journal n'est relu que s'il a change", () => {
+  const m = monde();
+  m.poser("reticules", "0.1.0", AVEC_CODE);
+  m.journal(["[fr.draftelyx.reticules 0.1.0] pret (essai : True)"]);
+  const cache = new Map();
+  const premier = lireJournal(m.racine, cache);
+  assert.equal(lireJournal(m.racine, cache).lignes[0], premier.lignes[0]);
+  m.journal(["[fr.draftelyx.reticules 0.1.0] chargement abandonne"], { quand: APRES + 5 });
+  assert.equal(lireJournal(m.racine, cache).lignes[0].genre, "abandon");
   nettoyer(m);
 });
 

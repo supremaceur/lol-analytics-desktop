@@ -471,6 +471,61 @@ class Disque(unittest.TestCase):
         self.assertIn('notes.txt', noms)
 
 
+class Obus(unittest.TestCase):
+    """Le compteur d'obus, sans le client."""
+
+    def test_une_reserve_qui_baisse_compte_des_tirs_une_qui_monte_non(self):
+        compteur = mod.CompteurDObus()
+        compteur.commencer(ID)
+        compteur.voir(1, 30, 'ARMOR_PIERCING')
+        compteur.voir(1, 28)
+        compteur.voir(1, 40)        # ravitaillement : aucun tir, nouveau depart
+        compteur.voir(1, 39)
+        self.assertEqual(compteur.bilan(ID), [{'genre': 'ARMOR_PIERCING', 'emportes': 40, 'tires': 3}])
+
+    def test_une_remise_a_neuf_ne_compte_aucun_tir(self):
+        compteur = mod.CompteurDObus()
+        compteur.commencer(ID)
+        compteur.voir(1, 30, 'ARMOR_PIERCING')
+        compteur.voir(1, 29)
+        compteur.vider()
+        compteur.voir(1, 10)        # autre equipement choisi avant le depart
+        compteur.voir(1, 9)
+        self.assertEqual(compteur.bilan(ID)[0]['tires'], 2)
+
+    def test_deux_obus_du_meme_type_s_additionnent(self):
+        compteur = mod.CompteurDObus()
+        compteur.commencer(ID)
+        compteur.voir(1, 20, 'HIGH_EXPLOSIVE')
+        compteur.voir(2, 10, 'HIGH_EXPLOSIVE')
+        compteur.voir(2, 7)
+        self.assertEqual(compteur.bilan(ID), [{'genre': 'HIGH_EXPLOSIVE', 'emportes': 30, 'tires': 3}])
+
+    def test_les_valeurs_douteuses_sont_ignorees(self):
+        compteur = mod.CompteurDObus()
+        compteur.voir(1, 30, 'ARMOR_PIERCING')          # aucune bataille commencee
+        self.assertIsNone(compteur.bilan(ID))
+        compteur.commencer(ID)
+        for code, quantite in ((1, -1), (1, 10 ** 6), (1, '30'), (1, 2.5), (1, True), ('1', 30), (True, 30), (None, 30)):
+            compteur.voir(code, quantite, 'ARMOR_PIERCING')
+        self.assertIsNone(compteur.bilan(ID))
+        for code in range(mod.TYPES_D_OBUS_MAX + 5):
+            compteur.voir(code, 1, 'MYSTERE')
+        self.assertEqual(compteur.bilan(ID), [{'genre': 'AUTRE', 'emportes': mod.TYPES_D_OBUS_MAX, 'tires': 0}])
+        self.assertIsNone(compteur.bilan('pas un identifiant'))
+
+    def test_seules_les_dernieres_batailles_sont_gardees(self):
+        compteur = mod.CompteurDObus()
+        for numero in range(1, mod.BATAILLES_COMPTEES_MAX + 3):
+            compteur.commencer(numero)
+            compteur.voir(1, 5, 'SMOKE')
+        self.assertIsNone(compteur.bilan(1))
+        self.assertIsNotNone(compteur.bilan(mod.BATAILLES_COMPTEES_MAX + 2))
+        compteur.finir()
+        compteur.voir(1, 0)
+        self.assertEqual(compteur.bilan(mod.BATAILLES_COMPTEES_MAX + 2)[0]['tires'], 0)
+
+
 class Evenement(object):
     """Faux evenement du client : `+=`, `-=`, puis appel."""
 
@@ -521,7 +576,28 @@ class Branchement(unittest.TestCase):
         evenements.g_playerEvents = type('E', (), {})()
         evenements.g_playerEvents.onBattleResultsReceived = Evenement()
         evenements.g_playerEvents.onAccountBecomePlayer = Evenement()
+        evenements.g_playerEvents.onAvatarReady = Evenement()
+        evenements.g_playerEvents.onAvatarBecomeNonPlayer = Evenement()
         self.evenements = evenements.g_playerEvents
+
+        # Compteur de munitions du joueur : forme relue dans ammo_ctrl.py publie.
+        self.munitions = type('Ammo', (), {})()
+        self.munitions.onShellsAdded = Evenement()
+        self.munitions.onShellsUpdated = Evenement()
+        self.munitions.onShellsCleared = Evenement()
+        self.munitions.getOrderedShellsLayout = lambda: []
+        self.fournisseur = type('F', (), {})()
+        self.fournisseur.shared = type('S', (), {})()
+        self.fournisseur.shared.ammo = self.munitions
+        helpers = types.ModuleType('helpers')
+        helpers.dependency = type('D', (), {})()
+        helpers.dependency.instance = lambda classe: self.fournisseur
+        skeletons = types.ModuleType('skeletons')
+        skeletons_gui = types.ModuleType('skeletons.gui')
+        session = types.ModuleType('skeletons.gui.battle_session')
+        session.IBattleSessionProvider = object
+        self.modules_de_bataille = {'helpers': helpers, 'skeletons': skeletons, 'skeletons.gui': skeletons_gui,
+                                    'skeletons.gui.battle_session': session}
 
         self.canal = Evenement()
         # Forme relue dans les scripts du client 2.4.2 : l'evenement est sur
@@ -555,6 +631,7 @@ class Branchement(unittest.TestCase):
         faux = {'BigWorld': bigworld, 'PlayerEvents': evenements, 'messenger': messenger,
                 'messenger.proto': proto, 'messenger.proto.events': self.evenements_du_canal,
                 'chat_shared': chat, 'items': items, 'ArenaType': arenes}
+        faux.update(self.modules_de_bataille)
         for nom, module in faux.items():
             sys.modules[nom] = module
             self.addCleanup(sys.modules.pop, nom, None)
@@ -641,9 +718,75 @@ class Branchement(unittest.TestCase):
         with open(os.path.join(self.sortie, '111.json')) as fichier:
             self.assertEqual(json.load(fichier)['quittee'], True)
 
+    def obus(self, genre):
+        return type('Obus', (), {'kind': genre})()
+
+    def entrer_en_bataille(self, id_bataille=ID):
+        self.compte, self.joueur = self.joueur, type('Avatar', (), {'arenaUniqueID': id_bataille})()
+        self.evenements.onAvatarReady()
+
+    def test_les_obus_tires_par_type_sortent_avec_la_fiche(self):
+        mod.init()
+        self.munitions.getOrderedShellsLayout = lambda: [(1, self.obus('ARMOR_PIERCING'), 30, 1, None)]
+        self.entrer_en_bataille()
+        self.munitions.onShellsAdded(2, self.obus('HOLLOW_CHARGE'), 12, 0, None)
+        self.munitions.onShellsAdded(3, self.obus('HIGH_EXPLOSIVE'), 8, 0, None)
+        self.munitions.onShellsAdded(4, self.obus('MYSTERE'), 2, 0, None)
+        for reste in (29, 28, 27, 27, 26):
+            self.munitions.onShellsUpdated(1, reste, 1, 0)
+        self.munitions.onShellsUpdated(2, 11, 1, 0)
+        self.munitions.onShellsUpdated(9, 5, 1, 0)      # type jamais annonce : compte a part, sans tir
+        self.assertEqual(os.path.isdir(self.sortie) and os.listdir(self.sortie) or [], [],
+                         'rien ne s ecrit pendant la bataille')
+        self.evenements.onAvatarBecomeNonPlayer()
+        self.munitions.onShellsUpdated(1, 0, 0, 0)      # apres la bataille : ignore
+        self.joueur = self.compte
+        self.evenements.onBattleResultsReceived(True, resultat())
+        with open(os.path.join(self.sortie, '%d.json' % ID)) as fichier:
+            fiche = json.load(fichier)
+        self.assertEqual(fiche['obus'], [
+            {'genre': 'ARMOR_PIERCING', 'emportes': 30, 'tires': 4},
+            {'genre': 'AUTRE', 'emportes': 7, 'tires': 0},
+            {'genre': 'HIGH_EXPLOSIVE', 'emportes': 8, 'tires': 0},
+            {'genre': 'HOLLOW_CHARGE', 'emportes': 12, 'tires': 1},
+        ])
+
+    def test_une_bataille_non_comptee_donne_des_obus_inconnus(self):
+        mod.init()
+        self.evenements.onBattleResultsReceived(True, resultat())
+        with open(os.path.join(self.sortie, '%d.json' % ID)) as fichier:
+            self.assertIsNone(json.load(fichier)['obus'])
+
+    def test_le_compteur_de_munitions_absent_est_attendu_puis_abandonne(self):
+        mod.init()
+        self.fournisseur.shared.ammo = None
+        self.entrer_en_bataille()
+        self.assertEqual(len(self.rappels), 1)
+        self.fournisseur.shared.ammo = self.munitions
+        self.rappels.pop()()
+        self.assertEqual(len(self.munitions.onShellsAdded.abonnes), 1)
+        self.evenements.onAvatarReady()                 # deux fois : un seul abonnement
+        self.assertEqual(len(self.munitions.onShellsAdded.abonnes), 1)
+        self.fournisseur.shared.ammo = None
+        self.evenements.onAvatarBecomeNonPlayer()
+        self.entrer_en_bataille(777)
+        for _ in range(mod.ESSAIS_MUNITIONS_MAX + 5):
+            if self.rappels:
+                self.rappels.pop()()
+        self.assertEqual(self.rappels, [])
+
+    def test_un_client_sans_ces_modules_ecrit_quand_meme_le_bilan(self):
+        for nom in self.modules_de_bataille:
+            sys.modules.pop(nom, None)
+        del self.evenements.onAvatarReady
+        mod.init()
+        self.evenements.onBattleResultsReceived(True, resultat())
+        self.assertEqual(os.listdir(self.sortie), ['%d.json' % ID])
+
     def test_la_fermeture_retire_les_abonnements(self):
         mod.init()
         mod.fini()
+        self.assertEqual(self.evenements.onAvatarReady.abonnes, [])
         self.assertEqual(self.canal.abonnes, [])
         self.assertEqual(self.evenements.onBattleResultsReceived.abonnes, [])
         self.assertEqual(self.evenements.onAccountBecomePlayer.abonnes, [])

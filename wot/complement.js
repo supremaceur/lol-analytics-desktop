@@ -99,6 +99,30 @@ function lireCibles(cibles) {
   };
 }
 
+/**
+ * Obus tires par type (mod 0.3.0, decision du proprietaire du 12 dec.
+ * 2026) : le mod les compte pendant la bataille et les ecrit apres.
+ * Types tels que le client les nomme ; tout autre nom devient « AUTRE ».
+ */
+const GENRES_D_OBUS = Object.freeze([
+  "ARMOR_PIERCING", "ARMOR_PIERCING_CR", "ARMOR_PIERCING_HE", "ARMOR_PIERCING_FSDS",
+  "HOLLOW_CHARGE", "HIGH_EXPLOSIVE", "SMOKE", "FLAME", "AUTRE",
+]);
+const OBUS_PAR_TYPE_MAX = 10_000;
+
+/** Une ligne par type, sans doublon ; `null` si la liste manque ou si une ligne est abimee. */
+function lireObus(obus) {
+  if (!Array.isArray(obus) || obus.length === 0 || obus.length > GENRES_D_OBUS.length || !obus.every(estObjet)) return null;
+  const lignes = obus.map((ligne) => ({
+    genre: GENRES_D_OBUS.includes(ligne.genre) ? ligne.genre : null,
+    emportes: entier(ligne.emportes, 0, OBUS_PAR_TYPE_MAX),
+    tires: entier(ligne.tires, 0, OBUS_PAR_TYPE_MAX),
+  }));
+  if (lignes.some((ligne) => ligne.genre === null || ligne.emportes === null || ligne.tires === null)) return null;
+  if (new Set(lignes.map((ligne) => ligne.genre)).size !== lignes.length) return null;
+  return lignes.sort((a, b) => GENRES_D_OBUS.indexOf(a.genre) - GENRES_D_OBUS.indexOf(b.genre));
+}
+
 /** Valeurs BRUTES du client, signe compris. Voir l'avertissement en tete. */
 const ECONOMIE = Object.freeze({
   creditsDeBase: "originalCredits",
@@ -167,9 +191,10 @@ function toutEstVide(complement) {
  * des marques n'aurait aucun sens.
  *
  * @param {object[]} chars les chars du joueur dans la fiche
+ * @param {unknown} [obus] les obus par type de la fiche (mod 0.3.0)
  * @returns {object | null}
  */
-function construireComplement(chars) {
+function construireComplement(chars, obus) {
   if (!Array.isArray(chars) || chars.length !== 1 || !estObjet(chars[0])) return null;
   const char = chars[0];
   const medailles = Array.isArray(char.achievements) && char.achievements.length <= MEDAILLES_MAX ? char.achievements.length : null;
@@ -181,6 +206,7 @@ function construireComplement(chars) {
       ...Object.fromEntries(Object.entries(COUTS).map(([nom, champ]) => [nom, premierElement(char[champ])])),
     },
     tirs: { ...lire(char, TIRS, [0, NOMBRE_MAX]), ...lireCibles(char.cibles) },
+    obus: lireObus(obus),
     premium: typeof char.isPremium === "boolean" ? char.isPremium : null,
     medailles,
   };
@@ -196,6 +222,7 @@ function normaliserComplement(brut) {
     economie: relire(brut.economie, ECONOMIE_GARDEE, [-NOMBRE_MAX, NOMBRE_MAX]),
     // Absent d'un complement garde par une application anterieure : tout a null.
     tirs: relire(brut.tirs, TIRS_GARDES, [0, NOMBRE_MAX]),
+    obus: lireObus(brut.obus),
     premium: typeof brut.premium === "boolean" ? brut.premium : null,
     medailles: entier(brut.medailles, 0, MEDAILLES_MAX),
   };
