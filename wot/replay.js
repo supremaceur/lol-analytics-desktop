@@ -273,6 +273,20 @@ function lireUnChar(entrees) {
   };
 }
 
+/**
+ * L'experience du joueur COMPARABLE a celle des autres chars.
+ *
+ * ⚠️ Le `xp` du joueur porte ses bonus (compte premium, premiere victoire
+ * du jour) ; celui des autres chars, dans `vehicles`, est l'experience de
+ * base. Comparer les deux donnait « 1 sur 15 » a une bataille que le jeu
+ * classait 9e (fiche reelle du 12 dec. 2026 : xp 2885, originalXP 769,
+ * fareTeamXPPosition 9). Le rang se calcule donc sur `originalXP`, et
+ * reste `null` s'il manque : rien n'est invente.
+ */
+function experienceDeBase(chars) {
+  if (chars.some((char) => nombre(char.originalXP) === null)) return null;
+  return additionner(chars, ["originalXP"]);
+}
 /** Rang dans l'equipe : 1 + le nombre de chars allies qui ont fait strictement mieux. */
 function rang(allies, valeur, champ) {
   if (valeur === null) return null;
@@ -320,7 +334,7 @@ function lireEquipes(bloc, depart, chars) {
     alliee,
     adverse,
     rangAuxDegats: rang(allies, additionner(chars, ["damageDealt"]), "degats"),
-    rangALExperience: rang(allies, additionner(chars, ["xp"]), "experience"),
+    rangALExperience: rang(allies, experienceDeBase(chars), "experience"),
   };
 }
 
@@ -353,7 +367,7 @@ function equipesDepuisLignes(lignes, chars) {
     alliee,
     adverse,
     rangAuxDegats: rang(allies, additionner(chars, ["damageDealt"]), "degats"),
-    rangALExperience: rang(allies, additionner(chars, ["xp"]), "experience"),
+    rangALExperience: rang(allies, experienceDeBase(chars), "experience"),
   };
 }
 

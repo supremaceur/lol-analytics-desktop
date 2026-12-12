@@ -71,6 +71,7 @@ function blocResultats({ personnel = {}, commun = {}, equipe = 1, vehicules = ve
           damageBlockedByArmor: 980,
           damageReceived: 1500,
           xp: 10218,
+          originalXP: 10218,
           credits: 75597,
           lifeTime: 479,
           deathReason: -1,

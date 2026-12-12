@@ -250,6 +250,21 @@ test("les deux equipes sortent en sommes, avec le rang du joueur dans la sienne"
   });
 });
 
+test("le rang a l'experience compare l'experience de BASE, pas celle gonflee par les bonus", () => {
+  // Fiche reelle du 12 dec. 2026 : xp 2885 avec bonus, 769 de base, 9e pour le jeu.
+  // Ici : 10218 affiches, 800 de base, un allie a 900 -> 2e, pas 1er.
+  const vehicules = vehiculesParDefaut();
+  vehicules[101][0].xp = 800;
+  const { equipes } = construireBilan([blocDebut(), blocResultats({ personnel: { originalXP: 800 }, vehicules })]);
+  assert.equal(equipes.rangALExperience, 2);
+});
+
+test("sans experience de base, le rang a l'experience reste inconnu", () => {
+  const { equipes } = construireBilan([blocDebut(), blocResultats({ personnel: { originalXP: undefined } })]);
+  assert.equal(equipes.rangALExperience, null);
+  assert.equal(equipes.rangAuxDegats, 2);
+});
+
 test("les equipes n'ont que des sommes et deux rangs : aucune cle de plus", () => {
   const { equipes } = construireBilan([blocDebut(), blocResultats()]);
   assert.deepEqual(Object.keys(equipes).sort(), ["adverse", "alliee", "rangALExperience", "rangAuxDegats"]);

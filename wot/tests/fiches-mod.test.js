@@ -76,7 +76,7 @@ function bilanDeReplay(minute, { complet = false, seconde = 0 } = {}) {
 // ---- lire une fiche -------------------------------------------------
 
 test("une fiche du mod donne les memes chiffres qu'un replay, calcules par les memes regles", () => {
-  const fiche = construireFiche(ficheBrute());
+  const fiche = construireFiche(ficheBrute({ char: { originalXP: 317 } }));
   assert.equal(fiche.instant, instantLocal(1));
   assert.equal(fiche.carte, "38_mannerheim_line");
   // Le client ecrit « nation:char », le replay « nation-char ».
@@ -95,6 +95,15 @@ test("une fiche du mod donne les memes chiffres qu'un replay, calcules par les m
     rangAuxDegats: 2,
     rangALExperience: 2,
   });
+});
+
+test("le rang a l'experience d'une fiche ignore les bonus du joueur", () => {
+  // Chiffres de la fiche reelle : 2885 affiches, 769 de base.
+  const gonflee = construireFiche(ficheBrute({ char: { xp: 2885, originalXP: 317 } }));
+  assert.equal(gonflee.chiffres.experience, 2885);
+  assert.equal(gonflee.equipes.rangALExperience, 2);
+  const sansBase = construireFiche(ficheBrute({ char: { originalXP: undefined } }));
+  assert.equal(sansBase.equipes.rangALExperience, null);
 });
 
 test("un champ que le mod n'a pas pu lire reste inconnu, jamais zero", () => {
