@@ -139,6 +139,22 @@ test("une fiche sans complement ne change rien a un replay complet", () => {
   assert.deepEqual(rapprocher([BILAN], [fiche(null)]), [BILAN]);
 });
 
+test("une fiche relue remplace le complement tire par une application anterieure", () => {
+  const complement = construireComplement([char()]);
+  const ancien = { ...complement, economie: { ...complement.economie, munitions: null } };
+  // Replay complet : le complement suit la fiche fraiche.
+  const [duReplay] = rapprocher([{ ...BILAN, complement: ancien }], [fiche(complement)]);
+  assert.deepEqual(duReplay.complement, complement);
+  assert.equal(duReplay.source, "replay");
+  // Bilan du mod seul : la fiche fraiche l'emporte sur le bilan garde.
+  const garde = rapprocher([], [fiche(ancien)]);
+  const [seul, ...autres] = rapprocher(garde, [fiche(complement)]);
+  assert.equal(autres.length, 0);
+  assert.deepEqual(seul.complement, complement);
+  // Sans fiche relue, rien ne bouge.
+  assert.deepEqual(rapprocher(garde, []), garde);
+});
+
 test("une bataille connue du mod seul porte son complement, et une fiche reduite n'en garde aucun", () => {
   const complement = construireComplement([char()]);
   const [seul] = rapprocher([], [fiche(complement)]);

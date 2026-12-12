@@ -203,15 +203,23 @@ function rapprocher(bilans, fiches) {
     .map((bilan) => ({ instant: instantDuDebut(bilan.debut), carte: bilan.carte, char: bilan.char, ...resultatsDe(bilan) }))
     .filter((fiche) => fiche.instant !== null);
 
+  // ⚠️ UNE FICHE RELUE REMPLACE CE QUI EN AVAIT ETE TIRE. Les fiches sont
+  // relues a chaque lancement : une application plus recente en tire
+  // davantage (les couts de la 1.2.23, le rang de la 1.2.24). Sans cela,
+  // une bataille enregistree par une version anterieure gardait son
+  // ancien complement pour toujours -- constate le 12 dec. 2026 : pas de
+  // section Economie sur une bataille dont la fiche portait les couts.
+  const fraiches = new Set(fiches);
   const seuls = new Map();
   for (const fiche of [...rejouees, ...fiches]) {
+    const fraiche = fraiches.has(fiche);
     const replay = trouverLeReplay(duReplay, fiche);
     if (!replay) {
       const seul = bilanSeul(fiche);
-      if (!seuls.has(seul.id)) seuls.set(seul.id, seul);
-    } else if (!replay.complet) {
+      if (fraiche || !seuls.has(seul.id)) seuls.set(seul.id, seul);
+    } else if (!replay.complet || (fraiche && replay.source === "mod")) {
       duReplay[duReplay.indexOf(replay)] = { ...replay, complet: true, ...resultatsDe(fiche), source: "mod" };
-    } else if (fiche.complement && !replay.complement) {
+    } else if (fiche.complement && (fraiche || !replay.complement)) {
       // Les chiffres restent ceux du replay : `source` ne change pas.
       duReplay[duReplay.indexOf(replay)] = { ...replay, complement: fiche.complement };
     }

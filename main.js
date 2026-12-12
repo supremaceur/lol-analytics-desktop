@@ -438,7 +438,7 @@ app.whenReady().then(() => {
   // `mainWindow` peut etre recreee (evenement `activate`) entre ce
   // branchement et la fin du telechargement. Capturer la reference
   // ici pointerait sur une fenetre detruite.
-  brancherMiseAJour(journal, () => mainWindow);
+  brancherMiseAJour({ journal, fenetre: () => mainWindow, ipcMain, estHoteAutorise });
 
   globalShortcut.register("F11", () => {
     if (!mainWindow) return;

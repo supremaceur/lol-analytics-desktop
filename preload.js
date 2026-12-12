@@ -83,6 +83,37 @@ contextBridge.exposeInMainWorld("rift", {
   },
 
   /**
+   * Mise a jour de l'application.
+   *
+   * ⚠️ AJOUT OPTIONNEL (12 decembre 2026). Une version anterieure ne
+   * porte PAS ce champ : la page doit verifier sa presence. `version`,
+   * plus haut, est un texte fige depuis la 1.2.14 : la version qui
+   * tourne est celle de l'etat rendu ici.
+   *
+   * L'etat ne porte que des numeros de version, un pourcentage, un
+   * instant et deux drapeaux (`maj-etat.js`).
+   */
+  maj: {
+    /** Etat courant. `null` si l'appel est refuse. */
+    obtenir: () => ipcRenderer.invoke("rift:maj-obtenir"),
+    /** Lance une recherche de mise a jour. */
+    verifier: () => ipcRenderer.invoke("rift:maj-verifier"),
+    /** Redemarre pour installer une mise a jour deja telechargee. */
+    installer: () => ipcRenderer.invoke("rift:maj-installer"),
+    /** « Plus tard » : la proposition ne revient plus d'elle-meme. */
+    reporter: () => ipcRenderer.invoke("rift:maj-reporter"),
+    /**
+     * S'abonne aux changements d'etat. Rend une fonction de desabonnement.
+     * @param {(etat: object) => void} cb
+     */
+    onChangement(cb) {
+      const handler = (_evt, etat) => cb(etat);
+      ipcRenderer.on("rift:maj-changement", handler);
+      return () => ipcRenderer.removeListener("rift:maj-changement", handler);
+    },
+  },
+
+  /**
    * World of Tanks -- compagnon de session.
    *
    * ⚠️ AJOUT OPTIONNEL. Une version anterieure de l'application ne
