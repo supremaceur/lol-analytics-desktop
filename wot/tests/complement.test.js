@@ -27,7 +27,10 @@ function char(ajouts = {}) {
     tdamageDealt: 0,
     tkills: 0,
     originalCredits: 21000,
-    autoRepairCost: -9800,
+    autoRepairCost: 20108,
+    autoLoadCost: [54000, 0],
+    autoEquipCost: [0, 0, 0],
+    autoEquipBoostersCost: null,
     creditsPenalty: 0,
     creditsContributionIn: 0,
     creditsContributionOut: 0,
@@ -45,6 +48,7 @@ test("le complement reprend marques, combat et economie, sans rien calculer", ()
   assert.deepEqual(complement.marques, {
     marques: 2,
     centiemesDePourcent: 8312,
+    pourcentage: null,
     moyenneMobile: 2950,
     maitrise: 3,
     maitrisePrecedente: 2,
@@ -52,7 +56,14 @@ test("le complement reprend marques, combat et economie, sans rien calculer", ()
   assert.equal(complement.combat.coupsRecusSansDegat, 5);
   assert.equal(complement.combat.assistanceFumee, null);
   // Valeur brute, signe compris : aucun gain net n'est deduit.
-  assert.equal(complement.economie.reparation, -9800);
+  assert.equal(complement.economie.reparation, 20108);
+  // Fiche reelle du 12 decembre 2026 : les couts sont des listes, credits en tete.
+  assert.equal(complement.economie.munitions, 54000);
+  assert.equal(complement.economie.consommables, 0);
+  assert.equal(complement.economie.directives, null);
+  assert.equal(construireComplement([char({ damageRating: 65 })]).marques.pourcentage, 65);
+  assert.equal(construireComplement([char({ autoLoadCost: 54000 })]).economie.munitions, null);
+  assert.equal(construireComplement([char({ autoLoadCost: [-5, 0] })]).economie.munitions, null);
   assert.equal(complement.premium, true);
   assert.equal(complement.medailles, 2);
   assert.equal(JSON.stringify(complement).includes("41"), false, "aucun numero de medaille ne sort");

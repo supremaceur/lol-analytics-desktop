@@ -41,7 +41,10 @@ const MEDAILLES_MAX = 100;
 /** nom rendu -> [champ du client, minimum, maximum] */
 const MARQUES = Object.freeze({
   marques: ["marksOnGun", 0, 3],
+  // Nom FAUX, garde pour le site deja en ligne : voir l'en-tete.
   centiemesDePourcent: ["damageRating", 0, 10_000],
+  // Le meme champ sous son vrai sens : un pourcentage entier.
+  pourcentage: ["damageRating", 0, 100],
   moyenneMobile: ["movingAvgDamage", 0, 100_000],
   maitrise: ["markOfMastery", 0, 4],
   maitrisePrecedente: ["prevMarkOfMastery", 0, 4],
@@ -72,6 +75,23 @@ const ECONOMIE = Object.freeze({
   experienceLibre: "freeXP",
   obligations: "crystal",
 });
+
+/**
+ * Couts que le client remet en LISTES : [credits, or] pour les
+ * munitions, trois nombres pour les deux autres. Seul le PREMIER element,
+ * les credits, est repris (fiche reelle du 12 decembre 2026 : munitions
+ * [54000, 0]). ⚠️ Le sens des elements suivants n'est pas etabli.
+ */
+const COUTS = Object.freeze({
+  munitions: "autoLoadCost",
+  consommables: "autoEquipCost",
+  directives: "autoEquipBoostersCost",
+});
+const ECONOMIE_GARDEE = Object.freeze({ ...ECONOMIE, ...COUTS });
+
+function premierElement(valeur) {
+  return Array.isArray(valeur) && valeur.length >= 2 && valeur.length <= 3 ? entier(valeur[0], 0, NOMBRE_MAX) : null;
+}
 
 function entier(valeur, minimum, maximum) {
   return Number.isSafeInteger(valeur) && valeur >= minimum && valeur <= maximum ? valeur : null;
@@ -121,7 +141,10 @@ function construireComplement(chars) {
   const complement = {
     marques: lire(char, MARQUES),
     combat: lire(char, COMBAT, [0, NOMBRE_MAX]),
-    economie: lire(char, ECONOMIE, [-NOMBRE_MAX, NOMBRE_MAX]),
+    economie: {
+      ...lire(char, ECONOMIE, [-NOMBRE_MAX, NOMBRE_MAX]),
+      ...Object.fromEntries(Object.entries(COUTS).map(([nom, champ]) => [nom, premierElement(char[champ])])),
+    },
     premium: typeof char.isPremium === "boolean" ? char.isPremium : null,
     medailles,
   };
@@ -134,7 +157,7 @@ function normaliserComplement(brut) {
   const complement = {
     marques: relire(brut.marques, MARQUES),
     combat: relire(brut.combat, COMBAT, [0, NOMBRE_MAX]),
-    economie: relire(brut.economie, ECONOMIE, [-NOMBRE_MAX, NOMBRE_MAX]),
+    economie: relire(brut.economie, ECONOMIE_GARDEE, [-NOMBRE_MAX, NOMBRE_MAX]),
     premium: typeof brut.premium === "boolean" ? brut.premium : null,
     medailles: entier(brut.medailles, 0, MEDAILLES_MAX),
   };
