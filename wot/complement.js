@@ -12,8 +12,14 @@
  * NIVEAU DE PREUVE (releve du 12 decembre 2026, scripts du client 2.4.2)
  * ============================================================
  *
- * - Marques : echelles RELUES. `damageRating` est en centiemes de pour
- *   cent (0 a 10 000), `marksOnGun` va de 0 a 3, `markOfMastery` de 0 a 4.
+ * - Marques : `marksOnGun` va de 0 a 3, `markOfMastery` de 0 a 4 (relu).
+ *   ⚠️ `damageRating` : le resultat de bataille remet un pourcentage
+ *   ENTIER (fiches reelles du 12 decembre 2026 : 65 avec une marque, 53
+ *   sans), pas des centiemes comme la fiche du char. Le nom rendu,
+ *   `centiemesDePourcent`, est donc FAUX ; il est garde pour ne pas
+ *   casser le site en ligne. A renommer a la prochaine version.
+ * - Economie, vu sur une fiche reelle : `autoRepairCost` est un cout
+ *   POSITIF ; `credits` est le total recu, prime et evenements compris.
  * - Combat : des compteurs entiers, sans echelle a interpreter.
  * - Economie : les valeurs sont gardees TELLES QUE LE CLIENT LES REMET,
  *   signe compris. ⚠️ Le signe de `autoRepairCost` et le lien entre
