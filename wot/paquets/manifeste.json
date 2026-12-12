@@ -16,17 +16,17 @@
     },
     {
       "id": "reticules",
-      "version": "0.1.0",
-      "fichier": "fr.draftelyx.reticules_0.1.0.wotmod",
-      "octets": 160013,
-      "sha256": "7d1c78cdbca185becca8f2240518223184b338163a58c28420e0575204cb114e"
+      "version": "0.2.0",
+      "fichier": "fr.draftelyx.reticules_0.2.0.wotmod",
+      "octets": 1089397,
+      "sha256": "38a43d9748674c901972227d6e3f02a8ba636017af9967618da2940dc1bf40b4"
     },
     {
       "id": "sixieme_sens_icone",
-      "version": "0.1.0",
-      "fichier": "fr.draftelyx.sixieme_sens_icone_0.1.0.wotmod",
-      "octets": 272655,
-      "sha256": "cdf59e19c3a0ec904085446e0e69a20516bf627966229a9d3af1ff7682d17118"
+      "version": "0.2.0",
+      "fichier": "fr.draftelyx.sixieme_sens_icone_0.2.0.wotmod",
+      "octets": 273045,
+      "sha256": "bd801a58c5ce7b896ac9f4de46ee93c26076ad55657d742ec68ca00d66a56950"
     },
     {
       "id": "sixieme_sens_son",
