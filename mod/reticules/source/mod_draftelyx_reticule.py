@@ -5,14 +5,22 @@ DRAFTELYX Reticule « losange cyan » -- mod World of Tanks (Python 2.7).
 CE QUE FAIT CE MOD
     1. Il pose NOTRE dessin (un losange cyan ouvert) au centre du viseur,
        la ou le jeu met son repere central, en vue arcade et en vue tireur.
-    2. A droite, il montre la recharge du canon DU JOUEUR : une jauge qui
-       se remplit, le temps restant avec une decimale, puis « PRET » quand
+    2. Il montre la recharge du canon DU JOUEUR : un grand anneau autour
+       du losange, qui se remplit en ambre puis passe au cyan ; a droite,
+       une jauge, le temps restant avec une decimale, puis « PRET » quand
        le jeu dit que le canon est charge.
+    3. Il MASQUE ce qu'il remplace dans le viseur du jeu (version 0.2.0,
+       demande du proprietaire du 12 decembre 2026) : le repere central
+       toujours, l'anneau et le compte a rebours de recharge du jeu
+       seulement tant que les notres sont a l'ecran. Par l'opacite, dans
+       ce que le jeu envoie a son viseur : rien n'est enregistre dans les
+       reglages du joueur.
 
 CE QU'IL NE TOUCHE PAS
     Le marqueur de canon, sa couleur (l'indication de penetration du jeu),
-    le cercle de dispersion, la grille, les reglages du joueur, les
-    commandes de tir : tout cela reste celui du jeu, a sa place a lui.
+    le cercle de dispersion, la grille, l'etat du char, le chargeur, la
+    distance, le zoom, les reglages du joueur, les commandes de tir :
+    tout cela reste celui du jeu, a sa place a lui.
     Le mod ne calcule RIEN : ni penetration, ni point faible, ni
     precision. Il ne lit rien sur les autres joueurs. Aucun reseau, aucun
     fichier ecrit, aucune publicite.
@@ -30,10 +38,15 @@ D'OU VIENT LA RECHARGE
     un canon pret qui ne l'est pas. « PRET » veut dire « charge », pas
     « le tir est possible dans tous les cas ».
 
-VERSION D'ESSAI (0.1.x) -- MODE_ESSAI = True
-    Le repere central du jeu RESTE affiche sous notre losange. Tant que
-    personne n'a VU notre image en jeu, on ne retire rien au joueur. La
-    version suivante le masquera (seul, par son opacite ; voir `greffer`).
+VERSION 0.2.0 -- MODE_ESSAI = False
+    ⚠️ La version 0.1.x devait d'abord etre VUE en jeu avant de masquer
+    quoi que ce soit ; elle ne l'a pas ete de facon certaine. Si le moteur
+    cree nos images sans erreur mais ne les dessine pas, le joueur n'a
+    plus ni repere central ni anneau de recharge : retirer le mod, ou
+    remettre MODE_ESSAI = True (le jeu garde alors tout son viseur).
+    Les noms des opacites (`centerAlphaValue`, `reloaderAlphaValue`,
+    `reloaderTimerAlphaValue`) sont relus dans `crosshair/plugins.py`
+    publie ; ce que chacune masque exactement n'a JAMAIS ete vu.
 
 REGLE DE CONSTRUCTION
     Le mod ne doit JAMAIS gener le jeu : toute erreur est attrapee et
@@ -51,10 +64,10 @@ depot du site, docs/memoire/jeux/wargaming/ETUDE-MODS-POSSIBLES.md, § 6 ter.
 """
 
 ID_MOD = 'fr.draftelyx.reticules'
-VERSION = '0.1.0'
+VERSION = '0.2.0'
 
-# True : le repere central du jeu reste affiche (voir plus haut).
-MODE_ESSAI = True
+# True : le viseur du jeu reste entier sous nos images (voir plus haut).
+MODE_ESSAI = False
 
 DOSSIER_DES_TEXTURES = 'gui/maps/icons/draftelyx/reticule/'
 
@@ -71,6 +84,22 @@ PAS_CHIFFRE = 18
 PAS_VIRGULE = 11
 PRET_X = 132            # centre du mot, image de 128 x 32
 PRET_TAILLE = (128, 32)
+# L'anneau de recharge (`source/anneau.js`) : images de 256 points pour un
+# cercle de 100 points de rayon, affichees sur COTE_ANNEAU pixels -- soit
+# un rayon de 62,5 pixels, entre le losange et la jauge.
+COTE_ANNEAU = 160
+ARCS = 24
+ARC_COTE = 40           # image de 64 points, a la meme echelle que l'anneau
+ARC_RAYON = 62.5
+
+# Ce que le mod masque dans le viseur du jeu, par niveau.
+MASQUE_AUCUN, MASQUE_REPERE, MASQUE_RECHARGE = 0, 1, 2
+OPACITES_MASQUEES = {
+    MASQUE_AUCUN: (),
+    MASQUE_REPERE: ('centerAlphaValue',),
+    MASQUE_RECHARGE: ('centerAlphaValue', 'reloaderAlphaValue', 'reloaderTimerAlphaValue'),
+}
+MARQUE_REGLAGES = '_draftelyx_reglages_du_jeu'
 
 # Vues du viseur (`CROSSHAIR_VIEW_ID`) ou le mod s'affiche : arcade, tireur.
 # Artillerie (3), apres la destruction et en spectateur (4) : rien.
@@ -143,6 +172,18 @@ def lire_recharge(munitions):
     if disponibles <= 0:
         return CACHE
     return PRET
+
+
+def arcs_allumes(part):
+    """Combien des ARCS arcs montrer pour une recharge avancee de `part` (0 a 1)."""
+    return min(ARCS, max(0, int(ARCS * part + 0.5)))
+
+
+def lieu_de_l_arc(rang):
+    """Centre de l'arc `rang`, en pixels : sens des aiguilles d'une montre, depuis le haut."""
+    import math
+    angle = math.radians((rang + 0.5) * 360.0 / ARCS)
+    return (ARC_RAYON * math.sin(angle), ARC_RAYON * math.cos(angle))
 
 
 def signes_du_compte(reste):
@@ -231,7 +272,8 @@ class Piece(object):
 class Calque(object):
     """Toutes nos images. `moteur` est le module `GUI` du client."""
 
-    NOMS_FIXES = ('decor', 'rail', 'plein_ambre', 'plein_cyan', 'virgule', 's', 'pret')
+    NOMS_FIXES = ('decor', 'rail', 'plein_ambre', 'plein_cyan', 'virgule', 's', 'pret',
+                  'anneau_rail', 'anneau_pret') + tuple('arc_%02d' % rang for rang in range(ARCS))
 
     def __init__(self, moteur, journal=None):
         self._moteur = moteur
@@ -298,11 +340,16 @@ class Calque(object):
         montrer('decor', 0, 0, COTE_DECOR, COTE_DECOR)
         if lecture[0] != 'cache':
             montrer('rail', JAUGE_X, 0, JAUGE_LARGEUR, JAUGE_HAUTEUR)
+            montrer('anneau_rail', 0, 0, COTE_ANNEAU, COTE_ANNEAU)
             if lecture[0] == 'pret':
+                montrer('anneau_pret', 0, 0, COTE_ANNEAU, COTE_ANNEAU)
                 montrer('plein_cyan', JAUGE_X, 0, JAUGE_LARGEUR, JAUGE_HAUTEUR)
                 montrer('pret', PRET_X, 0, PRET_TAILLE[0], PRET_TAILLE[1])
             else:
                 _, reste, part = lecture
+                for rang in range(arcs_allumes(part)):
+                    x, y = lieu_de_l_arc(rang)
+                    montrer('arc_%02d' % rang, x, y, ARC_COTE, ARC_COTE)
                 plein = int(JAUGE_HAUTEUR * part + 0.5)
                 if plein > 0:
                     # Ancree au centre : on la descend pour qu'elle monte du bas.
@@ -334,6 +381,10 @@ class Reticule(object):
         self._minuterie = None
         self._erreurs = 0
         self._recharge_signalee = False
+        # Ce que le jeu doit masquer de son viseur, et ce qu'on lui a dit.
+        # `renvoyer(viseur_du_jeu, niveau)` est pose par `greffer`.
+        self.masque = MASQUE_AUCUN
+        self.renvoyer = None
 
     @property
     def actif(self):
@@ -341,6 +392,10 @@ class Reticule(object):
 
     def preparer(self):
         return self._calque.preparer()
+
+    @property
+    def pret(self):
+        return self._calque.pret
 
     def demarrer(self, viseur_du_jeu):
         """`viseur_du_jeu` : l'instance de `CrosshairPanelContainer` qui vient de naitre."""
@@ -354,6 +409,7 @@ class Reticule(object):
 
     def _lacher(self):
         self._viseur_du_jeu = None
+        self.masque = MASQUE_AUCUN
         minuterie, self._minuterie = self._minuterie, None
         if minuterie is not None:
             try:
@@ -365,6 +421,7 @@ class Reticule(object):
         """Sans argument : arrete tout. Avec : seulement si c'est le notre."""
         if viseur_du_jeu is not None and viseur_du_jeu is not self._viseur_du_jeu:
             return
+        self._masquer(MASQUE_AUCUN)      # le jeu retrouve son viseur entier
         self._lacher()
         self._calque.retirer()
 
@@ -383,6 +440,7 @@ class Reticule(object):
                 self._calque.cacher()
             except Exception:
                 pass
+            self._masquer(MASQUE_AUCUN)
             if self._erreurs >= ERREURS_AVANT_ARRET:
                 self._journal('trop d\'erreurs : le mod s\'eteint jusqu\'a la prochaine bataille')
                 self.arreter()
@@ -403,6 +461,7 @@ class Reticule(object):
         if (composant is None or viseur is None or not affiche or not composant.visible
                 or viseur.getViewID() not in VUES):
             self._calque.cacher()
+            self._masquer(MASQUE_AUCUN)
             return
         munitions = partage.ammo
         lecture = CACHE
@@ -416,21 +475,45 @@ class Reticule(object):
                     self._journal('recharge illisible, compteur cache : %r' % (erreur,))
         self._calque.dessiner(viseur.getOffset(), viseur.getSize(), viseur.getScaleFactor(),
                               composant.position.z, lecture)
+        # Seulement APRES avoir dessine : on ne retire au joueur que ce que
+        # nos images viennent de remplacer. Compteur cache (canon non pris
+        # en charge, recharge illisible) : le jeu garde son anneau.
+        self._masquer(MASQUE_REPERE if lecture[0] == 'cache' else MASQUE_RECHARGE)
+
+    def _masquer(self, niveau):
+        if niveau == self.masque or self.renvoyer is None or self._viseur_du_jeu is None:
+            return
+        self.masque = niveau
+        try:
+            self.renvoyer(self._viseur_du_jeu, niveau)
+        except Exception as erreur:
+            self._journal('masquage : %r' % (erreur,))
 
 
 # ============================================================
 # La greffe sur le viseur du jeu
 # ============================================================
 
-def sans_repere_central(reglages):
-    """Copie des reglages du viseur ou SEULE l'opacite du repere central vaut 0."""
+def reglages_masques(reglages, niveau):
+    """Copie des reglages du viseur ou SEULES les opacites du niveau valent 0.
+
+    Seulement dans les vues ou le mod s'affiche : ailleurs, rien ne change.
+    """
+    champs = OPACITES_MASQUEES[niveau]
     copie = {}
     for vue, valeurs in reglages.items():
-        if isinstance(valeurs, dict) and 'centerAlphaValue' in valeurs:
+        if vue in VUES and isinstance(valeurs, dict):
             valeurs = dict(valeurs)
-            valeurs['centerAlphaValue'] = 0.0
+            for champ in champs:
+                if champ in valeurs:
+                    valeurs[champ] = 0.0
         copie[vue] = valeurs
     return copie
+
+
+def sans_repere_central(reglages):
+    """Copie des reglages du viseur ou SEULE l'opacite du repere central vaut 0."""
+    return reglages_masques(reglages, MASQUE_REPERE)
 
 
 def greffer(classe, reticule, journal, masquer_le_repere=False):
@@ -439,9 +522,10 @@ def greffer(classe, reticule, journal, masquer_le_repere=False):
     Rend la fonction qui defait la greffe. Les gestes d'origine sont
     appeles dans tous les cas, avec leurs arguments.
 
-    `masquer_le_repere` : met a zero l'opacite du repere central dans ce
-    que le jeu envoie a son viseur -- rien n'est enregistre dans les
-    reglages du joueur -- et seulement si nos images ont ete creees.
+    `masquer_le_repere` : met a zero, dans ce que le jeu envoie a son
+    viseur, l'opacite de ce que nos images remplacent (voir `Reticule.
+    _masquer`) -- rien n'est enregistre dans les reglages du joueur -- et
+    seulement si nos images ont ete creees ET dessinees.
     """
     origines = dict((nom, classe.__dict__.get(nom)) for nom in GESTES)
     herites = dict((nom, getattr(classe, nom)) for nom in GESTES)
@@ -466,10 +550,23 @@ def greffer(classe, reticule, journal, masquer_le_repere=False):
 
     def setSettings(self, reglages, *arguments, **options):
         if masquer_le_repere:
-            masques = prudemment(lambda: sans_repere_central(reglages) if reticule.preparer() else None, 'reglages')
+            # Les reglages du JEU sont gardes : ils servent a tout rendre.
+            prudemment(lambda: setattr(self, MARQUE_REGLAGES, reglages), 'reglages')
+            masques = prudemment(
+                lambda: reglages_masques(reglages, reticule.masque) if reticule.masque and reticule.pret else None,
+                'reglages')
             if masques is not None:
                 reglages = masques
         return herites['setSettings'](self, reglages, *arguments, **options)
+
+    def renvoyer(viseur_du_jeu, niveau):
+        """Redit au viseur du jeu ses propres reglages, masques au niveau voulu."""
+        reglages = getattr(viseur_du_jeu, MARQUE_REGLAGES, None)
+        if isinstance(reglages, dict):
+            herites['setSettings'](viseur_du_jeu, reglages_masques(reglages, niveau))
+
+    if masquer_le_repere:
+        reticule.renvoyer = renvoyer
 
     def active(self, etat, *arguments, **options):
         resultat = herites['active'](self, etat, *arguments, **options)
@@ -494,6 +591,7 @@ def greffer(classe, reticule, journal, masquer_le_repere=False):
                     pass
             else:
                 setattr(classe, nom, origines[nom])
+        reticule.renvoyer = None
         prudemment(reticule.arreter, 'arreter')
 
     return defaire

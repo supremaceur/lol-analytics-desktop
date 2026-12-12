@@ -11,7 +11,7 @@ Le paquet est un ZIP SANS compression :
 
     meta.xml
     res/scripts/client/gui/mods/mod_draftelyx_reticule.pyc
-    res/gui/maps/icons/draftelyx/reticule/<image>.dds   (17 images)
+    res/gui/maps/icons/draftelyx/reticule/<image>.dds   (43 images)
 
 Les images viennent de `source/textures/*.png` (rendu des traces de
 `source/textures.js`). Leur conversion en DDS et l'ecriture des entrees
@@ -40,13 +40,15 @@ DOSSIER_DES_IMAGES = 'res/gui/maps/icons/draftelyx/reticule'
 # taille arrete la construction : le mod compte sur ces cotes.
 IMAGES = dict([('decor', (128, 128)), ('pret', (128, 32)), ('virgule', (32, 32)), ('s', (32, 32)),
                ('rail', (8, 8)), ('plein_ambre', (8, 8)), ('plein_cyan', (8, 8))]
-              + [('chiffre_%d' % n, (32, 32)) for n in range(10)])
+              + [('chiffre_%d' % n, (32, 32)) for n in range(10)]
+              + [('anneau_rail', (256, 256)), ('anneau_pret', (256, 256))]
+              + [('arc_%02d' % n, (64, 64)) for n in range(24)])
 
 META = u"""<root>
     <id>%(id)s</id>
     <version>%(version)s</version>
     <name>DRAFTELYX Reticle</name>
-    <description>Draws an original cyan diamond at the centre of the reticle and shows the reload of the player's own gun, as reported by the client. The gun marker, its colour and the dispersion circle stay those of the game. No calculation, no network, no advertising.</description>
+    <description>Draws an original cyan diamond at the centre of the reticle with a reload ring and timer for the player's own gun, as reported by the client, in place of the game's central marker and reload ring. The gun marker, its colour and the dispersion circle stay those of the game. No calculation, no network, no advertising.</description>
 </root>
 """
 

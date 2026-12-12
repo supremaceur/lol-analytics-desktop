@@ -169,9 +169,13 @@ class Objet(object):
 
 REGLAGES_DU_JEU = {
     1: {'centerAlphaValue': 0.8, 'centerType': 3, 'gunTagAlpha': 1.0, 'gunTagType': 5, 'netAlphaValue': 0.5,
-        'mixingAlpha': 0.9, 'isColorBlind': True},
+        'mixingAlpha': 0.9, 'isColorBlind': True, 'reloaderAlphaValue': 0.9, 'reloaderTimerAlphaValue': 1.0,
+        'conditionAlphaValue': 0.7, 'cassetteAlphaValue': 0.6, 'zoomIndicatorAlphaValue': 0.5},
     2: {'centerAlphaValue': 1.0, 'centerType': 1, 'gunTagAlpha': 0.7, 'gunTagType': 2, 'netAlphaValue': 1.0,
-        'mixingAlpha': 1.0, 'isColorBlind': True},
+        'mixingAlpha': 1.0, 'isColorBlind': True, 'reloaderAlphaValue': 1.0, 'reloaderTimerAlphaValue': 0.8,
+        'conditionAlphaValue': 1.0, 'cassetteAlphaValue': 1.0, 'zoomIndicatorAlphaValue': 1.0},
+    # Artillerie : le mod ne s'y affiche pas, rien n'y est masque.
+    3: {'centerAlphaValue': 1.0, 'reloaderAlphaValue': 1.0, 'reloaderTimerAlphaValue': 1.0},
 }
 
 
@@ -245,7 +249,10 @@ class Banc(object):
         return viseur_du_jeu
 
     def vus(self):
-        return sorted(self.moteur.visibles())
+        """Les images a l'ecran ; les arcs de l'anneau sont comptes, pas nommes."""
+        noms = sorted(self.moteur.visibles())
+        arcs = [nom for nom in noms if nom.startswith('arc_')]
+        return [nom for nom in noms if not nom.startswith('arc_')] + (['arcs x%d' % len(arcs)] if arcs else [])
 
 
 # ------------------------------------------------------------
@@ -325,7 +332,8 @@ class EnBataille(unittest.TestCase):
         banc = Banc()
         banc.munitions.etat = FauxEtat(actuel=4.2, base=8.6)
         banc.entrer()
-        self.assertEqual(banc.vus(), ['chiffre_2', 'chiffre_4', 'decor', 'plein_ambre', 'rail', 's', 'virgule'])
+        self.assertEqual(banc.vus(), ['anneau_rail', 'chiffre_2', 'chiffre_4', 'decor', 'plein_ambre', 'rail', 's',
+                                      'virgule', 'arcs x12'])
 
     def test_evolution_puis_pret(self):
         banc = Banc()
@@ -336,9 +344,20 @@ class EnBataille(unittest.TestCase):
         banc.horloge.battre()
         plein = banc.moteur.visibles()['plein_ambre']
         self.assertEqual(plein.size, (mod.JAUGE_LARGEUR, 28))
+        self.assertEqual(banc.vus()[-1], 'arcs x12')
+        # Les arcs allumes sont les premiers, dans le sens des aiguilles d'une montre depuis le haut.
+        vus = banc.moteur.visibles()
+        self.assertIn('arc_00', vus)
+        self.assertIn('arc_11', vus)
+        self.assertNotIn('arc_12', vus)
+        self.assertGreater(vus['arc_00'].position[0], 0.0)      # juste a droite du haut
+        self.assertGreater(vus['arc_00'].position[1], 0.0)
+        self.assertLess(vus['arc_11'].position[1], 0.0)         # en bas a droite
+        self.assertEqual(vus['arc_00'].size, (mod.ARC_COTE, mod.ARC_COTE))
+        self.assertEqual(vus['anneau_rail'].size, (mod.COTE_ANNEAU, mod.COTE_ANNEAU))
         banc.munitions.etat = FauxEtat(0.0, 8.6)
         banc.horloge.battre()
-        self.assertEqual(banc.vus(), ['decor', 'plein_cyan', 'pret', 'rail'])
+        self.assertEqual(banc.vus(), ['anneau_pret', 'anneau_rail', 'decor', 'plein_cyan', 'pret', 'rail'])
 
     def test_la_jauge_monte_depuis_le_bas(self):
         banc = Banc()
@@ -396,7 +415,7 @@ class EnBataille(unittest.TestCase):
         self.assertEqual(banc.vus(), [])
         viseur_du_jeu.component.visible = True
         banc.horloge.battre()
-        self.assertEqual(banc.vus(), ['decor', 'plein_cyan', 'pret', 'rail'])
+        self.assertEqual(banc.vus(), ['anneau_pret', 'anneau_rail', 'decor', 'plein_cyan', 'pret', 'rail'])
 
     def test_artillerie_destruction_spectateur_rien(self):
         banc = Banc()
@@ -434,7 +453,7 @@ class Menage(unittest.TestCase):
         banc = Banc()
         viseur_du_jeu = banc.entrer()
         self.assertEqual(len(banc.horloge.attente), 1)
-        self.assertEqual(len(banc.moteur.racines), 37)
+        self.assertEqual(len(banc.moteur.racines), 63)
         viseur_du_jeu._dispose()
         self.assertEqual(viseur_du_jeu.appels, ['populate', ('active', True), 'dispose'])
         self.assertEqual(banc.moteur.racines, [])
@@ -448,7 +467,7 @@ class Menage(unittest.TestCase):
             viseur_du_jeu = banc.entrer()
             banc.horloge.battre(4)
             self.assertEqual(len(banc.horloge.attente), 1)
-            self.assertEqual(len(banc.moteur.racines), 37)
+            self.assertEqual(len(banc.moteur.racines), 63)
             viseur_du_jeu._dispose()
         self.assertEqual(banc.moteur.racines, [])
         self.assertEqual(banc.horloge.attente, {})
@@ -458,7 +477,7 @@ class Menage(unittest.TestCase):
         premier = banc.entrer()
         second = banc.entrer()
         self.assertEqual(len(banc.horloge.attente), 1)
-        self.assertEqual(len(banc.moteur.racines), 37)
+        self.assertEqual(len(banc.moteur.racines), 63)
         premier._dispose()                       # l'ancien s'en va : le notre reste
         self.assertTrue(banc.reticule.actif)
         second._dispose()
@@ -502,23 +521,71 @@ class ReglagesDuViseur(unittest.TestCase):
         viseur_du_jeu = banc.entrer()
         self.assertIs(viseur_du_jeu.recus[0], REGLAGES_DU_JEU)
 
-    def test_masquage_seul_le_repere_central_change(self):
+    def test_rien_n_est_masque_avant_que_nos_images_soient_dessinees(self):
+        banc = Banc(masquer=True)
+        viseur_du_jeu = banc.entrer(charge=False)
+        self.assertEqual(len(viseur_du_jeu.recus), 1)
+        self.assertIs(viseur_du_jeu.recus[0], REGLAGES_DU_JEU)
+
+    def test_masquage_le_repere_l_anneau_et_le_compte_du_jeu_rien_d_autre(self):
         banc = Banc(masquer=True)
         viseur_du_jeu = banc.entrer()
-        recus = viseur_du_jeu.recus[0]
+        recus = viseur_du_jeu.recus[-1]
         for vue in (1, 2):
-            self.assertEqual(recus[vue]['centerAlphaValue'], 0.0)
-            attendu = dict(REGLAGES_DU_JEU[vue], centerAlphaValue=0.0)
-            self.assertEqual(recus[vue], attendu)        # marqueur de canon, grille, daltonisme : intacts
+            attendu = dict(REGLAGES_DU_JEU[vue], centerAlphaValue=0.0, reloaderAlphaValue=0.0,
+                           reloaderTimerAlphaValue=0.0)
+            # Marqueur de canon, grille, etat du char, chargeur, zoom, daltonisme : intacts.
+            self.assertEqual(recus[vue], attendu)
+        self.assertEqual(recus[3], REGLAGES_DU_JEU[3])                  # artillerie : rien
         self.assertEqual(REGLAGES_DU_JEU[1]['centerAlphaValue'], 0.8)   # l'original n'est pas modifie
+        # Rien n'est redit au jeu tant que rien ne change.
+        nombre = len(viseur_du_jeu.recus)
+        banc.horloge.battre(5)
+        self.assertEqual(len(viseur_du_jeu.recus), nombre)
+
+    def test_canon_non_pris_en_charge_le_jeu_garde_son_anneau(self):
+        banc = Banc(masquer=True)
+        banc.munitions.reglages = FauxReglages(auto_recharge=True)
+        viseur_du_jeu = banc.entrer()
+        recus = viseur_du_jeu.recus[-1]
+        self.assertEqual(recus[1], dict(REGLAGES_DU_JEU[1], centerAlphaValue=0.0))
+        self.assertEqual(recus[1]['reloaderAlphaValue'], 0.9)
+
+    def test_les_reglages_changes_par_le_joueur_restent_masques(self):
+        banc = Banc(masquer=True)
+        viseur_du_jeu = banc.entrer()
+        nouveaux = {1: dict(REGLAGES_DU_JEU[1], netAlphaValue=0.1), 2: dict(REGLAGES_DU_JEU[2])}
+        viseur_du_jeu.setSettings(nouveaux)
+        self.assertEqual(viseur_du_jeu.recus[-1][1]['netAlphaValue'], 0.1)
+        self.assertEqual(viseur_du_jeu.recus[-1][1]['reloaderAlphaValue'], 0.0)
+        self.assertEqual(nouveaux[1]['reloaderAlphaValue'], 0.9)
+
+    def test_le_jeu_retrouve_son_viseur_quand_nos_images_partent(self):
+        banc = Banc(masquer=True)
+        viseur_du_jeu = banc.entrer()
+        # Interface masquee, artillerie... : nos images se cachent, le jeu reprend tout.
+        banc.viseur.vue = 3
+        banc.horloge.battre()
+        self.assertEqual(banc.vus(), [])
+        self.assertEqual(viseur_du_jeu.recus[-1], REGLAGES_DU_JEU)
+        banc.viseur.vue = 1
+        banc.horloge.battre()
+        self.assertEqual(viseur_du_jeu.recus[-1][1]['centerAlphaValue'], 0.0)
+        # Fin de bataille, ou mod qui s'eteint : pareil.
+        viseur_du_jeu._dispose()
+        self.assertEqual(viseur_du_jeu.recus[-1], REGLAGES_DU_JEU)
 
     def test_masquage_refuse_si_nos_images_n_existent_pas(self):
         banc = Banc(masquer=True, panne_apres=0)
         viseur_du_jeu = banc.entrer()
         self.assertIs(viseur_du_jeu.recus[0], REGLAGES_DU_JEU)
 
-    def test_la_version_livree_est_une_version_d_essai(self):
-        self.assertTrue(mod.MODE_ESSAI)
+    def test_la_version_livree_remplace_le_viseur_du_jeu(self):
+        # Demande du proprietaire, 12 decembre 2026.
+        self.assertFalse(mod.MODE_ESSAI)
+        self.assertEqual(mod.arcs_allumes(0.0), 0)
+        self.assertEqual(mod.arcs_allumes(1.0), mod.ARCS)
+        self.assertEqual(mod.arcs_allumes(7.0), mod.ARCS)
 
 
 # ------------------------------------------------------------
