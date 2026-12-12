@@ -27,6 +27,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { ecrireJson, lireJsonDetaille } = require("./fichier-json");
+const { normaliserComplement } = require("./complement");
 const { SOURCES, lireFiche, rapprocher, releverFiches } = require("./fiches-mod");
 const {
   CHARS_PAR_BATAILLE_MAX,
@@ -138,6 +139,8 @@ function normaliserBilan(brut) {
     survie: complet && typeof brut.survie === "boolean" ? brut.survie : null,
     chiffres: complet ? normaliserChiffres(brut.chiffres) : null,
     equipes: complet ? normaliserEquipes(brut.equipes) : null,
+    // Phase 7 bis : ce que le mod 0.2.0 ajoute. Absent des bilans anterieurs.
+    complement: complet ? normaliserComplement(brut.complement) : null,
     // D'ou viennent les resultats (Phase 7) : du replay, ou du mod Battle
     // Report (`fiches-mod.js`). Absent des bilans anterieurs : le replay.
     source: complet && SOURCES.includes(brut.source) ? brut.source : "replay",
@@ -327,7 +330,11 @@ function releverBilans({ dossier, bilans, nomsVus, maintenant, depuis = null, li
   // Les bilans relus passent devant : un bilan garde par une version
   // anterieure y gagne ses equipes. Sauf une fiche reduite relue alors
   // que le mod l'a deja completee : elle ne doit pas reperdre ses resultats.
-  const retenus = lus.filter((lu) => lu.complet || !connus.get(lu.id)?.complet);
+  // Le replay ne porte jamais de complement : un bilan relu garde celui
+  // que le mod lui avait deja apporte.
+  const retenus = lus
+    .filter((lu) => lu.complet || !connus.get(lu.id)?.complet)
+    .map((lu) => (lu.complet && !lu.complement && connus.get(lu.id)?.complement ? { ...lu, complement: connus.get(lu.id).complement } : lu));
   const suivants = normaliserBilans([...retenus, ...actuels]);
   const traites = aLire.map((fichier) => fichier.nom).filter((nom) => !aRevoir.has(nom));
   return {

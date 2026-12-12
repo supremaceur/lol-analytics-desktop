@@ -28,6 +28,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { construireComplement } = require("./complement");
 const { lireJsonDetaille } = require("./fichier-json");
 const { estObjet, identifiant, resultatsDuJoueur, texte } = require("./replay");
 
@@ -56,7 +57,7 @@ const INSTANT_MAX_S = 4_000_000_000;
 const TOLERANCE_MS = 5 * 60 * 1000;
 
 const SOURCES = Object.freeze(["replay", "mod", "mod-seul"]);
-const RESULTATS = Object.freeze(["resultat", "dureeSecondes", "survie", "chiffres", "equipes"]);
+const RESULTATS = Object.freeze(["resultat", "dureeSecondes", "survie", "chiffres", "equipes", "complement"]);
 
 // ---- ou chercher ----------------------------------------------------
 
@@ -109,7 +110,14 @@ function construireFiche(brut) {
   const char = nomDeChar(chars[0].nom);
   if (carte === null || char === null) return null;
 
-  return { instant: creation * 1000, carte, char, ...resultatsDuJoueur(brut.commun, chars, brut.equipes) };
+  return {
+    instant: creation * 1000,
+    carte,
+    char,
+    ...resultatsDuJoueur(brut.commun, chars, brut.equipes),
+    // Phase 7 bis : absent d'une fiche du mod 0.1.x.
+    complement: construireComplement(chars),
+  };
 }
 
 // ---- rapprocher -----------------------------------------------------
@@ -174,7 +182,8 @@ function trouverLeReplay(bilans, fiche) {
 /**
  * Rapproche des fiches du mod d'une liste de bilans.
  *
- * - un replay COMPLET de la meme bataille : la fiche n'apporte rien ;
+ * - un replay COMPLET de la meme bataille : la fiche n'apporte que son
+ *   complement (Phase 7 bis), que le replay ne contient pas ;
  * - une fiche REDUITE (bataille quittee) : elle recoit les resultats, et
  *   garde son identifiant, son heure, son mode et sa version ;
  * - aucun replay : un bilan « mod-seul ».
@@ -202,6 +211,9 @@ function rapprocher(bilans, fiches) {
       if (!seuls.has(seul.id)) seuls.set(seul.id, seul);
     } else if (!replay.complet) {
       duReplay[duReplay.indexOf(replay)] = { ...replay, complet: true, ...resultatsDe(fiche), source: "mod" };
+    } else if (fiche.complement && !replay.complement) {
+      // Les chiffres restent ceux du replay : `source` ne change pas.
+      duReplay[duReplay.indexOf(replay)] = { ...replay, complement: fiche.complement };
     }
   }
   return [...duReplay, ...seuls.values()];

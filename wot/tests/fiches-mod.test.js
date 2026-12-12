@@ -144,7 +144,7 @@ test("rien d'autre que les champs prevus ne sort d'une fiche, meme trafiquee", (
     assert.ok(!texte.includes(interdit), interdit);
   }
   assert.deepEqual(Object.keys(construireFiche(brut)).sort(), [
-    "carte", "char", "chiffres", "dureeSecondes", "equipes", "instant", "resultat", "survie",
+    "carte", "char", "chiffres", "complement", "dureeSecondes", "equipes", "instant", "resultat", "survie",
   ]);
 });
 

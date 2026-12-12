@@ -1,0 +1,137 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+
+const { construireComplement, normaliserComplement } = require("../complement");
+const { rapprocher } = require("../fiches-mod");
+const { normaliserBilans } = require("../bilans");
+
+/** Un char tel que le mod 0.2.0 l'ecrit (noms du client). */
+function char(ajouts = {}) {
+  return {
+    marksOnGun: 2,
+    damageRating: 8312,
+    movingAvgDamage: 2950,
+    markOfMastery: 3,
+    prevMarkOfMastery: 2,
+    sniperDamageDealt: 400,
+    damageReceivedFromInvisibles: 120,
+    directHitsReceived: 9,
+    noDamageDirectHitsReceived: 5,
+    piercingsReceived: 3,
+    explosionHitsReceived: 1,
+    damageAssistedSmoke: null,
+    damageAssistedInspire: null,
+    stunNum: 0,
+    tdamageDealt: 0,
+    tkills: 0,
+    originalCredits: 21000,
+    autoRepairCost: -9800,
+    creditsPenalty: 0,
+    creditsContributionIn: 0,
+    creditsContributionOut: 0,
+    originalXP: 900,
+    freeXP: 45,
+    crystal: 0,
+    isPremium: true,
+    achievements: [41, 152],
+    ...ajouts,
+  };
+}
+
+test("le complement reprend marques, combat et economie, sans rien calculer", () => {
+  const complement = construireComplement([char()]);
+  assert.deepEqual(complement.marques, {
+    marques: 2,
+    centiemesDePourcent: 8312,
+    moyenneMobile: 2950,
+    maitrise: 3,
+    maitrisePrecedente: 2,
+  });
+  assert.equal(complement.combat.coupsRecusSansDegat, 5);
+  assert.equal(complement.combat.assistanceFumee, null);
+  // Valeur brute, signe compris : aucun gain net n'est deduit.
+  assert.equal(complement.economie.reparation, -9800);
+  assert.equal(complement.premium, true);
+  assert.equal(complement.medailles, 2);
+  assert.equal(JSON.stringify(complement).includes("41"), false, "aucun numero de medaille ne sort");
+});
+
+test("une valeur hors echelle est ecartee, pas rabotee", () => {
+  const complement = construireComplement([char({ marksOnGun: 7, damageRating: 10001, markOfMastery: -1, sniperDamageDealt: 1.5 })]);
+  assert.equal(complement.marques.marques, null);
+  assert.equal(complement.marques.centiemesDePourcent, null);
+  assert.equal(complement.marques.maitrise, null);
+  assert.equal(complement.combat.degatsDeLoin, null);
+});
+
+test("pas de complement pour une fiche du mod 0.1.x, ni pour plusieurs chars", () => {
+  assert.equal(construireComplement([{ damageDealt: 1500, team: 1 }]), null);
+  assert.equal(construireComplement([char(), char()]), null);
+  assert.equal(construireComplement(null), null);
+});
+
+test("le registre revalide un complement et ecarte ce qui n'en est pas un", () => {
+  const complement = construireComplement([char()]);
+  assert.deepEqual(normaliserComplement(JSON.parse(JSON.stringify(complement))), complement);
+  assert.equal(normaliserComplement({ marques: { marques: "2" }, pseudo: "Tiers" }), null);
+  assert.equal(normaliserComplement([]), null);
+  const abime = normaliserComplement({ ...complement, marques: { marques: 9 }, intrus: 1 });
+  assert.equal(abime.marques.marques, null);
+  assert.equal("intrus" in abime, false);
+});
+
+const BILAN = {
+  id: "0123456789abcdef",
+  complet: true,
+  debut: "2026-12-11T22:00:00",
+  carte: "05_prohorovka",
+  char: "ussr-R45_IS-7",
+  mode: "ctf",
+  typeDeBataille: 1,
+  versionDuJeu: "2.4.2.1",
+  resultat: "victoire",
+  dureeSecondes: 400,
+  survie: true,
+  chiffres: null,
+  equipes: null,
+  complement: null,
+  source: "replay",
+};
+
+function fiche(complement) {
+  return {
+    instant: new Date(2026, 11, 11, 22, 0, 30).getTime(),
+    carte: BILAN.carte,
+    char: BILAN.char,
+    resultat: "defaite",
+    dureeSecondes: 1,
+    survie: false,
+    chiffres: null,
+    equipes: null,
+    complement,
+  };
+}
+
+test("un replay complet recoit le complement du mod et garde ses propres chiffres", () => {
+  const complement = construireComplement([char()]);
+  const [bilan] = rapprocher([BILAN], [fiche(complement)]);
+  assert.deepEqual(bilan.complement, complement);
+  assert.equal(bilan.resultat, "victoire");
+  assert.equal(bilan.source, "replay");
+  // Et le registre le garde a la relecture.
+  assert.deepEqual(normaliserBilans([bilan])[0].complement, complement);
+});
+
+test("une fiche sans complement ne change rien a un replay complet", () => {
+  assert.deepEqual(rapprocher([BILAN], [fiche(null)]), [BILAN]);
+});
+
+test("une bataille connue du mod seul porte son complement, et une fiche reduite n'en garde aucun", () => {
+  const complement = construireComplement([char()]);
+  const [seul] = rapprocher([], [fiche(complement)]);
+  assert.equal(seul.source, "mod-seul");
+  assert.deepEqual(seul.complement, complement);
+  assert.equal(normaliserBilans([{ ...BILAN, complet: false, complement }])[0].complement, null);
+});

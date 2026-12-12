@@ -35,7 +35,7 @@ import os
 import time
 
 ID_MOD = 'fr.draftelyx.battle_report'
-VERSION = '0.2.0'
+VERSION = '0.2.1'
 FORMAT = 1
 
 # Sous le dossier des preferences du jeu (%APPDATA%\Wargaming.net\WorldOfTanks).
@@ -74,7 +74,7 @@ CHAMPS_PERSONNELS = (
 # ⚠️ Declare ne veut pas dire remis au client : un champ absent reste
 # None, et CHAMPS_RECUS dit ce qui est reellement arrive.
 CHAMPS_ECONOMIE = (
-    'autoRepairCost', 'autoLoadCost', 'autoEquipCost', 'autoEquipBoostersCost',
+    'autoRepairCost',
     'creditsPenalty', 'creditsContributionIn', 'creditsContributionOut',
     'appliedPremiumCreditsFactor100', 'boosterCredits', 'eventCredits',
     'piggyBank', 'freeXP', 'crystal',
@@ -90,8 +90,12 @@ CHAMPS_COMBAT = (
     'stunNum', 'tdamageDealt', 'tkills', 'percentFromTotalTeamDamage',
 )
 CHAMPS_VRAI_FAUX = ('isPremium',)
-# Listes de numeros : les medailles obtenues dans la bataille.
-CHAMPS_LISTES = ('achievements',)
+# Listes de numeros : les medailles obtenues dans la bataille, et trois
+# couts que le client declare en LISTES de deux ou trois nombres
+# (battle_results_common.py, relu le 12 decembre 2026) -- la 0.2.0 les
+# attendait en nombres et ne les lisait donc jamais. Le sens de chaque
+# element n'est pas etabli : ils sortent tels quels.
+CHAMPS_LISTES = ('achievements', 'autoLoadCost', 'autoEquipCost', 'autoEquipBoostersCost')
 
 # De la section du joueur (« avatar ») : rien qui concerne un tiers.
 CHAMPS_DU_JOUEUR = ('fareTeamXPPosition',)
@@ -210,7 +214,9 @@ def retenir_le_char(source):
     for champ in CHAMPS_VRAI_FAUX:
         char[champ] = vrai_faux(source.get(champ))
     for champ in CHAMPS_LISTES:
-        char[champ] = liste_de_nombres(source.get(champ))
+        valeur = source.get(champ)
+        # Un nombre seul reste accepte : rien ne garantit la forme remise.
+        char[champ] = liste_de_nombres(valeur) if isinstance(valeur, (list, tuple)) else nombre(valeur)
     return char
 
 

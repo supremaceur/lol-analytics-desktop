@@ -411,6 +411,7 @@ function construireBilan(blocs) {
     survie: resultats ? lireSurvie(resultats.chars) : null,
     chiffres: resultats ? lireChiffres(resultats.chars) : null,
     equipes: resultats ? lireEquipes(blocs[1], depart, resultats.chars) : null,
+    complement: null,
     // Ce module ne lit que des replays ; le mod Battle Report peut
     // completer une fiche reduite, et c'est alors `fiches-mod.js` qui le dit.
     source: "replay",

@@ -154,7 +154,7 @@ class Version020(unittest.TestCase):
     def riche(self):
         brut = resultat()
         brut['personal'][14881].update({
-            'originalCredits': 21000, 'autoRepairCost': 9800, 'autoLoadCost': 4200, 'autoEquipCost': 0,
+            'originalCredits': 21000, 'autoRepairCost': 9800, 'autoLoadCost': (4200, 0), 'autoEquipCost': (0, 0, 0),
             'creditsPenalty': 0, 'isPremium': True, 'appliedPremiumCreditsFactor100': 150,
             'marksOnGun': 2, 'damageRating': 8312, 'movingAvgDamage': 2950, 'markOfMastery': 3,
             'sniperDamageDealt': 400, 'noDamageDirectHitsReceived': 5, 'piercingsReceived': 3,
@@ -169,7 +169,10 @@ class Version020(unittest.TestCase):
     def test_l_economie_les_marques_et_le_combat_sortent(self):
         char = mod.extraire(self.riche())['chars'][0]
         self.assertEqual(char['autoRepairCost'], 9800)
-        self.assertEqual(char['autoLoadCost'], 4200)
+        # Le client declare ces couts en listes (releve du 12 decembre 2026).
+        self.assertEqual(char['autoLoadCost'], [4200, 0])
+        self.assertEqual(char['autoEquipCost'], [0, 0, 0])
+        self.assertIsNone(char['autoEquipBoostersCost'])
         self.assertEqual(char['originalCredits'], 21000)
         self.assertIs(char['isPremium'], True)
         self.assertEqual(char['damageRating'], 8312)
