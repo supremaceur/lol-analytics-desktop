@@ -35,7 +35,7 @@ import os
 import time
 
 ID_MOD = 'fr.draftelyx.battle_report'
-VERSION = '0.2.1'
+VERSION = '0.2.2'
 FORMAT = 1
 
 # Sous le dossier des preferences du jeu (%APPDATA%\Wargaming.net\WorldOfTanks).
@@ -96,6 +96,20 @@ CHAMPS_VRAI_FAUX = ('isPremium',)
 # attendait en nombres et ne les lisait donc jamais. Le sens de chaque
 # element n'est pas etabli : ils sortent tels quels.
 CHAMPS_LISTES = ('achievements', 'autoLoadCost', 'autoEquipCost', 'autoEquipBoostersCost')
+
+# Version 0.2.2 (12 decembre 2026, pour le coach) : ce que le joueur a
+# fait a CHAQUE char vise -- coups critiques, incendies, degats. Le client
+# le range sous `details`, une entree par char vise.
+# ⚠️ Rien n'identifie le char vise : ni son numero, ni son type, ni son
+# joueur. Les lignes sortent triees, sans rapport avec l'ordre du client.
+# ⚠️ La FORME de `details` n'a jamais ete vue en jeu (un dictionnaire dans
+# les replays ; peut-etre un texte compacte ici) : la fiche dit donc aussi
+# quelle forme est arrivee, et les noms des champs d'une entree.
+CHAMPS_DE_CIBLE = (
+    'damageDealt', 'directHits', 'piercings', 'explosionHits',
+    'crits', 'fire', 'targetKills',
+)
+CIBLES_MAX = 64
 
 # De la section du joueur (« avatar ») : rien qui concerne un tiers.
 CHAMPS_DU_JOUEUR = ('fareTeamXPPosition',)
@@ -217,7 +231,50 @@ def retenir_le_char(source):
         valeur = source.get(champ)
         # Un nombre seul reste accepte : rien ne garantit la forme remise.
         char[champ] = liste_de_nombres(valeur) if isinstance(valeur, (list, tuple)) else nombre(valeur)
+    char['cibles'] = retenir_les_cibles(source.get('details'))
+    char['formeDesCibles'] = forme_de(source.get('details'))
     return char
+
+
+def forme_de(valeur):
+    """La nature d'une valeur, en un mot d'une liste fermee. Jamais la valeur."""
+    if valeur is None:
+        return None
+    if isinstance(valeur, dict):
+        return 'dictionnaire'
+    if isinstance(valeur, (list, tuple)):
+        return 'liste'
+    if isinstance(valeur, basestring):
+        return 'texte'
+    return 'autre'
+
+
+def retenir_les_cibles(details):
+    """Une ligne de CHAMPS_DE_CIBLE par char vise, sans rien qui l'identifie.
+
+    None si la section manque ou n'a pas la forme attendue : rien n'est
+    invente, et `forme_de` dira ce qui est arrive.
+    """
+    if not isinstance(details, dict) or len(details) > CIBLES_MAX:
+        return None
+    lignes = []
+    for valeur in details.values():
+        if not isinstance(valeur, dict):
+            return None
+        lignes.append(retenir(valeur, CHAMPS_DE_CIBLE))
+    lignes.sort(key=lambda ligne: json.dumps(ligne, sort_keys=True))
+    return lignes
+
+
+def noms_d_une_cible(details):
+    """Les noms des champs des entrees de `details`, reunis ; None s'il n'y en a pas."""
+    if not isinstance(details, dict) or len(details) > CIBLES_MAX:
+        return None
+    reunis = {}
+    for valeur in details.values():
+        if isinstance(valeur, dict):
+            reunis.update(valeur)
+    return noms_recus(reunis) if reunis else None
 
 
 def retenir_le_joueur(avatar):
@@ -269,11 +326,13 @@ def extraire(resultats, id_demande=None, nommer_char=None, nommer_carte=None, ma
 
     chars = []
     recus_du_char = None
+    recus_d_une_cible = None
     for cle, valeur in personnel.items():
         if cle == 'avatar' or not isinstance(valeur, dict):
             continue
         char = retenir_le_char(valeur)
         recus_du_char = recus_du_char or noms_recus(valeur)
+        recus_d_une_cible = recus_d_une_cible or noms_d_une_cible(valeur.get('details'))
         if char['typeCompDescr'] is None:
             char['typeCompDescr'] = nombre(cle) if not isinstance(cle, basestring) else (
                 int(cle) if cle.isdigit() else None)
@@ -301,6 +360,7 @@ def extraire(resultats, id_demande=None, nommer_char=None, nommer_carte=None, ma
         'equipes': _extraire_equipes(resultats.get('vehicles')),
         'champsRecus': {
             'char': recus_du_char,
+            'cible': recus_d_une_cible,
             'joueur': noms_recus(avatar),
             'commun': noms_recus(commun),
         },

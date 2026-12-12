@@ -221,7 +221,14 @@ function rapprocher(bilans, fiches) {
       duReplay[duReplay.indexOf(replay)] = { ...replay, complet: true, ...resultatsDe(fiche), source: "mod" };
     } else if (fiche.complement && (fraiche || !replay.complement)) {
       // Les chiffres restent ceux du replay : `source` ne change pas.
-      duReplay[duReplay.indexOf(replay)] = { ...replay, complement: fiche.complement };
+      // ⚠️ Sauf le rang a l'experience d'une fiche relue : le replay n'est
+      // relu que jeu lance, et un bilan garde par une application
+      // anterieure a la 1.2.24 porte un rang faux (experience avec bonus
+      // comparee a l'experience de base des autres -- encore « 1 sur 15 »
+      // a l'ecran le 12 dec. 2026 apres la mise a jour).
+      const rang = fraiche ? fiche.equipes?.rangALExperience : undefined;
+      const equipes = replay.equipes && Number.isSafeInteger(rang) ? { ...replay.equipes, rangALExperience: rang } : replay.equipes;
+      duReplay[duReplay.indexOf(replay)] = { ...replay, equipes, complement: fiche.complement };
     }
   }
   return [...duReplay, ...seuls.values()];

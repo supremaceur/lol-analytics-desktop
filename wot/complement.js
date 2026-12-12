@@ -64,6 +64,41 @@ const COMBAT = Object.freeze({
   alliesDetruits: "tkills",
 });
 
+/**
+ * Detail des tirs du joueur (12 decembre 2026, pour le coach). Des
+ * compteurs que le jeu remet deja apres la bataille ; rien n'est lu
+ * pendant le combat. ⚠️ Le jeu ne remet PAS le type d'obus tire, et ne
+ * separe pas un ricochet d'un tir non penetrant.
+ */
+const TIRS = Object.freeze({
+  explosions: "explosionHits",
+  touchesAdverses: "directEnemyHits",
+  penetrationsAdverses: "piercingEnemyHits",
+  charsEndommages: "damaged",
+});
+/** Calcules depuis `cibles` (mod 0.2.2) : une ligne par char vise, sans identifiant. */
+const TIRS_GARDES = Object.freeze({ ...TIRS, cibles: "cibles", ciblesAvecCritique: "ciblesAvecCritique", ciblesIncendiees: "ciblesIncendiees" });
+const CIBLES_MAX = 64;
+/** `crits` est un masque de 32 bits ; son decoupage n'est PAS etabli : seul « non nul » est lu. */
+const MASQUE_MAX = 4_294_967_295;
+
+/**
+ * Ce que disent les lignes par cible : combien de chars vises, combien
+ * ont subi au moins un coup critique, combien ont pris feu. Tout a
+ * `null` si le mod n'ecrit pas ces lignes ou si une seule est abimee.
+ */
+function lireCibles(cibles) {
+  const rien = { cibles: null, ciblesAvecCritique: null, ciblesIncendiees: null };
+  if (!Array.isArray(cibles) || cibles.length > CIBLES_MAX || !cibles.every(estObjet)) return rien;
+  const masques = cibles.map((cible) => entier(cible.crits, 0, MASQUE_MAX));
+  const feux = cibles.map((cible) => entier(cible.fire, 0, NOMBRE_MAX));
+  return {
+    cibles: cibles.length,
+    ciblesAvecCritique: masques.includes(null) ? null : masques.filter((masque) => masque > 0).length,
+    ciblesIncendiees: feux.includes(null) ? null : feux.filter((feu) => feu > 0).length,
+  };
+}
+
 /** Valeurs BRUTES du client, signe compris. Voir l'avertissement en tete. */
 const ECONOMIE = Object.freeze({
   creditsDeBase: "originalCredits",
@@ -120,7 +155,7 @@ function toutEstVide(complement) {
   return (
     complement.medailles === null &&
     complement.premium === null &&
-    [complement.marques, complement.combat, complement.economie].every((famille) =>
+    [complement.marques, complement.combat, complement.economie, complement.tirs].every((famille) =>
       Object.values(famille).every((valeur) => valeur === null)
     )
   );
@@ -145,6 +180,7 @@ function construireComplement(chars) {
       ...lire(char, ECONOMIE, [-NOMBRE_MAX, NOMBRE_MAX]),
       ...Object.fromEntries(Object.entries(COUTS).map(([nom, champ]) => [nom, premierElement(char[champ])])),
     },
+    tirs: { ...lire(char, TIRS, [0, NOMBRE_MAX]), ...lireCibles(char.cibles) },
     premium: typeof char.isPremium === "boolean" ? char.isPremium : null,
     medailles,
   };
@@ -158,10 +194,12 @@ function normaliserComplement(brut) {
     marques: relire(brut.marques, MARQUES),
     combat: relire(brut.combat, COMBAT, [0, NOMBRE_MAX]),
     economie: relire(brut.economie, ECONOMIE_GARDEE, [-NOMBRE_MAX, NOMBRE_MAX]),
+    // Absent d'un complement garde par une application anterieure : tout a null.
+    tirs: relire(brut.tirs, TIRS_GARDES, [0, NOMBRE_MAX]),
     premium: typeof brut.premium === "boolean" ? brut.premium : null,
     medailles: entier(brut.medailles, 0, MEDAILLES_MAX),
   };
   return toutEstVide(complement) ? null : complement;
 }
 
-module.exports = { COMBAT, ECONOMIE, MARQUES, construireComplement, normaliserComplement };
+module.exports = { COMBAT, ECONOMIE, MARQUES, TIRS, construireComplement, normaliserComplement };

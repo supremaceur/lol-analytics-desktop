@@ -198,7 +198,7 @@ class Version020(unittest.TestCase):
     def test_la_liste_reste_fermee(self):
         fiche = mod.extraire(self.riche())
         attendus = set(mod.CHAMPS_PERSONNELS + mod.CHAMPS_ECONOMIE + mod.CHAMPS_MARQUES + mod.CHAMPS_COMBAT
-                       + mod.CHAMPS_VRAI_FAUX + mod.CHAMPS_LISTES + ('nom',))
+                       + mod.CHAMPS_VRAI_FAUX + mod.CHAMPS_LISTES + ('nom', 'cibles', 'formeDesCibles'))
         self.assertEqual(set(fiche['chars'][0].keys()), attendus)
         texte = json.dumps(dict(fiche, champsRecus=None))
         for interdit in ('killerID', 'xpByTmen', 'clanDBID', '500010'):
@@ -211,11 +211,50 @@ class Version020(unittest.TestCase):
         self.assertIn('clanDBID', recus['joueur'])
         self.assertIn('arenaCreateTime', recus['commun'])
         self.assertEqual(recus['char'], sorted(recus['char']))
+        # `cible` reste None : ce resultat d'essai n'a pas d'entree par char vise.
+        self.assertIsNone(recus['cible'])
         for noms in recus.values():
-            for nom in noms:
+            for nom in noms or ():
                 self.assertIsInstance(nom, str)
         self.assertNotIn('500010', json.dumps(recus))
         self.assertNotIn('1002', json.dumps(recus))
+
+    def test_les_cibles_sortent_sans_rien_qui_les_identifie(self):
+        brut = self.riche()
+        brut['personal'][14881]['details'] = {
+            (1002, 5377): {'damageDealt': 695, 'directHits': 2, 'piercings': 1, 'explosionHits': 0,
+                           'crits': 4097, 'fire': 0, 'targetKills': 1, 'spotted': 1, 'deathReason': 0},
+            (1003, 9217): {'damageDealt': 0, 'directHits': 3, 'piercings': 0, 'crits': 0, 'fire': 0},
+        }
+        fiche = mod.extraire(brut)
+        char = fiche['chars'][0]
+        self.assertEqual(char['formeDesCibles'], 'dictionnaire')
+        self.assertEqual(len(char['cibles']), 2)
+        for ligne in char['cibles']:
+            self.assertEqual(sorted(ligne.keys()), sorted(mod.CHAMPS_DE_CIBLE))
+        self.assertEqual(sorted(ligne['crits'] for ligne in char['cibles']), [0, 4097])
+        self.assertIsNone([l for l in char['cibles'] if l['crits'] == 0][0]['explosionHits'])
+        self.assertIn('spotted', fiche['champsRecus']['cible'])
+        texte = json.dumps(fiche)
+        for interdit in ('1003', '5377', '9217'):
+            self.assertNotIn(interdit, texte)
+
+    def test_une_forme_inattendue_des_cibles_se_dit_sans_rien_inventer(self):
+        for forme, attendu in (('\x01\x02compacte', 'texte'), ([1, 2], 'liste'), (12, 'autre'), (None, None)):
+            brut = resultat()
+            brut['personal'][14881]['details'] = forme
+            fiche = mod.extraire(brut)
+            self.assertIsNone(fiche['chars'][0]['cibles'], repr(forme))
+            self.assertEqual(fiche['chars'][0]['formeDesCibles'], attendu)
+            self.assertIsNone(fiche['champsRecus']['cible'])
+            json.dumps(fiche)
+        brut = resultat()
+        brut['personal'][14881]['details'] = {1: {'crits': 1}, 2: 'pas une entree'}
+        self.assertIsNone(mod.extraire(brut)['chars'][0]['cibles'])
+        brut['personal'][14881]['details'] = dict((i, {'crits': 0}) for i in range(mod.CIBLES_MAX + 1))
+        self.assertIsNone(mod.extraire(brut)['chars'][0]['cibles'])
+        brut['personal'][14881]['details'] = {}
+        self.assertEqual(mod.extraire(brut)['chars'][0]['cibles'], [])
 
     def test_un_nom_de_champ_douteux_n_est_pas_recopie(self):
         source = {'bon_nom': 1, 14881: 2, '12': 3, 'a b': 4, '<script>': 5, 'x' * 200: 6, u'\xe9t\xe9': 7, '': 8}

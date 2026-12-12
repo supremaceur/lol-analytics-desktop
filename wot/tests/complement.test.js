@@ -69,6 +69,31 @@ test("le complement reprend marques, combat et economie, sans rien calculer", ()
   assert.equal(JSON.stringify(complement).includes("41"), false, "aucun numero de medaille ne sort");
 });
 
+test("le detail des tirs reprend les compteurs du jeu, et ne lit des cibles que « critique ou non »", () => {
+  // Chiffres de la fiche reelle du 12 dec. 2026 (E 100) pour les compteurs.
+  const sans = construireComplement([char({ explosionHits: 0, directEnemyHits: 5, piercingEnemyHits: 1, damaged: 1 })]);
+  assert.deepEqual(sans.tirs, {
+    explosions: 0, touchesAdverses: 5, penetrationsAdverses: 1, charsEndommages: 1,
+    cibles: null, ciblesAvecCritique: null, ciblesIncendiees: null,
+  });
+  // Mod 0.2.2 : une ligne par char vise, sans identifiant.
+  const cibles = [{ crits: 0, fire: 0, damageDealt: 0 }, { crits: 4097, fire: 1, damageDealt: 695 }, { crits: 16777216, fire: 0 }];
+  const avec = construireComplement([char({ cibles })]).tirs;
+  assert.equal(avec.cibles, 3);
+  assert.equal(avec.ciblesAvecCritique, 2);
+  assert.equal(avec.ciblesIncendiees, 1);
+  // Une ligne abimee : on ne compte pas a moitie.
+  assert.equal(construireComplement([char({ cibles: [{ crits: "beaucoup", fire: 0 }] })]).tirs.ciblesAvecCritique, null);
+  assert.equal(construireComplement([char({ cibles: "aucune" })]).tirs.cibles, null);
+  assert.equal(construireComplement([char({ cibles: [null] })]).tirs.cibles, null);
+  // Le registre le garde, et un complement d'avant cet ajout reste lisible.
+  assert.deepEqual(normaliserComplement(JSON.parse(JSON.stringify({ ...sans, tirs: avec }))).tirs, avec);
+  const ancien = JSON.parse(JSON.stringify(sans));
+  delete ancien.tirs;
+  assert.equal(normaliserComplement(ancien).tirs.explosions, null);
+  assert.equal(normaliserComplement(ancien).marques.marques, 2);
+});
+
 test("une valeur hors echelle est ecartee, pas rabotee", () => {
   const complement = construireComplement([char({ marksOnGun: 7, damageRating: 10001, markOfMastery: -1, sniperDamageDealt: 1.5 })]);
   assert.equal(complement.marques.marques, null);
@@ -153,6 +178,17 @@ test("une fiche relue remplace le complement tire par une application anterieure
   assert.deepEqual(seul.complement, complement);
   // Sans fiche relue, rien ne bouge.
   assert.deepEqual(rapprocher(garde, []), garde);
+});
+
+test("une fiche relue corrige le rang a l'experience d'un replay complet, et rien d'autre de ses equipes", () => {
+  const complement = construireComplement([char()]);
+  const equipes = { alliee: { chars: 15, degats: 33010, destructions: 15, survivants: 6 }, adverse: { chars: 15, degats: 28976, destructions: 9, survivants: 0 }, rangAuxDegats: 13, rangALExperience: 1 };
+  const duMod = { ...equipes, alliee: { ...equipes.alliee, degats: 1 }, rangAuxDegats: 2, rangALExperience: 9 };
+  const [bilan] = rapprocher([{ ...BILAN, equipes }], [{ ...fiche(complement), equipes: duMod }]);
+  assert.deepEqual(bilan.equipes, { ...equipes, rangALExperience: 9 });
+  // Fiche sans rang connu : le replay garde le sien.
+  const [inchange] = rapprocher([{ ...BILAN, equipes }], [{ ...fiche(complement), equipes: { ...duMod, rangALExperience: null } }]);
+  assert.equal(inchange.equipes.rangALExperience, 1);
 });
 
 test("une bataille connue du mod seul porte son complement, et une fiche reduite n'en garde aucun", () => {
