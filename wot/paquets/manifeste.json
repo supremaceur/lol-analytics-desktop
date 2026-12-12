@@ -2,10 +2,10 @@
   "paquets": [
     {
       "id": "battle_report",
-      "version": "0.2.2",
-      "fichier": "fr.draftelyx.battle_report_0.2.2.wotmod",
-      "octets": 26838,
-      "sha256": "e58fe59547dfbd669d11a274c5648c4eab920aaa25555ba4e9464ed6c7e81458"
+      "version": "0.3.0",
+      "fichier": "fr.draftelyx.battle_report_0.3.0.wotmod",
+      "octets": 34691,
+      "sha256": "3e6438cf4265a7077ab9e816a7a18eadc82f6387784e204a88d4e5fb1612a8b5"
     },
     {
       "id": "garage_insight",
