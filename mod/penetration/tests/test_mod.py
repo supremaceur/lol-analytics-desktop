@@ -59,7 +59,8 @@ def couche(armure, cosinus=1.0, blesse=False, nom='hull', **options):
                  matInfo=None if armure == 'vide' else matiere(armure, blesse, **options))
 
 
-Extra = namedtuple('shellExtraData', 'hasNormalization mayRicochet checkCaliberForRicochet jetLossPPByDist')
+Extra = namedtuple('shellExtraData', 'hasNormalization mayRicochet checkCaliberForRicochet hasPenetrationLoss')
+Marqueur = namedtuple('GunMarkerState', 'gunInstallationIndex gunIndex position direction size collData')
 
 
 def faux_calcul(resultat='GREAT', couches=None, ricochet_sous=0.0):
@@ -69,24 +70,15 @@ def faux_calcul(resultat='GREAT', couches=None, ricochet_sous=0.0):
 
     class _CrosshairShotResults(object):
         # Dans la CLASSE, comme dans le client : l'avoir mise dans le module a cache la panne de la 0.1.0.
-        _SHELL_EXTRA_DATA = {'AP': Extra(True, True, True, 0.0), 'HEAT': Extra(False, True, False, 0.5),
-                             'HE': Extra(False, False, False, 0.0)}
+        _SHELL_EXTRA_DATA = {'AP': Extra(True, True, True, False), 'HEAT': Extra(False, True, False, True),
+                             'HE': Extra(False, False, False, False)}
         resultat_du_jeu = resultat
         couches_du_jeu = couches
 
         @classmethod
-        def getShotResult(cls, hitPoint, collision, direction, excludeTeam=0, piercingMultiplier=1):
+        def getShotResult(cls, gunMarker, excludeTeam=0, piercingMultiplier=1):
             appels.append(('getShotResult', excludeTeam, piercingMultiplier))
             return cls.resultat_du_jeu
-
-        @classmethod
-        def _computePiercingPowerAtDist(cls, ppDesc, dist, maxDist, piercingMultiplier):
-            if dist >= maxDist:
-                return None
-            p100, p500 = ppDesc
-            if dist <= 100.0:
-                return p100 * piercingMultiplier
-            return (p100 + (p500 - p100) * (dist - 100.0) / 400.0) * piercingMultiplier
 
         @classmethod
         def _getAllCollisionDetails(cls, hitPoint, direction, entity):
@@ -101,9 +93,17 @@ def faux_calcul(resultat='GREAT', couches=None, ricochet_sous=0.0):
         def _computePenetrationArmor(cls, shell, hitAngleCos, matInfo):
             return matInfo.armor / hitAngleCos
 
+    def computePiercingPowerAtDist(ppDesc, dist, maxDist, piercingMultiplier):
+        p100, p500 = ppDesc
+        if dist <= 100.0:
+            return p100 * piercingMultiplier
+        if dist >= maxDist:
+            return 0.0
+        return (p100 + (p500 - p100) * (dist - 100.0) / 400.0) * piercingMultiplier
+
     module = Objet(
         _SHOT_RESULT=Objet(UNDEFINED='UNDEFINED'),
-        computeDistanceFactor=lambda obus, distance, nom: 1.0,
+        computePiercingPowerAtDist=computePiercingPowerAtDist,
         constants=Objet(SHELL_TYPES=Objet(HIGH_EXPLOSIVE='HE')),
         _CrosshairShotResults=_CrosshairShotResults,
         appels=appels)
@@ -112,10 +112,18 @@ def faux_calcul(resultat='GREAT', couches=None, ricochet_sous=0.0):
 
 def faux_joueur(genre='AP', penetration=(200.0, 160.0), portee=720.0, position=0.0):
     tir = Objet(shell=Objet(kind=genre), piercingPower=penetration, maxDistance=portee)
-    return Objet(getVehicleDescriptor=lambda: Objet(shot=tir), getOwnVehiclePosition=lambda: Point(position))
+    second = Objet(shell=Objet(kind='AP'), piercingPower=(90.0, 90.0), maxDistance=portee)
+    canons = [Objet(isMainInstallation=lambda: True),
+              Objet(isMainInstallation=lambda: False, gun=Objet(shots=[second]))]
+    return Objet(getVehicleDescriptor=lambda: Objet(shot=tir, gunInstallations=canons),
+                 getOwnVehiclePosition=lambda: Point(position))
 
 
 CIBLE = Objet(entity='char adverse')
+
+
+def marqueur(distance=50.0, collision=CIBLE, canon=0):
+    return Marqueur(canon, None, Point(distance), 'direction', 0.0, collision)
 
 
 class FauxMoteur(object):
@@ -252,7 +260,7 @@ class Banc(object):
 
     def viser(self, distance=50.0, **options):
         """Le jeu recalcule la couleur de son marqueur ; rend ce qu'IL a decide."""
-        rendu = self.calcul.getShotResult(Point(distance), options.pop('collision', CIBLE), 'direction', **options)
+        rendu = self.calcul.getShotResult(marqueur(distance), **options)
         self.horloge.battre()
         return rendu
 
@@ -271,8 +279,7 @@ class Lecture(unittest.TestCase):
 
     def lire(self, distance=50.0, joueur=None, resultat='GREAT', couches=UNE_PLAQUE, multiplicateur=1, **calcul):
         module, classe = faux_calcul(resultat=resultat, couches=couches, **calcul)
-        return mod.lire_le_tir(module, classe, joueur or faux_joueur(), Point(distance), CIBLE, 'direction',
-                               multiplicateur, resultat)
+        return mod.lire_le_tir(module, classe, joueur or faux_joueur(), marqueur(distance), multiplicateur, resultat)
 
     def test_la_penetration_suit_la_distance_telle_que_le_jeu_la_calcule(self):
         self.assertEqual(self.lire(50.0)[0], 200.0)
@@ -283,11 +290,9 @@ class Lecture(unittest.TestCase):
     def test_le_multiplicateur_du_jeu_est_repris(self):
         self.assertEqual(self.lire(50.0, multiplicateur=1.1)[0], 200.0 * 1.1)
 
-    def test_le_facteur_de_distance_du_client_est_applique(self):
+    def test_le_second_canon_lit_son_propre_obus(self):
         module, classe = faux_calcul(couches=UNE_PLAQUE)
-        module.computeDistanceFactor = lambda obus, distance, nom: 0.5 if nom == 'pierceFactor' else 1.0
-        lu = mod.lire_le_tir(module, classe, faux_joueur(), Point(50.0), CIBLE, 'direction', 1, 'GREAT')
-        self.assertEqual(lu[0], 100.0)
+        self.assertEqual(mod.lire_le_tir(module, classe, faux_joueur(), marqueur(canon=1), 1, 'GREAT')[0], 90.0)
 
     def test_au_dela_de_la_portee_rien(self):
         self.assertIsNone(self.lire(800.0))
@@ -298,8 +303,8 @@ class Lecture(unittest.TestCase):
 
     def test_pas_de_joueur_ou_pas_de_collision_rien(self):
         module, classe = faux_calcul(couches=UNE_PLAQUE)
-        self.assertIsNone(mod.lire_le_tir(module, classe, None, Point(50.0), CIBLE, 'd', 1, 'GREAT'))
-        self.assertIsNone(mod.lire_le_tir(module, classe, faux_joueur(), Point(50.0), None, 'd', 1, 'GREAT'))
+        self.assertIsNone(mod.lire_le_tir(module, classe, None, marqueur(), 1, 'GREAT'))
+        self.assertIsNone(mod.lire_le_tir(module, classe, faux_joueur(), marqueur(collision=None), 1, 'GREAT'))
 
     def test_blindage_effectif_au_point_vise(self):
         self.assertEqual(self.lire()[1], 150.0)                    # 120 mm sous un angle de cosinus 0,8
@@ -332,15 +337,14 @@ class Lecture(unittest.TestCase):
     def test_obus_inconnu_du_client_le_blindage_se_cache_la_penetration_reste(self):
         notes = []
         module, classe = faux_calcul(couches=UNE_PLAQUE)
-        lu = mod.lire_le_tir(module, classe, faux_joueur('NOUVEAU'), Point(50.0), CIBLE, 'd', 1, 'GREAT',
-                             notes.append)
+        lu = mod.lire_le_tir(module, classe, faux_joueur('NOUVEAU'), marqueur(), 1, 'GREAT', notes.append)
         self.assertEqual(lu, (200.0, None))
         self.assertEqual(len(notes), 1)
 
     def test_composant_non_destructible_le_blindage_se_cache(self):
         module, classe = faux_calcul(couches=UNE_PLAQUE)
         setattr(classe, mod.COMPOSANT_DESTRUCTIBLE, classmethod(lambda cls, entite, nom: False))
-        self.assertEqual(mod.lire_le_tir(module, classe, faux_joueur(), Point(50.0), CIBLE, 'd', 1, 'GREAT'),
+        self.assertEqual(mod.lire_le_tir(module, classe, faux_joueur(), marqueur(), 1, 'GREAT'),
                          (200.0, None))
 
     def test_ecriture_des_nombres(self):
@@ -378,7 +382,7 @@ class EnBataille(unittest.TestCase):
     def test_arguments_passes_par_position(self):
         banc = Banc(couches=UNE_PLAQUE)
         banc.entrer()
-        self.assertEqual(banc.calcul.getShotResult(Point(50.0), CIBLE, 'direction', 2, 2), 'GREAT')
+        self.assertEqual(banc.calcul.getShotResult(marqueur(), 2, 2), 'GREAT')
         banc.horloge.battre()
         self.assertEqual(banc.vu()['obus'], '400')
 
@@ -430,7 +434,7 @@ class EnBataille(unittest.TestCase):
     def test_le_calcul_du_jeu_casse_le_jeu_garde_sa_couleur_et_rien_ne_s_affiche(self):
         banc = Banc(couches=UNE_PLAQUE)
         banc.entrer()
-        banc.calcul._computePiercingPowerAtDist = classmethod(lambda cls, *a: 1 / 0)
+        banc.module.computePiercingPowerAtDist = lambda *a: 1 / 0
         for _ in range(10):
             self.assertEqual(banc.viser(), 'GREAT')
         self.assertEqual(banc.vu(), {})
@@ -438,7 +442,7 @@ class EnBataille(unittest.TestCase):
 
     def test_avant_la_bataille_le_calcul_ne_gene_pas(self):
         banc = Banc(couches=UNE_PLAQUE)
-        self.assertEqual(banc.calcul.getShotResult(Point(50.0), CIBLE, 'direction'), 'GREAT')
+        self.assertEqual(banc.calcul.getShotResult(marqueur()), 'GREAT')
         self.assertEqual(banc.moteur.racines, [])
 
 
@@ -511,7 +515,7 @@ class Menage(unittest.TestCase):
 # ------------------------------------------------------------
 
 class Chargement(unittest.TestCase):
-    """La 0.1.0 renoncait ici, et aucun essai ne passait par `init`."""
+    """Les 0.1.0 et 0.1.1 renoncaient ici, en jeu."""
 
     def setUp(self):
         self.module, self.calcul = faux_calcul(couches=UNE_PLAQUE)
@@ -552,7 +556,7 @@ class Chargement(unittest.TestCase):
         viseur_du_jeu = self.classe()
         viseur_du_jeu._populate()
         viseur_du_jeu.active(True)
-        self.calcul.getShotResult(Point(300.0), CIBLE, 'direction')
+        self.calcul.getShotResult(marqueur(300.0))
         self.horloge.battre(3)
         visibles = [image for image in self.moteur.racines if image.visible]
         self.assertEqual(len(visibles), 8)                    # deux pictogrammes, deux fois trois chiffres

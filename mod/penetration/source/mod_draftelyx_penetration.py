@@ -17,9 +17,8 @@ D'OU VIENNENT LES NOMBRES
     (`AvatarInputHandler.gun_marker_ctrl._CrosshairShotResults`). Le mod
     enveloppe `getShotResult` : le jeu calcule sa couleur comme avant, et
     le mod rappelle ensuite les memes fonctions du client
-    (`_computePiercingPowerAtDist`, `computeDistanceFactor`,
-    `_getAllCollisionDetails`, `_shouldRicochet`,
-    `_computePenetrationArmor`). Il ne refait AUCUNE formule : si une de
+    (`computePiercingPowerAtDist`, `_getAllCollisionDetails`,
+    `_shouldRicochet`, `_computePenetrationArmor`). Il ne refait AUCUNE formule : si une de
     ces fonctions manque ou change, il n'affiche rien.
 
 GARDE-FOUS (a ne pas elargir sans une nouvelle decision du proprietaire)
@@ -38,10 +37,14 @@ GARDE-FOUS (a ne pas elargir sans une nouvelle decision du proprietaire)
     - Aucun reseau, aucun fichier ecrit, aucune publicite. Rien n'est
       garde sur les autres joueurs.
 
-VERSION 0.1.1 (15 decembre 2026)
-    La 0.1.0 n'affichait RIEN : elle cherchait `_SHELL_EXTRA_DATA` dans le
-    module, or c'est un attribut de la CLASSE de calcul ; le mod la
-    croyait absente et renoncait au chargement.
+VERSION 0.1.2 (15 decembre 2026)
+    Les 0.1.0 et 0.1.1 n'affichaient RIEN : elles renoncaient au
+    chargement. Elles etaient ecrites d'apres le client RUSSE (Lesta,
+    1.47) ; le client europeen (2.4.2.1) a un autre calcul :
+    `computePiercingPowerAtDist` est dans le module, `getShotResult`
+    recoit UN marqueur (`GunMarkerState`), et `computeDistanceFactor`
+    n'existe pas. Etabli par le `game.log` du proprietaire.
+    ⚠️ Ne lire que la branche EU de IzeBerg/wot-src, a la version du jeu.
 
 LE MARQUEUR DE CANON DU JOUEUR COMPTE
     Le jeu ne fait ce calcul que si le marqueur de canon choisi dans les
@@ -55,14 +58,14 @@ REGLE DE CONSTRUCTION
     TOUJOURS executes, et leur resultat rendu sans y toucher.
 
 ⚠️ NIVEAU DE PREUVE. Tous les noms viennent du code publie du client
-(`gun_marker_ctrl.py`, relu le 12 decembre 2026) ; l'ordre des couches
+europeen 2.4.2.1 #1011 (relu le 15 decembre 2026) ; l'ordre des couches
 rendues par le moteur n'y est pas ecrit. L'affichage d'une image par le
 moteur (`GUI.Simple`) n'a jamais ete vu de facon certaine. RIEN ici n'a
 ete verifie en jeu. Wargaming n'a rien approuve.
 """
 
 ID_MOD = 'fr.draftelyx.penetration'
-VERSION = '0.1.1'
+VERSION = '0.1.2'
 
 DOSSIER_DES_TEXTURES = 'gui/maps/icons/draftelyx/penetration/'
 
@@ -95,15 +98,13 @@ MARQUE_ACTIF = '_draftelyx_penetration_viseur_actif'
 MODULE_DU_CALCUL = 'AvatarInputHandler.gun_marker_ctrl'
 CLASSE_DU_CALCUL = '_CrosshairShotResults'
 GESTE_DU_CALCUL = 'getShotResult'
-FONCTIONS_DU_CALCUL = ('_computePiercingPowerAtDist', '_getAllCollisionDetails', '_shouldRicochet',
-                       '_computePenetrationArmor')
+FONCTIONS_DU_CALCUL = ('_getAllCollisionDetails', '_shouldRicochet', '_computePenetrationArmor')
 NOMS_DE_LA_CLASSE = ('_SHELL_EXTRA_DATA',)
-NOMS_DU_MODULE = ('_SHOT_RESULT', 'computeDistanceFactor', 'constants')
+NOMS_DU_MODULE = ('_SHOT_RESULT', 'computePiercingPowerAtDist', 'constants')
 COMPOSANT_DESTRUCTIBLE = '_CrosshairShotResults__isDestructibleComponent'
 
 # Arguments de `getShotResult`, dans l'ordre, avec leurs valeurs par defaut.
-ARGUMENTS = (('hitPoint', None), ('collision', None), ('direction', None), ('excludeTeam', 0),
-             ('piercingMultiplier', 1))
+ARGUMENTS = (('gunMarker', None), ('excludeTeam', 0), ('piercingMultiplier', 1))
 
 
 # ============================================================
@@ -137,7 +138,7 @@ def lire_le_blindage(module, classe, obus, point, direction, entite):
         cosinus = couche.hitAngleCos if matiere.useHitAngle else 1.0
         if classe._shouldRicochet(obus, cosinus, matiere):
             return None                          # le jeu annonce un ricochet
-        if traversees and donnees.jetLossPPByDist > 0.0:
+        if traversees and donnees.hasPenetrationLoss:
             return None                          # charge creuse apres un premier blindage
         total += classe._computePenetrationArmor(obus, cosinus, matiere)
         traversees += 1
@@ -148,24 +149,29 @@ def lire_le_blindage(module, classe, obus, point, direction, entite):
     return None
 
 
-def lire_le_tir(module, classe, joueur, point, collision, direction, multiplicateur, resultat, journal=None):
+def tir_du_marqueur(descripteur, marqueur):
+    """Le tir du canon que ce marqueur suit, choisi comme le fait `getShotResult` (chars a deux canons)."""
+    emplacement = descripteur.gunInstallations[marqueur.gunInstallationIndex]
+    return descripteur.shot if emplacement.isMainInstallation() else emplacement.gun.shots[0]
+
+
+def lire_le_tir(module, classe, joueur, marqueur, multiplicateur, resultat, journal=None):
     """Rend (penetration, blindage ou None), en mm, ou None si rien n'est a montrer.
 
     `resultat` est ce que le jeu vient de decider pour son marqueur :
     « indefini » (pas de cible, allie, epave) = rien.
     """
-    if resultat == module._SHOT_RESULT.UNDEFINED or collision is None or joueur is None:
+    if resultat == module._SHOT_RESULT.UNDEFINED or marqueur is None or marqueur.collData is None or joueur is None:
         return None
-    tir = joueur.getVehicleDescriptor().shot
-    obus = tir.shell
-    distance = (point - joueur.getOwnVehiclePosition()).length
-    penetration = classe._computePiercingPowerAtDist(tir.piercingPower, distance, tir.maxDistance, multiplicateur)
-    if penetration is None:
-        return None                              # au-dela de la portee de l'obus
-    penetration *= module.computeDistanceFactor(obus, distance, 'pierceFactor')
+    tir = tir_du_marqueur(joueur.getVehicleDescriptor(), marqueur)
+    distance = (marqueur.position - joueur.getOwnVehiclePosition()).length
+    penetration = module.computePiercingPowerAtDist(tir.piercingPower, distance, tir.maxDistance, multiplicateur)
+    if not penetration or penetration <= 0.0:
+        return None                              # le client rend 0 au-dela de la portee de l'obus
     blindage = None
     try:
-        blindage = lire_le_blindage(module, classe, obus, point, direction, collision.entity)
+        blindage = lire_le_blindage(module, classe, tir.shell, marqueur.position, marqueur.direction,
+                                    marqueur.collData.entity)
     except Exception as erreur:
         if journal is not None:
             journal('blindage illisible : %r' % (erreur,))
@@ -489,8 +495,8 @@ def greffer_le_calcul(module, classe, releve, joueur_de, journal):
             recus = dict(ARGUMENTS)
             recus.update(zip([nom for nom, _ in ARGUMENTS], arguments))
             recus.update(options)
-            releve.noter(lire_le_tir(module, cls, joueur_de(), recus['hitPoint'], recus['collision'],
-                                     recus['direction'], recus['piercingMultiplier'], resultat, noter_l_erreur))
+            releve.noter(lire_le_tir(module, cls, joueur_de(), recus['gunMarker'], recus['piercingMultiplier'],
+                                     resultat, noter_l_erreur))
         except Exception as erreur:
             noter_l_erreur('lecture : %r' % (erreur,))
             try:

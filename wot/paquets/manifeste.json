@@ -16,10 +16,10 @@
     },
     {
       "id": "penetration",
-      "version": "0.1.1",
-      "fichier": "fr.draftelyx.penetration_0.1.1.wotmod",
-      "octets": 103065,
-      "sha256": "ba49bc9d208eec65defe921a8a06fe219cb1ef583f81b7c8a32f929652ed21fa"
+      "version": "0.1.2",
+      "fichier": "fr.draftelyx.penetration_0.1.2.wotmod",
+      "octets": 103633,
+      "sha256": "610e048c283c1f1dd82b812059cf0607a4688dd7372342dcae3376fbc1a7b9e6"
     },
     {
       "id": "reticules",
