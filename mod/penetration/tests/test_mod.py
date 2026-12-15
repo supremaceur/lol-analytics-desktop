@@ -15,6 +15,7 @@ import shutil
 import struct
 import sys
 import tempfile
+import types
 import unittest
 import zipfile
 from collections import namedtuple
@@ -67,6 +68,9 @@ def faux_calcul(resultat='GREAT', couches=None, ricochet_sous=0.0):
     appels = []
 
     class _CrosshairShotResults(object):
+        # Dans la CLASSE, comme dans le client : l'avoir mise dans le module a cache la panne de la 0.1.0.
+        _SHELL_EXTRA_DATA = {'AP': Extra(True, True, True, 0.0), 'HEAT': Extra(False, True, False, 0.5),
+                             'HE': Extra(False, False, False, 0.0)}
         resultat_du_jeu = resultat
         couches_du_jeu = couches
 
@@ -99,8 +103,6 @@ def faux_calcul(resultat='GREAT', couches=None, ricochet_sous=0.0):
 
     module = Objet(
         _SHOT_RESULT=Objet(UNDEFINED='UNDEFINED'),
-        _SHELL_EXTRA_DATA={'AP': Extra(True, True, True, 0.0), 'HEAT': Extra(False, True, False, 0.5),
-                           'HE': Extra(False, False, False, 0.0)},
         computeDistanceFactor=lambda obus, distance, nom: 1.0,
         constants=Objet(SHELL_TYPES=Objet(HIGH_EXPLOSIVE='HE')),
         _CrosshairShotResults=_CrosshairShotResults,
@@ -502,6 +504,74 @@ class Menage(unittest.TestCase):
         classe.getShotResult = staticmethod(lambda *a: 'GREAT')
         with self.assertRaises(AttributeError):
             mod.greffer_le_calcul(module, classe, mod.Releve(lambda: 0.0), lambda: None, lambda message: None)
+
+
+# ------------------------------------------------------------
+# Le chargement par le client : `init`
+# ------------------------------------------------------------
+
+class Chargement(unittest.TestCase):
+    """La 0.1.0 renoncait ici, et aucun essai ne passait par `init`."""
+
+    def setUp(self):
+        self.module, self.calcul = faux_calcul(couches=UNE_PLAQUE)
+        self.horloge, self.moteur, self.viseur = FausseHorloge(), FauxMoteur(), FauxViseur()
+        self.classe = faux_viseur_du_jeu(self.viseur)
+        self.journal = []
+        faux = {
+            'BigWorld': Objet(time=self.horloge.heure, callback=self.horloge.rappel,
+                              cancelCallback=self.horloge.annuler, player=lambda: faux_joueur()),
+            'GUI': self.moteur,
+            mod.MODULE_DU_CALCUL: self.module,
+            mod.MODULE_DU_VISEUR: Objet(CrosshairPanelContainer=self.classe),
+        }
+        for nom in (mod.MODULE_DU_CALCUL, mod.MODULE_DU_VISEUR):
+            morceaux = nom.split('.')
+            for i in range(1, len(morceaux)):
+                paquet = types.ModuleType('.'.join(morceaux[:i]))
+                paquet.__path__ = []
+                faux.setdefault('.'.join(morceaux[:i]), paquet)
+        avant = dict((nom, sys.modules.get(nom)) for nom in faux)
+        ancien_journal = mod._journal
+
+        def rendre():
+            mod.fini()
+            mod._journal = ancien_journal
+            for nom, module in avant.items():
+                if module is None:
+                    sys.modules.pop(nom, None)
+                else:
+                    sys.modules[nom] = module
+        self.addCleanup(rendre)
+        sys.modules.update(faux)
+        mod._journal = self.journal.append
+
+    def test_le_mod_se_charge_et_pose_ses_nombres(self):
+        mod.init()
+        self.assertEqual(self.journal, ['pret'])
+        viseur_du_jeu = self.classe()
+        viseur_du_jeu._populate()
+        viseur_du_jeu.active(True)
+        self.calcul.getShotResult(Point(300.0), CIBLE, 'direction')
+        self.horloge.battre(3)
+        visibles = [image for image in self.moteur.racines if image.visible]
+        self.assertEqual(len(visibles), 8)                    # deux pictogrammes, deux fois trois chiffres
+        self.assertEqual(self.journal.count("premiers nombres poses a l'ecran"), 1)
+
+    def test_un_nom_absent_est_dit_et_rien_n_est_greffe(self):
+        del self.calcul._SHELL_EXTRA_DATA
+        avant = self.calcul.__dict__['getShotResult']
+        mod.init()
+        self.assertEqual(self.journal, ['geste _SHELL_EXTRA_DATA introuvable : le mod ne fait rien'])
+        self.assertIs(self.calcul.__dict__['getShotResult'], avant)
+
+    def test_marqueur_sans_indicateur_une_ligne_au_journal(self):
+        mod.init()
+        viseur_du_jeu = self.classe()
+        viseur_du_jeu._populate()
+        viseur_du_jeu.active(True)
+        self.horloge.battre(mod.BATTEMENTS_SANS_CALCUL * 2)
+        self.assertEqual(len([ligne for ligne in self.journal if ligne.startswith('aucun calcul recu')]), 1)
 
 
 # ------------------------------------------------------------

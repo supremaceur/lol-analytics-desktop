@@ -38,6 +38,17 @@ GARDE-FOUS (a ne pas elargir sans une nouvelle decision du proprietaire)
     - Aucun reseau, aucun fichier ecrit, aucune publicite. Rien n'est
       garde sur les autres joueurs.
 
+VERSION 0.1.1 (15 decembre 2026)
+    La 0.1.0 n'affichait RIEN : elle cherchait `_SHELL_EXTRA_DATA` dans le
+    module, or c'est un attribut de la CLASSE de calcul ; le mod la
+    croyait absente et renoncait au chargement.
+
+LE MARQUEUR DE CANON DU JOUEUR COMPTE
+    Le jeu ne fait ce calcul que si le marqueur de canon choisi dans les
+    reglages du viseur porte l'indicateur de penetration (`gunTagType`
+    dans GUN_TAG_SHOT_RESULT_TYPES). Sinon `getShotResult` n'est jamais
+    appele : rien a l'ecran, et une ligne au journal le dit.
+
 REGLE DE CONSTRUCTION
     Le mod ne doit JAMAIS gener le jeu : toute erreur est attrapee et
     notee dans le journal du client ; les gestes d'origine du jeu sont
@@ -51,7 +62,7 @@ ete verifie en jeu. Wargaming n'a rien approuve.
 """
 
 ID_MOD = 'fr.draftelyx.penetration'
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 
 DOSSIER_DES_TEXTURES = 'gui/maps/icons/draftelyx/penetration/'
 
@@ -74,6 +85,7 @@ PERIODE = 0.1             # secondes entre deux battements
 FRAICHEUR = 0.4           # un releve plus vieux n'est plus montre
 ERREURS_AVANT_ARRET = 20
 ERREURS_NOTEES = 3
+BATTEMENTS_SANS_CALCUL = 300   # trente secondes de viseur a l'ecran sans un seul calcul du jeu
 
 MODULE_DU_VISEUR = 'gui.Scaleform.daapi.view.battle.shared.crosshair.container'
 CLASSE_DU_VISEUR = 'CrosshairPanelContainer'
@@ -85,7 +97,8 @@ CLASSE_DU_CALCUL = '_CrosshairShotResults'
 GESTE_DU_CALCUL = 'getShotResult'
 FONCTIONS_DU_CALCUL = ('_computePiercingPowerAtDist', '_getAllCollisionDetails', '_shouldRicochet',
                        '_computePenetrationArmor')
-NOMS_DU_MODULE = ('_SHOT_RESULT', '_SHELL_EXTRA_DATA', 'computeDistanceFactor', 'constants')
+NOMS_DE_LA_CLASSE = ('_SHELL_EXTRA_DATA',)
+NOMS_DU_MODULE = ('_SHOT_RESULT', 'computeDistanceFactor', 'constants')
 COMPOSANT_DESTRUCTIBLE = '_CrosshairShotResults__isDestructibleComponent'
 
 # Arguments de `getShotResult`, dans l'ordre, avec leurs valeurs par defaut.
@@ -103,7 +116,7 @@ def lire_le_blindage(module, classe, obus, point, direction, entite):
     Suit les couches dans l'ordre ou le jeu les donne, jusqu'a la premiere
     qui blesse le char (`vehicleDamageFactor`), comme le fait le jeu.
     """
-    donnees = module._SHELL_EXTRA_DATA[obus.kind]
+    donnees = classe._SHELL_EXTRA_DATA[obus.kind]
     if obus.kind == module.constants.SHELL_TYPES.HIGH_EXPLOSIVE:
         return None                              # autre mecanique : pas de nombre honnete
     couches = classe._getAllCollisionDetails(point, direction, entite)
@@ -176,8 +189,10 @@ class Releve(object):
         self._heure = heure
         self._lecture = None
         self._quand = None
+        self.recus = 0           # calculs du jeu recus pendant cette bataille
 
     def noter(self, lecture):
+        self.recus += 1
         self._lecture = lecture
         self._quand = self._heure()
 
@@ -328,6 +343,8 @@ class Afficheur(object):
         self._viseur_du_jeu = None
         self._minuterie = None
         self._erreurs = 0
+        self._battements = 0
+        self._montre = False
 
     def demarrer(self, viseur_du_jeu):
         self._lacher()
@@ -335,6 +352,9 @@ class Afficheur(object):
             return
         self._viseur_du_jeu = viseur_du_jeu
         self._erreurs = 0
+        self._battements = 0
+        self._montre = False
+        self._releve.recus = 0
         self._battre()
 
     def _lacher(self):
@@ -385,8 +405,19 @@ class Afficheur(object):
                 or viseur.getViewID() not in VUES):
             self._calque.cacher()
             return
+        lecture = self._releve.courant()
         self._calque.dessiner(viseur.getOffset(), viseur.getSize(), viseur.getScaleFactor(),
-                              composant.position.z, self._releve.courant())
+                              composant.position.z, lecture)
+        self._temoigner(lecture)
+
+    def _temoigner(self, lecture):
+        """Deux lignes au plus par bataille : de quoi savoir, apres coup, ou cela s'arrete."""
+        if lecture is not None and not self._montre:
+            self._montre = True
+            self._journal('premiers nombres poses a l\'ecran')
+        self._battements += 1
+        if self._battements == BATTEMENTS_SANS_CALCUL and not self._releve.recus:
+            self._journal('aucun calcul recu du jeu : marqueur de canon sans indicateur de penetration ?')
 
 
 # ============================================================
@@ -503,6 +534,7 @@ def init():
         calcul = getattr(module, CLASSE_DU_CALCUL)
         manquants = ([nom for nom in GESTES_DU_VISEUR if not callable(getattr(viseur, nom, None))]
                      + [nom for nom in FONCTIONS_DU_CALCUL + (GESTE_DU_CALCUL,) if not callable(getattr(calcul, nom, None))]
+                     + [nom for nom in NOMS_DE_LA_CLASSE if not hasattr(calcul, nom)]
                      + [nom for nom in NOMS_DU_MODULE if not hasattr(module, nom)])
         if manquants:
             _journal('geste %s introuvable : le mod ne fait rien' % ', '.join(manquants))
