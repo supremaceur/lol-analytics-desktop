@@ -1,4 +1,4 @@
-# Draftelyx - panneaux lateraux des navires pour World of Warships, version 0.2.0
+# Draftelyx - panneaux lateraux des navires pour World of Warships, version 0.2.1
 #
 # Allies a gauche, ennemis a droite : joueur, navire, niveau, classe, vie, puis
 # detection (mer, air), vitesse, portees des canons et des torpilles, sonar, radar.
@@ -41,9 +41,9 @@
 		(position = "absolute")
 		(bind width "stageWidth")
 		(bind height "stageHeight")
-		(hitTest = false)
 	)
 
+	# Seul le bouton prend la souris ; les panneaux la laissent passer.
 	(controller $Instance renderer='DraftelyxPanneau'
 		(bind enabled "utile && !(listesDuJeu)")
 		(args _chemin = "'team.ally.sortedAlive'" _miroir = "false")
@@ -65,6 +65,7 @@
 			(bind top "haut - 20")
 			(width = 64)
 			(height = 18)
+			(hitTest = true)
 			(backgroundColor = 0x99000000)
 		)
 		(element DraftelyxReglage)

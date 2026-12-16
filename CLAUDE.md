@@ -42,7 +42,9 @@ validation du propriétaire entre chacune.
   (`PnFMods/DraftelyxPR/`), affichés au-dessus des navires, et la pastille de marche :
   tous deux par des lignes dans `gui/unbound2/pc/battle/markers/ship_marker.unbound`.
   **Tout fichier `.py` en ASCII** : Python 2.7 refuse le reste, et le mod ne démarre
-  pas (PR de la 1.2.37). `wows/tous-mods.js`, à la
+  pas (PR de la 1.2.37). Pas d'`import` des modules du jeu (`events`, `ui`…, ils sont
+  fournis), ni d'`IOError`, `ValueError`, `IndexError` : refusés (relevé du 16 déc. 2026).
+  Tester par `wows/tests/faux-jeu.js`, qui impose les mêmes interdits. `wows/tous-mods.js`, à la
   demande du propriétaire (16 déc. 2026), retire **tous** les mods, ceux des autres
   compris : il renomme `res_mods` en `res_mods-draftelyx-<date>` à côté, et le
   remet. **Jamais d'effacement des fichiers d'un autre.** Rien ailleurs, jeu fermé. **Ne jamais y lire la cible

@@ -1,5 +1,5 @@
 # DRAFTELYX - World of Warships : mes chiffres du jour et de la session, au port.
-# Version 0.1.0
+# Version 0.1.1
 #
 # A la fin de chaque bataille, le jeu recoit les resultats : ce mod retient
 # ceux DU JOUEUR (degats, destructions, victoire, experience) pendant trois
@@ -53,7 +53,10 @@ def milliers(n):
 def lignes_de(nom):
     try:
         fichier = open(utils.getModDir() + '/' + nom, 'r')
-    except IOError:
+    except Exception as erreur:
+        # 2 : fichier absent. IOError n'existe pas pour un mod.
+        if getattr(erreur, 'errno', None) != 2:
+            raise
         return []
     try:
         return [l.strip().split(';') for l in fichier.read().split('\n') if l.strip()]
@@ -67,7 +70,7 @@ def lire_navires():
     for l in lignes_de('navires.txt'):
         try:
             navires[int(l[0])] = (float(l[1]), float(l[2]), float(l[3]), l[4])
-        except (ValueError, IndexError):
+        except Exception:
             pass
     return navires
 
@@ -124,7 +127,7 @@ def lire_batailles():
             b = dict(zip(CHAMPS, [int(v) for v in l[:6]]))
             b['aleatoire'] = l[6] == 'a'
             batailles.append(b)
-        except (ValueError, IndexError):
+        except Exception:
             pass
     return batailles
 
@@ -281,11 +284,6 @@ class Session(object):
             noter('element non retire : %r' % (erreur,))
 
 
-import constants
-import dataHub
-import events
-import ui
-import utils
-
+# Le jeu fournit events, ui, utils... : les importer est refuse.
 session = Session()
 noter('mod session pret')

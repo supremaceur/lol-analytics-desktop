@@ -23,7 +23,7 @@ const { dossierDuClient, ecrire, lire } = require("./res-mods");
 const { ACTIONS_TOUS } = require("./tous-mods");
 
 const ID = "reglette";
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const SOURCE = path.join(__dirname, "mod", "reglette.unbound");
 const DOSSIER_SAUVEGARDES = "wows-mods-sauvegardes";
 const SAUVEGARDES_MAX = 10;

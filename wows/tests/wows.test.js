@@ -199,8 +199,8 @@ test("eteint par defaut : le jeu est annonce, aucune bataille n'est lue", (t) =>
     batailles: [],
     archive: { nombre: 0, octets: 0 },
     mods: [
-      ["reglette", "0.2.0"], ["parties-quittees", "0.1.0"], ["barres-equipes", "0.1.0"], ["marche-navires", "0.1.0"],
-      ["panneaux-navires", "0.2.0", { opacite: 60, taille: 100 }], ["pr-joueurs", "0.2.0"], ["stats-session", "0.1.0", { opacite: 60 }],
+      ["reglette", "0.2.1"], ["parties-quittees", "0.1.0"], ["barres-equipes", "0.1.0"], ["marche-navires", "0.1.0"],
+      ["panneaux-navires", "0.2.1", { opacite: 60, taille: 100 }], ["pr-joueurs", "0.2.1"], ["stats-session", "0.1.1", { opacite: 60 }],
     ].map(([id, version, reglages]) => ({ id, version, etats: ["client-introuvable"], ...reglages })),
     tousLesMods: { autres: false, ranges: null },
   });

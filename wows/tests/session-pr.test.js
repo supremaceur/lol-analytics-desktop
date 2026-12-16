@@ -7,6 +7,7 @@ const path = require("node:path");
 const { dossierTemporaire } = require("../../wot/tests/fabrique-replay");
 const { PARTAGES, source } = require("../mod-bataille");
 const { agir, resumerMods } = require("../mods");
+const { CHARGEUR } = require("./faux-jeu");
 const { FICHIER_PR, LISTE_JOUEURS, composer, creerGuetPr, lireJoueurs, lireJoueursDuMod } = require("../pr-joueurs");
 const { composerNavires, creerSite } = require("../site");
 const { resumerTous } = require("../tous-mods");
@@ -218,13 +219,12 @@ test("le site : pseudos dans le corps, jamais dans l'adresse ; table en ASCII", 
 // ---- les programmes du jeu --------------------------------------------
 
 const FAUX_JEU = `
-import datetime, imp, json, sys
+${CHARGEUR}
+import datetime
 class O(object):
     def __init__(self, **k): self.__dict__.update(k)
 faits = {'donnees': None, 'poses': 0, 'retires': 0, 'notes': [], 'arrets': 0}
 abonnes = {}
-def module(nom, **k):
-    m = imp.new_module(nom); m.__dict__.update(k); sys.modules[nom] = m
 dossier = sys.argv[2]
 horloge = {'utc': datetime.datetime(2026, 12, 16, 22, 30, 0)}
 bataille = {'infos': None}
@@ -242,8 +242,6 @@ module('events', **dict((n, (lambda n: lambda f: abonnes.__setitem__(n, f))(n)) 
 module('callbacks', callback=lambda d, f: abonnes.__setitem__('minuterie', f) or 3, cancel=lambda h: faits.__setitem__('arrets', faits['arrets'] + 1))
 module('ui', createUiElement=lambda: 7, addDataComponentWithId=poser, updateUiElementData=lambda i, d: faits['donnees'].update(d), deleteUiElement=retirer)
 module('utils', logInfo=lambda m: faits['notes'].append(m), getModDir=lambda: dossier, timeNowUTC=lambda: horloge['utc'], timeNow=lambda: horloge['utc'] + datetime.timedelta(hours=1))
-# Comme le jeu : depuis le fichier. Un caractere non ASCII y est refuse.
-def charger(): imp.load_source('Main', sys.argv[1])
 charger()
 `;
 function jouer(id, dossier, suite) {

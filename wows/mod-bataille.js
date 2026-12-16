@@ -30,9 +30,9 @@ const { dossierDuClient, ecrire, lire } = require("./res-mods");
 const MODS_BATAILLE = {
   "barres-equipes": { version: "0.1.0", partages: { bataille: "DraftelyxBarres" }, python: null, reglable: false },
   "marche-navires": { version: "0.1.0", partages: { marqueur: "DraftelyxMarche" }, python: null, reglable: false },
-  "panneaux-navires": { version: "0.2.0", partages: { bataille: "DraftelyxPanneaux" }, python: "DraftelyxNavires", reglable: true, redimensionnable: true },
-  "pr-joueurs": { version: "0.2.0", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
-  "stats-session": { version: "0.1.0", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
+  "panneaux-navires": { version: "0.2.1", partages: { bataille: "DraftelyxPanneaux" }, python: "DraftelyxNavires", reglable: true, redimensionnable: true },
+  "pr-joueurs": { version: "0.2.1", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
+  "stats-session": { version: "0.1.1", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
 
@@ -40,9 +40,11 @@ const SDK = "https://raw.githubusercontent.com/wgmods/ModSDK/HEAD";
 const DELAI_MS = 15_000;
 const COMMENTAIRE = /<!--[\s\S]*?-->/g;
 
+/** Seuls les panneaux ont un bouton : sans `hitTest`, aucun clic n'arrive (1.2.38). */
+const A_LA_SOURIS = ["DraftelyxPanneaux"];
 const entree = (element) =>
   `\n\t\t<element name="${element}" class="lesta.unbound2.UbElement" elementName="${element}">` +
-  `<properties hitTest = "false"/></element>`;
+  `<properties hitTest = "${A_LA_SOURIS.includes(element)}"/></element>`;
 const motifEntree = (element) => new RegExp(`\\s*<element name="${element}"[^>]*>[\\s\\S]*?</element>`, "g");
 
 const sha1 = (texte) => crypto.createHash("sha1").update(texte, "latin1").digest("hex");

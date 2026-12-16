@@ -8,6 +8,7 @@ const { dossierTemporaire } = require("../../wot/tests/fabrique-replay");
 const { PARTAGES, ajouterEntree, estUneTaille, placeDuPrincipal, source, telechargerListe } = require("../mod-bataille");
 const { brancherWows } = require("../pont");
 const { agir, resumerMods } = require("../mods");
+const { CHARGEUR } = require("./faux-jeu");
 
 const BUILD = "13699633";
 const PYTHON = process.env.DRAFTELYX_PYTHON27 || "C:\\dev\\outils\\python27\\python.exe";
@@ -234,14 +235,11 @@ test("total d'une equipe : en vie, coule, jamais repere", () => {
 
 // ---- les portees (Python) ---------------------------------------------
 
-const FAUX_JEU = `
-import imp, json, sys
+const FAUX_JEU = `${CHARGEUR}
 class O(object):
     def __init__(self, **k): self.__dict__.update(k)
 faits = {'poses': [], 'retires': [], 'notes': []}
 abonnes = {}
-def module(nom, **k):
-    m = imp.new_module(nom); m.__dict__.update(k); sys.modules[nom] = m
 def conso(titre, valeur): return O(title=titre, activeAttributes=O(neutral=[O(paramName='workTime', measuredValue='9'), O(paramName='distShip', measuredValue=valeur)]))
 fiches = [
     {1: O(playerId=11, mainConsumables=[conso('IDS_PCY016_SONARSEARCHPREMIUM', u'5.0')], altConsumables=[[conso('IDS_PCY020_RLSSEARCHPREMIUM', u'10.0'), None]])},
@@ -253,7 +251,7 @@ module('dataHub', getEntityCollections=lambda nom: fiches if nom == 'shipBattleI
 module('events', **dict((n, (lambda n: lambda f: abonnes.__setitem__(n, f))(n)) for n in ('onBattleShown', 'onPlayersListUpdated', 'onBattleQuit')))
 module('ui', createUiElement=lambda: 7, addDataComponentWithId=lambda i, c, d: faits['poses'].append([i, c]), updateUiElementData=lambda i, d: faits.__setitem__('donnees', d), deleteUiElement=lambda i: faits['retires'].append(i))
 module('utils', logInfo=lambda m: faits['notes'].append(m))
-imp.load_source('Main', sys.argv[1])
+charger()
 abonnes['onPlayersListUpdated']()
 assert not faits['poses']
 abonnes['onBattleShown']()
@@ -393,4 +391,12 @@ test("marche : avance, recule, arrete, a tous les caps ; cache tant que la mesur
   assert.equal(marche([...perdu, { t: 120, x: 0.9, y: 0.1, yaw: 0 }]), null);
   // Replay recule dans le temps : on repart de zero.
   assert.equal(marche([...perdu, { t: 50, x: 0.3, y: 0.4, yaw: 0 }]), null);
+});
+
+test("souris : les panneaux la recoivent pour leur bouton, les autres non", () => {
+  assert.match(ajouterEntree(OFFICIELLE, "DraftelyxPanneaux"), /name="DraftelyxPanneaux"[^>]*><properties hitTest = "true"/);
+  assert.match(ajouterEntree(OFFICIELLE, "DraftelyxBarres"), /name="DraftelyxBarres"[^>]*><properties hitTest = "false"/);
+  const racine = /def element DraftelyxPanneaux \(\)[\s\S]*?\r?\n\)/.exec(code(PANNEAUX))[0];
+  assert.doesNotMatch(racine, /hitTest = false/);
+  assert.equal(racine.match(/hitTest = true/g).length, 1);
 });

@@ -1,4 +1,4 @@
-# Draftelyx - reticule a reglette pour World of Warships, version 0.1.0
+# Draftelyx - reticule a reglette pour World of Warships, version 0.2.1
 #
 # Un trait = le deplacement en 1 seconde d'un navire a 30 noeuds, a la
 # distance visee et au zoom en cours. Donc : temps de vol 8 s = 8 traits.

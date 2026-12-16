@@ -1,5 +1,5 @@
 # DRAFTELYX - World of Warships : portees du sonar et du radar de chaque navire.
-# Version 0.1.0
+# Version 0.2.1
 #
 # Complete panneaux-navires.unbound : au debut de la bataille, relit dans les
 # fiches de navire du jeu (celles de son infobulle) la portee du sonar et du
@@ -93,10 +93,5 @@ class Navires(object):
             noter('element non retire : %r' % (erreur,))
 
 
-import constants
-import dataHub
-import events
-import ui
-import utils
-
+# Le jeu fournit events, ui, utils... : les importer est refuse.
 navires = Navires()

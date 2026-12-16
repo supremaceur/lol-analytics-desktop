@@ -1,5 +1,5 @@
 # DRAFTELYX - World of Warships : PR des joueurs de la bataille.
-# Version 0.2.0
+# Version 0.2.1
 #
 # Complete pr-joueurs.unbound. Au debut de la bataille, ce mod ecrit dans son
 # dossier la liste des joueurs (pseudo, navire, camp), effacee a la fin.
@@ -40,7 +40,10 @@ def noter(message):
 def lire_fichier(chemin):
     try:
         fichier = open(chemin, 'r')
-    except IOError:
+    except Exception as erreur:
+        # 2 : fichier absent. IOError n'existe pas pour un mod.
+        if getattr(erreur, 'errno', None) != 2:
+            raise
         return ''
     try:
         return fichier.read()
@@ -67,7 +70,7 @@ def valeurs(texte):
                 sortie['pr_' + l[0]] = int(l[1])
                 sortie['navire_' + l[0]] = int(l[2])
                 sortie['cible_' + l[0]] = int(l[3])
-        except (ValueError, IndexError):
+        except Exception:
             pass
     if sortie:
         moyennes = [sortie.get('equipe_' + n, -1) for n in ('allies', 'ennemis')]
@@ -175,12 +178,6 @@ class Joueurs(object):
             noter('element non retire : %r' % (erreur,))
 
 
-import callbacks
-import constants
-import dataHub
-import events
-import ui
-import utils
-
+# Le jeu fournit events, ui, utils... : les importer est refuse.
 joueurs = Joueurs()
 noter('mod PR pret')
