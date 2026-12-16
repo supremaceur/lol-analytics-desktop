@@ -13,6 +13,7 @@ const { brancherMiseAJour } = require("./maj");
 const { cadreHorsEcranPrincipal } = require("./wot/ecran");
 const { lireDrapeaux } = require("./wot/lancement");
 const { brancherWot, relayerAgent } = require("./wot/pont");
+const { brancherWows } = require("./wows/pont");
 
 // =====================================================================
 // DEVELOPPEMENT SEULEMENT -- deux reglages par variable d'environnement
@@ -424,6 +425,8 @@ app.whenReady().then(() => {
     estHoteAutorise,
     premierChargement: () => premierChargementTermine,
   });
+  // World of Warships : lecture des replays, application ouverte seulement.
+  if (gotLock) brancherWows({ app, ipcMain, journal, fenetre: () => mainWindow, estHoteAutorise });
 
   // ============================================================
   // MISE A JOUR -- notifier, ne pas imposer

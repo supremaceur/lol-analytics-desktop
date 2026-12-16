@@ -159,10 +159,16 @@ function reconnaitreExecutable(cheminExecutable) {
  * pointeur.
  *
  * @param {string} [dossierApps]
+ * @param {object} [jeu] autre jeu Wargaming (`wows/installation.js`) ; World of Tanks par defaut
+ * @param {RegExp} [jeu.motif] nom des dossiers du jeu chez le Game Center
+ * @param {(racine: string) => object | null} [jeu.examiner]
  * @returns {InstallationWot[]} sans doublon, liste vide si le Game
  *   Center est absent
  */
-function installationsDuGameCenter(dossierApps = DOSSIER_GAME_CENTER) {
+function installationsDuGameCenter(
+  dossierApps = DOSSIER_GAME_CENTER,
+  { motif = /^wot\./i, examiner = examinerInstallation } = {},
+) {
   let entrees;
   try {
     entrees = fs.readdirSync(dossierApps, { withFileTypes: true });
@@ -171,7 +177,7 @@ function installationsDuGameCenter(dossierApps = DOSSIER_GAME_CENTER) {
   }
   const trouvees = new Map();
   for (const entree of entrees) {
-    if (!entree.isDirectory() || !/^wot\./i.test(entree.name)) continue;
+    if (!entree.isDirectory() || !motif.test(entree.name)) continue;
     const dossier = path.join(dossierApps, entree.name);
     let fichiers;
     try {
@@ -182,7 +188,7 @@ function installationsDuGameCenter(dossierApps = DOSSIER_GAME_CENTER) {
     for (const fichier of fichiers) {
       const contenu = lirePetitFichier(path.join(dossier, fichier));
       if (!contenu) continue;
-      const installation = examinerInstallation(contenu.trim());
+      const installation = examiner(contenu.trim());
       if (installation) trouvees.set(installation.racine.toLowerCase(), installation);
     }
   }
@@ -192,8 +198,10 @@ function installationsDuGameCenter(dossierApps = DOSSIER_GAME_CENTER) {
 module.exports = {
   DOSSIER_GAME_CENTER,
   NOM_EXECUTABLE,
+  estFichier,
   examinerInstallation,
   installationsDuGameCenter,
+  lirePetitFichier,
   lireVersion,
   racineDepuisExecutable,
   reconnaitreExecutable,

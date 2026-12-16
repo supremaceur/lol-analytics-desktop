@@ -444,6 +444,20 @@ function lireBilan(chemin) {
   return bilan ? { ok: true, bilan } : { ok: false, raison: "forme" };
 }
 
+/**
+ * Le premier bloc seulement, pour World of Warships (`wows/batailles.js`) :
+ * meme en-tete, mais un deuxieme bloc vide.
+ *
+ * ⚠️ BRUT, donnees de tiers comprises : l'appelant ne recopie que des
+ * champs nommes.
+ *
+ * @returns {{ok: true, bloc: unknown} | {ok: false, raison: string}}
+ */
+function lirePremierBloc(chemin) {
+  const lu = lireBlocs(chemin);
+  return lu.ok ? { ok: true, bloc: lu.blocs[0] } : lu;
+}
+
 // ⚠️ `lireBlocs` rend les blocs BRUTS, donnees de tiers comprises : il
 // n'est expose que pour ses tests. Le reste de l'application passe par
 // `lireBilan`.
@@ -457,6 +471,7 @@ module.exports = {
   estObjet,
   identifiant,
   lireBilan,
+  lirePremierBloc,
   nombre,
   resultatsDuJoueur,
   texte,

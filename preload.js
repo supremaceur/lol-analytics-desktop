@@ -182,4 +182,31 @@ contextBridge.exposeInMainWorld("rift", {
       return () => ipcRenderer.removeListener("rift:wot-changement", handler);
     },
   },
+
+  /**
+   * World of Warships -- batailles lues dans les replays du jeu.
+   *
+   * ⚠️ AJOUT OPTIONNEL (16 decembre 2026). Une version anterieure ne
+   * porte PAS ce champ : la page doit verifier sa presence. Ni chemin,
+   * ni pseudonyme ne sont rendus (`wows/batailles.js`).
+   */
+  wows: {
+    /** Etat courant. `null` si l'appel est refuse. */
+    obtenir: () => ipcRenderer.invoke("rift:wows-obtenir"),
+    /**
+     * Autorise ou coupe la lecture des replays.
+     * @param {boolean} active
+     * @returns {Promise<{ok: true, instantane: object} | {ok: false, motif: string}>}
+     */
+    lireBatailles: (active) => ipcRenderer.invoke("rift:wows-lire-batailles", active),
+    /**
+     * S'abonne aux changements. Rend une fonction de desabonnement.
+     * @param {(instantane: object) => void} cb
+     */
+    onChangement(cb) {
+      const handler = (_evt, instantane) => cb(instantane);
+      ipcRenderer.on("rift:wows-changement", handler);
+      return () => ipcRenderer.removeListener("rift:wows-changement", handler);
+    },
+  },
 });
