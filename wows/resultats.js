@@ -44,6 +44,8 @@ const FLUX_MAX = 256 * 1024 * 1024;
 const VALEURS_MAX = 2000;
 /** Seul le debut de la liste privee sert : premium et economie. */
 const PRIVEES_MAX = 10;
+/** Position de l'equipe, la meme dans toutes les versions connues (15.0 a 15.11). */
+const EQUIPE = 6;
 /** Les numeros de compte sont bien au-dela ; -1 et les robots, en deca. */
 const COMPTE_MIN = 100_000;
 /** Plus grand qu'un compteur ou une date : un identifiant de bataille. */
@@ -97,7 +99,7 @@ function chercherPaquet(flux) {
 
 /**
  * @param {unknown} brut contenu du paquet
- * @returns {{ taille: number, valeurs: Record<string, number>, commun: (number | null)[], prive: unknown[] } | null}
+ * @returns {{ taille: number, valeurs: Record<string, number>, rangs: Record<string, number>, commun: (number | null)[], prive: unknown[] } | null}
  */
 function reduire(brut) {
   if (!estObjet(brut) || !estObjet(brut.playersPublicInfo)) return null;
@@ -115,15 +117,24 @@ function reduire(brut) {
     if (typeof v === "boolean") return Number(v);
     return typeof v === "number" && Math.abs(v) < NOMBRE_MAX && !comptes.has(v) ? v : null;
   };
+  const coequipiers = Object.values(brut.playersPublicInfo).filter(
+    (autre) => Array.isArray(autre) && autre !== ligne && autre[EQUIPE] === ligne[EQUIPE]
+  );
   const valeurs = {};
+  // Place du joueur dans son equipe, valeur par valeur : 1 = le meilleur.
+  // C'est tout ce qui sort des autres joueurs : combien font mieux, jamais qui.
+  const rangs = {};
   ligne.forEach((v, i) => {
     const n = nombre(v);
     // Les zeros sont l'immense majorite : absent veut dire zero ou illisible.
-    if (n) valeurs[i] = n;
+    if (!n) return;
+    valeurs[i] = n;
+    if (n > 1) rangs[i] = 1 + coequipiers.filter((autre) => typeof autre[i] === "number" && autre[i] > n).length;
   });
   return {
     taille: ligne.length,
     valeurs,
+    rangs,
     commun: brut.commonList.slice(0, 40).map(nombre),
     prive: brut.privateDataList
       .slice(0, PRIVEES_MAX)

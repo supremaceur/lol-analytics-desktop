@@ -18,10 +18,10 @@ const PSEUDO = "ProprietaireDuCompte";
 const TIERS = "JoueurTiers_42";
 
 function contenu(surcharge = {}) {
-  const moi = [MOI, PSEUDO, 0, "CLAN", true, 111395, TUEUR, null, 45.5, { secret: TIERS }];
+  const moi = [MOI, PSEUDO, 0, "CLAN", true, 111395, 1, null, 45.5, { secret: TIERS }];
   return {
     accountDBID: MOI,
-    playersPublicInfo: { [MOI]: moi, [TUEUR]: [TUEUR, TIERS, 1, "AUTRE", false, 99, MOI, null, 1, {}], "-7": [-7] },
+    playersPublicInfo: { [MOI]: moi, [TUEUR]: [TUEUR, TIERS, 1, "AUTRE", false, 99, 2, null, 99, {}], "-7": [-7, "Robot", 1, "", false, 200000, 1, TUEUR, 12] },
     commonList: [6144910292021093, 4221, 1797386127, 1, "scenario"],
     privateDataList: [1, TUEUR, 0, 0, 2, 17, 0, [178556, 0, 0, 1538, 0], [["liste"], 150000, 1], [], "au-dela", TIERS],
     ...surcharge,
@@ -80,7 +80,8 @@ test("seule la ligne du joueur sort, en nombres : ni nom, ni compte", () => {
   const lu = lireResultats(poser(dossierTemporaire()));
   assert.deepEqual(lu, {
     taille: 10,
-    valeurs: { 4: 1, 5: 111395, 8: 45.5 },
+    valeurs: { 4: 1, 5: 111395, 6: 1, 8: 45.5 },
+    rangs: { 5: 2, 8: 1 },
     commun: [null, 4221, 1797386127, 1, null],
     prive: [1, null, 0, 0, 2, 17, 0, [178556, 0, 0, 1538, 0], [null, 150000, 1], []],
   });
