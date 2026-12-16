@@ -24,7 +24,8 @@ const { creerLecteurDesBatailles } = require("./batailles");
 const { installationsWows } = require("./installation");
 const { FICHIER_REGLAGES, canaux, demarrageWindows, lancerGuetteur } = require("./lancement");
 const { creerLecteurDesFins, joindreLesFins } = require("./mod-resultats");
-const { agir, estUnMod, estUneOpacite, resumerMods } = require("./mods");
+const { agir, agirSurTous, estUnMod, estUneOpacite, resumerMods } = require("./mods");
+const { ACTIONS_TOUS, resumerTous } = require("./tous-mods");
 
 const REGLAGES = ["batailles", "archive", "ouvrirAvecLeJeu"];
 /** Ceux que `modifierReglages` accepte ; `batailles` garde son propre appel. */
@@ -89,6 +90,7 @@ function brancherWows({
       batailles: reglages.batailles ? joindreLesFins(batailles, lecteurDesFins.lire(trouvees)) : [],
       archive: archive.resume(),
       mods: resumerMods(trouvees, donnees),
+      tousLesMods: resumerTous(trouvees),
     };
     derniere = JSON.stringify(instantane);
     if (reglages.archive) void archive.archiver(lecteur.fichiers());
@@ -184,20 +186,31 @@ function brancherWows({
 
   /** Pose ou retire un de nos mods, seulement sur demande de la page et jeu ferme (`mods.js`). */
   let modEnCours = false;
+  /** Une seule operation sur les mods a la fois. */
+  async function seul(operation) {
+    if (modEnCours) return { ok: false, motif: "deja-en-cours" };
+    modEnCours = true;
+    try {
+      const resultat = await operation();
+      return { ...resultat, instantane: photographier() };
+    } finally {
+      modEnCours = false;
+    }
+  }
   ipcMain.handle("rift:wows-mods", async (evenement, demande) => {
     if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
     const action = demande?.action;
     if (!["installer", "retirer"].includes(action) || !estUnMod(demande.id)) return { ok: false, motif: "valeur-invalide" };
     const { opacite } = demande;
     if (opacite !== undefined && !estUneOpacite(opacite)) return { ok: false, motif: "valeur-invalide" };
-    if (modEnCours) return { ok: false, motif: "deja-en-cours" };
-    modEnCours = true;
-    try {
-      const resultat = await agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert, opacite });
-      return { ...resultat, instantane: photographier() };
-    } finally {
-      modEnCours = false;
-    }
+    return seul(() => agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert, opacite }));
+  });
+
+  /** Retire ou remet TOUS les mods, ceux des autres compris : ranges a cote, jamais effaces. */
+  ipcMain.handle("rift:wows-tous-les-mods", async (evenement, action) => {
+    if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    if (typeof action !== "string" || !Object.hasOwn(ACTIONS_TOUS, action)) return { ok: false, motif: "valeur-invalide" };
+    return seul(() => agirSurTous({ action, installations: installations(), journal, ouvert: jeuOuvert }));
   });
 
   // Dit au guetteur que l'application est deja ouverte. Rien n'y passe.

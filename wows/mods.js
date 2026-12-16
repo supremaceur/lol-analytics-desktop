@@ -20,6 +20,7 @@ const { ARGUMENTS_TASKLIST, analyserProcessus } = require("./agent");
 const { estUneOpacite, modsDeBataille } = require("./mod-bataille");
 const resultats = require("./mod-resultats");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
+const { ACTIONS_TOUS } = require("./tous-mods");
 
 const ID = "reglette";
 const VERSION = "0.1.0";
@@ -182,6 +183,29 @@ async function agir({ id, action, installations, donnees, journal, ouvert = jeuO
   return { ok: true };
 }
 
+/**
+ * Retire ou remet tous les mods, ceux des autres compris (`tous-mods.js`).
+ * Plusieurs clients : remettre ne concerne que ceux qui ont un rangement.
+ */
+async function agirSurTous({ action, installations, journal, ouvert = jeuOuvert }) {
+  if (installations.length === 0) return { ok: false, motif: "client-introuvable" };
+  if (await ouvert()) return { ok: false, motif: "jeu-ouvert" };
+  let faits = 0;
+  for (const installation of installations) {
+    let resultat;
+    try {
+      resultat = ACTIONS_TOUS[action](installation);
+    } catch (erreur) {
+      journal(`wows: tous les mods, ${action} impossible (${erreur?.code || "erreur"})`);
+      resultat = { ok: false, motif: "ecriture-impossible" };
+    }
+    if (resultat.ok) faits += 1;
+    else if (resultat.motif !== "rien-a-remettre") return resultat;
+  }
+  journal(`wows: tous les mods, ${action}`);
+  return faits > 0 ? { ok: true } : { ok: false, motif: "rien-a-remettre" };
+}
+
 /** `opacite` : seulement pour un mod qui se regle. */
 const resumerMods = (installations, donnees) =>
   Object.entries(MODS).map(([id, { version, etat, opacite }]) => ({
@@ -191,4 +215,4 @@ const resumerMods = (installations, donnees) =>
     ...(opacite && { opacite: opacite(donnees) }),
   }));
 
-module.exports = { ID, SOURCE, VERSION, agir, ajouterEntree, estUnMod, estUneOpacite, etatDuMod, installer, listeDOrigine, resumerMods, retirer, retirerEntree };
+module.exports = { ID, SOURCE, VERSION, agir, agirSurTous, ajouterEntree, estUnMod, estUneOpacite, etatDuMod, installer, listeDOrigine, resumerMods, retirer, retirerEntree };

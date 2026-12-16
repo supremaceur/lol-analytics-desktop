@@ -212,6 +212,8 @@ contextBridge.exposeInMainWorld("rift", {
       installer: (id, opacite) => ipcRenderer.invoke("rift:wows-mods", { action: "installer", id, opacite }),
       retirer: (id) => ipcRenderer.invoke("rift:wows-mods", { action: "retirer", id }),
     },
+    /** Depuis la 1.2.36 : tous les mods du jeu, ranges a cote puis remis. `action` : "retirer" ou "remettre". */
+    tousLesMods: (action) => ipcRenderer.invoke("rift:wows-tous-les-mods", action),
     /**
      * S'abonne aux changements. Rend une fonction de desabonnement.
      * @param {(instantane: object) => void} cb

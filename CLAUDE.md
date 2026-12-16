@@ -36,7 +36,10 @@ validation du propriétaire entre chacune.
   `PnFModsLoader.py` vide s'il manque ; `wows/mod-bataille.js` pose et retire les
   barres d'équipes et les panneaux latéraux (`gui/unbound2/draftelyx/`,
   `PnFMods/DraftelyxNavires/`) et leurs entrées dans `gui/battle_elements.xml`,
-  à partir de la liste officielle de la même version. Rien ailleurs, jeu fermé. **Ne jamais y lire la cible
+  à partir de la liste officielle de la même version. `wows/tous-mods.js`, à la
+  demande du propriétaire (16 déc. 2026), retire **tous** les mods, ceux des autres
+  compris : il renomme `res_mods` en `res_mods-draftelyx-<date>` à côté, et le
+  remet. **Jamais d'effacement des fichiers d'un autre.** Rien ailleurs, jeu fermé. **Ne jamais y lire la cible
   ni sa vitesse** : ce serait une aide à la visée. Étude :
   `docs/memoire/jeux/wargaming/ETUDE-RETICULE-WOWS.md` du dépôt du site.
 - **Ni changement de version, ni installeur, ni publication** sans

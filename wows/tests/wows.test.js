@@ -199,6 +199,7 @@ test("eteint par defaut : le jeu est annonce, aucune bataille n'est lue", (t) =>
     batailles: [],
     archive: { nombre: 0, octets: 0 },
     mods: ["reglette", "parties-quittees", "barres-equipes", "panneaux-navires"].map((id) => ({ id, version: "0.1.0", etats: ["client-introuvable"], ...(id === "panneaux-navires" && { opacite: 60 }) })),
+    tousLesMods: { autres: false, ranges: null },
   });
   p.pont.observer();
   assert.equal(p.envois.length, 0);
