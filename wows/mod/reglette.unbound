@@ -59,31 +59,6 @@
 		(bind alpha "distanceConnue ? 1 : 0.4")
 
 		(sprite
-			(x = 8)
-			(bind width "longueur - 8")
-			(.graphics
-				(beginFill 0x000000 0.35)
-				(drawRect 0 -2 100 4)
-				(endFill)
-				(beginFill 0xffffff 0.9)
-				(drawRect 0 -1 100 1)
-				(endFill)
-			)
-		)
-		(sprite
-			(bind x "-longueur")
-			(bind width "longueur - 8")
-			(.graphics
-				(beginFill 0x000000 0.35)
-				(drawRect 0 -2 100 4)
-				(endFill)
-				(beginFill 0xffffff 0.9)
-				(drawRect 0 -1 100 1)
-				(endFill)
-			)
-		)
-
-		(sprite
 			(.graphics
 				(beginFill 0x000000 0.35)
 				(drawRect -2 6 4 14)
@@ -108,7 +83,42 @@
 		)
 	)
 
+	(element DraftelyxAxe)
 	(element DraftelyxTempsDeVol)
+)
+
+# Ligne de tir : un trait continu d'un bord a l'autre, dans l'axe du point vise.
+# Des blocs, pas un dessin etire : sa largeur ne suivait pas en jeu.
+(def element DraftelyxAxe () layout=true
+	(scope
+		(macro STAGE_SIZE)
+	)
+	(style
+		(position = "absolute")
+		(bind width "stageWidth")
+		(bind height "stageHeight")
+		(hitTest = false)
+	)
+	(block
+		(style
+			(position = "absolute")
+			(left = "DRX_MARGE")
+			(bind top "floor(stageHeight * 0.5) - 2")
+			(bind width "stageWidth - DRX_MARGE * 2")
+			(height = 4)
+			(backgroundColor = 0x73000000)
+		)
+	)
+	(block
+		(style
+			(position = "absolute")
+			(left = "DRX_MARGE")
+			(bind top "floor(stageHeight * 0.5) - 1")
+			(bind width "stageWidth - DRX_MARGE * 2")
+			(height = 2)
+			(backgroundColor = 0xFFFFFFFF)
+		)
+	)
 )
 
 (def element DraftelyxTrait (_sens:number) layout=false
