@@ -5,7 +5,7 @@
 // Acts as a thin shell : no server-side logic, no auth, just a Chromium
 // view onto the live web app, plus an LCU bridge for live LoL events.
 
-const { app, BrowserWindow, Menu, shell, globalShortcut, ipcMain, screen } = require("electron");
+const { app, BrowserWindow, Menu, shell, globalShortcut, ipcMain, screen, session } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { LcuConnector } = require("./lcu");
@@ -445,6 +445,8 @@ app.whenReady().then(() => {
     fenetre: () => mainWindow,
     estHoteAutorise,
     ouvrirDossier: (chemin) => shell.openPath(chemin),
+    urlCible: TARGET_URL,
+    aller: (adresse, options) => session.defaultSession.fetch(adresse, options),
   });
 
   // ============================================================

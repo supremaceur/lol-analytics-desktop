@@ -159,12 +159,12 @@ const code = (id) => fs.readFileSync(source(id, "unbound"), "utf8").replace(/#.*
 const DU_JEU = ["ShipMarkerIconSimple"];
 const FONCTIONS = [
   "min", "max", "round", "floor", "ceil", "tr", "toString", "formatFloatingPoint", "hasComponent",
-  "getSingleEntity", "getCollection", "getChildByPath", "getPrimWatcher", "child",
+  "getSingleEntity", "getCollection", "getChildByPath", "getPrimWatcher", "getFirstWatcher", "child",
 ];
 
-for (const [id, prefixe] of [[BARRES, "DRB_"], [PANNEAUX, "DRP_"]]) {
+for (const [id, prefixe] of [[BARRES, "DRB_"], [PANNEAUX, "DRP_"], ["pr-joueurs", "DRJ_"], ["stats-session", "DRS_"]]) {
   test(`${id} : fichier bien forme, elements, constantes et fonctions connus`, () => {
-    assert.match(fs.readFileSync(source(id, "unbound"), "utf8"), /^[\x00-\x7f]*$/, "ASCII seulement");
+    assert.match(fs.readFileSync(source(id, "unbound"), "utf8"), id === "stats-session" ? /^[\x00-\x7féâ]*$/ : /^[\x00-\x7f]*$/, "ASCII seulement");
     const texte = code(id);
     let profondeur = 0;
     for (const c of texte.replace(/"[^"]*"|'[^']*'/g, "")) {

@@ -1,0 +1,181 @@
+# Draftelyx - PR des joueurs de la bataille pour World of Warships, version 0.1.0
+#
+# Une ligne par joueur, dans l'ordre des listes : PR du joueur, puis son PR sur
+# ce navire. Les trois PR les plus hauts d'en face portent un rang, de 1 a 3.
+# Contre les listes d'equipes (celles du jeu ou nos panneaux), les valeurs
+# seules ; sans liste, le nom et le navire en plus.
+#
+# Les valeurs viennent de pr-joueurs.py : statistiques publiques, rien du
+# deroulement de la bataille.
+
+# Opacite du fond, de 0 a 1 : remplacee a l'installation par le reglage choisi.
+(def constant DRJ_OPACITE 0.6)
+
+# Memes place et pas que panneaux-navires.unbound.
+(def constant DRJ_LIGNE 20)
+(def constant DRJ_PLACES 12)
+(def constant DRJ_LISTE 328)
+(def constant DRJ_NOMS 126)
+(def constant DRJ_VALEURS 84)
+
+(def element DraftelyxPR () layout=true
+	(scope
+		(macro STAGE_SIZE)
+		(macro GET_PREF 'listesDuJeu' "'battle.ears.enabled'")
+		(var battleDataEntity:gfx = "$datahub.getSingleEntity(CC.battleData)")
+		(var gameModeId:number = "battleDataEntity.battleInfo.gameModeId")
+		(var battleState:number = "battleDataEntity.battleState.battleState" (event "battleDataEntity.battleState.evBattleStateChanged"))
+		(var utile:bool = "gameModeId != SC.Battle.GAME_MODE.PVE && battleState != SC.Common.CLIENT_BATTLE_STATE.END_BATTLE_IDLING")
+		(var haut:number = "max(133, round(stageHeight * 0.157))")
+
+		(var guetteur:gfx = "$datahub.getPrimWatcher(CC.mods_DataComponent, 'draftelyxPR')")
+		(var entite:gfx = "guetteur.entity" (event "guetteur.event"))
+		(var donnees:gfx = "entite ? entite.mods_DataComponent : null")
+		(var toutes:dict = "donnees ? donnees.data : {}" (event "donnees.evDataChanged"))
+		(var pretes:bool = "'equipe_allies' in toutes" (event "donnees.evDataChanged"))
+		(var panneaux:bool = "'panneaux' in toutes ? toutes['panneaux'] : false" (event "donnees.evDataChanged"))
+		(var liste:bool = "listesDuJeu || panneaux")
+	)
+	(style
+		(position = "absolute")
+		(bind width "stageWidth")
+		(bind height "stageHeight")
+		(hitTest = false)
+	)
+	(controller $Instance renderer='DraftelyxPREquipe'
+		(bind enabled "utile && pretes")
+		(args _donnees = "donnees" _chemin = "'team.ally.sortedAlive'" _equipe = "'equipe_allies'" _miroir = "false" _liste = "liste")
+		(bindcall recreate (bind trigger "liste"))
+		(exprs (style (position = "absolute") (bind left "liste ? DRJ_LISTE : 0") (bind top "haut")))
+	)
+	(controller $Instance renderer='DraftelyxPREquipe'
+		(bind enabled "utile && pretes")
+		(args _donnees = "donnees" _chemin = "'team.enemy.sortedAlive'" _equipe = "'equipe_ennemis'" _miroir = "true" _liste = "liste")
+		(bindcall recreate (bind trigger "liste"))
+		(exprs (style (position = "absolute") (bind left "stageWidth - DRJ_VALEURS - (liste ? DRJ_LISTE : DRJ_NOMS)") (bind top "haut")))
+	)
+)
+
+(def element DraftelyxPREquipe (_donnees:gfx, _chemin:str, _equipe:str, _miroir:bool, _liste:bool) layout=true
+	(scope
+		(var toutes:dict = "_donnees.data" (event "_donnees.evDataChanged"))
+		(var moyenne:number = "_equipe in toutes ? toutes[_equipe] : -1")
+	)
+	(style
+		(width = "DRJ_VALEURS + (_liste ? 0 : DRJ_NOMS)")
+		(height = "DRJ_LIGNE * (DRJ_PLACES + 1)")
+		(hitTest = false)
+	)
+	# Moyenne de l'equipe, au-dessus de la colonne des PR.
+	(element DraftelyxPRTexte _x="_miroir ? 0 : (_liste ? 0 : DRJ_NOMS)" _largeur="DRJ_VALEURS" _cote="'center'"
+		(scope (bind _valeur "moyenne < 0 ? 'PR' : 'PR ~ ' + toString(moyenne)") (bind _pr "moyenne"))
+	)
+	(controller $Repeat renderer='DraftelyxPRPlace'
+		(bind count "DRJ_PLACES")
+		(args _donnees = "_donnees" _chemin = "_chemin" _miroir = "_miroir" _liste = "_liste")
+	)
+)
+
+(def element DraftelyxPRPlace (_donnees:gfx, _chemin:str, _miroir:bool, _liste:bool) layout=true
+	(scope
+		(var collection:gfx = "$datahub.getCollection(CC.avatar)")
+		(var equipe:gfx = "collection.getChildByPath(_chemin)" (event "collection.evChildAdded") (event "collection.evChildRemoved"))
+		(var joueur:gfx = "equipe && equipe.items.length > $index ? equipe.items[$index] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+	)
+	(style
+		(position = "absolute")
+		(left = 0)
+		(top = "($index + 1) * DRJ_LIGNE")
+		(width = "DRJ_VALEURS + (_liste ? 0 : DRJ_NOMS)")
+		(height = "DRJ_LIGNE")
+		(hitTest = false)
+	)
+	(controller $Instance renderer='DraftelyxPRJoueur'
+		(bind enabled "joueur")
+		(args _joueur = "joueur" _donnees = "_donnees" _miroir = "_miroir" _liste = "_liste")
+		(bindcall recreate (bind trigger "joueur"))
+	)
+)
+
+(def element DraftelyxPRJoueur (_joueur:gfx, _donnees:gfx, _miroir:bool, _liste:bool) layout=true
+	(scope
+		(var avatar:gfx = "_joueur.avatar")
+		(var nom:str = "avatar.name")
+		(var navire:gfx = "avatar.ship.ref.ship" (event "avatar.evShipRefChanged"))
+		(var sante:gfx = "_joueur.hasComponent(CC.health) ? _joueur.health : null" (event "_joueur.evAdded"))
+		(var vivant:bool = "sante ? sante.isAlive : true" (event "sante.evIsAliveChanged"))
+		(var toutes:dict = "_donnees.data" (event "_donnees.evDataChanged"))
+		(var pr:number = "('pr_' + nom) in toutes ? toutes['pr_' + nom] : -1")
+		(var surNavire:number = "('navire_' + nom) in toutes ? toutes['navire_' + nom] : -1")
+		(var cible:number = "('cible_' + nom) in toutes ? toutes['cible_' + nom] : 0")
+		(var valeurs:number = "_miroir || _liste ? 0 : DRJ_NOMS")
+	)
+	(style
+		(width = "DRJ_VALEURS + (_liste ? 0 : DRJ_NOMS)")
+		(height = "DRJ_LIGNE")
+		(hitTest = false)
+	)
+	(bind alpha "vivant ? 1 : 0.45")
+	(block
+		(style
+			(position = "absolute")
+			(left = 0)
+			(top = 0)
+			(width = "DRJ_VALEURS + (_liste ? 0 : DRJ_NOMS)")
+			(height = "DRJ_LIGNE - 1")
+			(alpha = "DRJ_OPACITE")
+			(backgroundColor = 0xFF000000)
+		)
+	)
+	# Les trois PR les plus hauts d'en face, tant qu'ils sont a flot.
+	(block
+		(style
+			(position = "absolute")
+			(left = "valeurs + 1")
+			(top = 2)
+			(width = 13)
+			(height = 15)
+			(backgroundColor = 0xFFC0392B)
+		)
+		(bind visible "cible > 0 && vivant")
+	)
+	(element DraftelyxPRTexte _x="valeurs + 1" _largeur="13" _cote="'center'"
+		(scope (bind _valeur "cible > 0 && vivant ? toString(cible) : ''"))
+	)
+	(element DraftelyxPRTexte _x="valeurs + 14" _largeur="34" _cote="'right'"
+		(scope (bind _valeur "pr < 0 ? '-' : toString(pr)") (bind _pr "pr"))
+	)
+	(element DraftelyxPRTexte _x="valeurs + 48" _largeur="34" _cote="'right'"
+		(scope (bind _valeur "surNavire < 0 ? '-' : toString(surNavire)") (bind _pr "surNavire"))
+	)
+	(element DraftelyxPRTexte _x="_miroir ? DRJ_VALEURS + 4 : 3" _largeur="_liste ? 0 : 60" _cote="_miroir ? 'right' : 'left'"
+		(scope (bind _valeur "_liste ? '' : nom"))
+	)
+	(element DraftelyxPRTexte _x="_miroir ? DRJ_VALEURS + 66 : 65" _largeur="_liste ? 0 : 58" _cote="_miroir ? 'right' : 'left'"
+		(scope (bind _valeur "_liste || !navire ? '' : tr(navire.nameIDS)"))
+	)
+)
+
+# Un texte d'une ligne ; _pr, s'il est connu, donne la couleur de son palier.
+(def element DraftelyxPRTexte (_x:number, _largeur:number, _cote:str) layout=true
+	(scope
+		(var _valeur:str = '')
+		(var _pr:number = -1)
+	)
+	(style (position = "absolute") (left = "_x") (top = 0) (width = "_largeur") (height = "DRJ_LIGNE") (hitTest = false))
+	(tf
+		(class $FontEnableReadability)
+		(style
+			(position = "absolute")
+			(left = 0)
+			(top = 1)
+			(width = "_largeur")
+			(multiline = false)
+			(fontFamily = '$WWSDefaultFont')
+			(fontSize = 12)
+			(bind textColor "_pr < 0 ? 0xE6E6E6 : _pr < 750 ? 0xFF5A4D : _pr < 1100 ? 0xFE8F3C : _pr < 1350 ? 0xFFC71F : _pr < 1550 ? 0x5FCB2E : _pr < 1750 ? 0x3FB85A : _pr < 2100 ? 0x22CFBC : _pr < 2450 ? 0xDB6CF6 : 0xC05BE8")
+			(textAlign = "_cote")
+		)
+		(bind text "_valeur")
+	)
+)

@@ -1,28 +1,33 @@
 // =====================================================================
-// DRAFTELYX — World of Warships : barres d'equipes et panneaux lateraux
+// DRAFTELYX — World of Warships : mods d'affichage, en bataille et au port
 // =====================================================================
 //
-// Demande du proprietaire, 16 decembre 2026. Deux mods d'affichage, poses
-// dans `bin\<build>\res_mods\` (garde-fous : `res-mods.js`) :
+// Demandes du proprietaire, 16 decembre 2026. Poses dans
+// `bin\<build>\res_mods\` (garde-fous : `res-mods.js`) :
 //   - `gui\unbound2\draftelyx\<mod>.unbound`, a nous ;
-//   - `PnFMods\DraftelyxNavires\Main.py`, a nous (portees sonar et radar) ;
-//   - `gui\battle_elements.xml`, la liste des affichages de bataille :
-//     UNE entree par mod, le reste intact.
+//   - `PnFMods\Draftelyx…\`, a nous, pour les mods qui ont un programme ;
+//   - UNE entree dans un fichier du jeu que d'autres mods se partagent, le
+//     reste intact : `gui\battle_elements.xml`, la liste des affichages de
+//     bataille, ou `gui\unbound2\pc\carousel.unbound`, le carrousel du port.
 //
-// Le jeu n'affiche que ce que cette liste nomme. Si aucun autre mod ne l'a
-// posee, on part de la liste OFFICIELLE de la meme version, publiee par
-// Wargaming : une liste d'une autre version casserait l'interface. Sans
-// reseau ou sans liste de cette version, on refuse et rien n'est ecrit.
+// Le jeu n'affiche que ce que ce fichier nomme. Si aucun autre mod ne l'a
+// pose, on part du fichier OFFICIEL de la meme version, publie par
+// Wargaming : celui d'une autre version casserait l'interface. Sans
+// reseau ou sans fichier de cette version, on refuse et rien n'est ecrit.
 
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { FICHIER_PR } = require("./pr-joueurs");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 
+/** `reglable` : opacite du fond. `donnees` : fichier que l'application depose a cote du programme. */
 const MODS_BATAILLE = {
-  "barres-equipes": { version: "0.1.0", element: "DraftelyxBarres", python: null, reglable: false },
-  "panneaux-navires": { version: "0.1.0", element: "DraftelyxPanneaux", python: "DraftelyxNavires", reglable: true },
+  "barres-equipes": { version: "0.1.0", element: "DraftelyxBarres", partage: "bataille", python: null, reglable: false },
+  "panneaux-navires": { version: "0.1.0", element: "DraftelyxPanneaux", partage: "bataille", python: "DraftelyxNavires", reglable: true },
+  "pr-joueurs": { version: "0.1.0", element: "DraftelyxPR", partage: "bataille", python: "DraftelyxPR", reglable: true },
+  "stats-session": { version: "0.1.0", element: "DraftelyxSession", partage: "port", python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
 
@@ -52,6 +57,38 @@ function placeDuPrincipal(liste) {
 const retirerEntree = (liste, element) => liste.replace(motifEntree(element), "");
 const contientEntree = (liste, element) => motifEntree(element).test(sansCommentaires(liste));
 
+// ---- carrousel du port ------------------------------------------------
+
+/** Parenthese fermante du carrousel des navires, ou -1 si le fichier n'a pas la forme attendue. */
+function finDuCarrousel(texte) {
+  const debuts = [...texte.matchAll(/^\(def element ShipCarousel\s*\(/gm)];
+  if (debuts.length !== 1) return -1;
+  let profondeur = 0;
+  let chaine = null;
+  for (let i = debuts[0].index; i < texte.length; i++) {
+    const c = texte[i];
+    if (chaine) {
+      if (c === chaine) chaine = null;
+    } else if (c === '"' || c === "'") chaine = c;
+    else if (c === "#") {
+      const fin = texte.indexOf("\n", i);
+      if (fin < 0) return -1;
+      i = fin;
+    } else if (c === "(") profondeur++;
+    else if (c === ")" && --profondeur === 0) return i;
+  }
+  return -1;
+}
+
+const ligneDuPort = (element) => `\t(controller $Instance renderer='${element}')\n`;
+const retirerDuPort = (texte, element) => texte.split(ligneDuPort(element)).join("");
+function ajouterAuPort(texte, element) {
+  const nu = retirerDuPort(texte, element);
+  const fin = finDuCarrousel(nu);
+  // La parenthese doit etre seule en tete de ligne : l'entree tient alors sur la sienne.
+  return fin > 0 && nu[fin - 1] === "\n" ? nu.slice(0, fin) + ligneDuPort(element) + nu.slice(fin) : null;
+}
+
 /** @returns {string | null} la liste avec l'entree juste avant l'affichage principal ; `null` si elle est inattendue */
 function ajouterEntree(liste, element) {
   const nue = retirerEntree(liste, element);
@@ -62,47 +99,93 @@ function ajouterEntree(liste, element) {
   return avant.slice(0, avant.length - retrait.length) + entree(element) + retrait + nue.slice(place);
 }
 
-// ---- opacite des panneaux --------------------------------------------
+/**
+ * Les deux fichiers partages. `marquer` y note l'empreinte de l'original,
+ * en commentaire : c'est ce qui permet, au retrait, de rendre la place au jeu.
+ */
+const PARTAGES = {
+  bataille: {
+    chemin: "gui/battle_elements.xml",
+    copie: "battle_elements",
+    estValide: (texte) => placeDuPrincipal(texte) >= 0,
+    ajouter: ajouterEntree,
+    retirer: retirerEntree,
+    contient: contientEntree,
+    marquer(texte) {
+      const fin = texte.indexOf("</elementList>");
+      return `${texte.slice(0, fin)}<!-- draftelyx:origine ${sha1(texte)} -->${texte.slice(fin)}`;
+    },
+    marque: /<!-- draftelyx:origine ([0-9a-f]{40}) -->/,
+  },
+  port: {
+    chemin: "gui/unbound2/pc/carousel.unbound",
+    copie: "carousel",
+    estValide: (texte) => ajouterAuPort(texte, "x") !== null,
+    ajouter: ajouterAuPort,
+    retirer: retirerDuPort,
+    contient: (texte, element) => texte.includes(ligneDuPort(element)),
+    marquer: (texte) => `# draftelyx:origine ${sha1(texte)}\n${texte}`,
+    marque: /^# draftelyx:origine ([0-9a-f]{40})\n/,
+  },
+};
+
+// ---- reglages ecrits dans nos fichiers --------------------------------
 
 const REGLAGES = "wows-mods-reglages.json";
 const OPACITE_DEFAUT = 60;
-const LIGNE_OPACITE = /\(def constant DRP_OPACITE [\d.]+\)/;
+const LIGNE_OPACITE = /(\(def constant DR[PJS]_OPACITE )[\d.]+\)/;
+const LIGNE_FICHIER = /^FICHIER = u'.*'$/m;
 const estUneOpacite = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
 
-/** Pourcentage choisi, garde hors du jeu : il survit a une mise a jour du jeu. */
-function lireOpacite(donnees) {
+function lireReglages(donnees) {
   try {
-    const { opacite } = JSON.parse(fs.readFileSync(path.join(donnees, REGLAGES), "utf8"));
-    return estUneOpacite(opacite) ? opacite : OPACITE_DEFAUT;
+    const lus = JSON.parse(fs.readFileSync(path.join(donnees, REGLAGES), "utf8"));
+    return lus && typeof lus === "object" ? lus : {};
   } catch {
-    return OPACITE_DEFAUT;
+    return {};
   }
 }
+/** `opacite` seule : les panneaux lateraux (1.2.35) ; les suivants portent leur nom. */
+const cleOpacite = (id) => (id === "panneaux-navires" ? "opacite" : `opacite-${id}`);
+/** Pourcentage choisi, garde hors du jeu : il survit a une mise a jour du jeu. */
+function lireOpacite(donnees, id) {
+  const opacite = lireReglages(donnees)[cleOpacite(id)];
+  return estUneOpacite(opacite) ? opacite : OPACITE_DEFAUT;
+}
 
-const avecOpacite = (texte, opacite) => texte.replace(LIGNE_OPACITE, `(def constant DRP_OPACITE ${opacite / 100})`);
+const avecOpacite = (texte, opacite) => texte.replace(LIGNE_OPACITE, (_, debut) => `${debut}${opacite / 100})`);
 /** L'opacite n'est pas un ecart : sans elle, le fichier pose doit etre le notre. */
 const sansOpacite = (texte) => texte && avecOpacite(texte, OPACITE_DEFAUT);
 
-/** Liste officielle de la version installee, ou `null`. */
-async function telechargerListe(version, aller = fetch) {
+/** Chemin en litteral Python : ASCII seulement, quel que soit le nom du compte Windows. */
+const enPython = (texte) => `u'${texte.replace(/[^\w .:-]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)}'`;
+/** Le programme pose sait ou l'application ecrit ; ce chemin n'est pas un ecart. */
+const avecFichier = (texte, chemin) => texte.replace(LIGNE_FICHIER, () => `FICHIER = ${enPython(chemin)}`);
+const sansFichier = (texte) => texte && avecFichier(texte, "");
+
+/** Fichier partage officiel de la version installee, ou `null`. */
+async function telechargerListe(version, aller = fetch, { chemin, estValide } = PARTAGES.bataille) {
   const numero = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?=\.)/.exec(version)?.[0];
   if (!numero) return null;
   try {
-    const reponse = await aller(`${SDK}/${numero}/gui/battle_elements.xml`, { signal: AbortSignal.timeout(DELAI_MS) });
+    const reponse = await aller(`${SDK}/${numero}/${chemin}`, { signal: AbortSignal.timeout(DELAI_MS) });
     if (!reponse.ok) return null;
     const texte = Buffer.from(await reponse.arrayBuffer()).toString("latin1");
-    return texte.length < 512 * 1024 && placeDuPrincipal(texte) >= 0 ? texte : null;
+    return texte.length < 512 * 1024 && estValide(texte) ? texte : null;
   } catch {
     return null;
   }
 }
 
+/** Ce que nos mods gardent a cote de leur programme. */
+const A_EFFACER = ["navires.txt", "batailles.txt"];
+
 function chemins(client, id) {
   const resMods = path.join(client, "res_mods");
-  const { python } = MODS_BATAILLE[id];
+  const { python, partage } = MODS_BATAILLE[id];
   const dossierPython = python && path.join(resMods, "PnFMods", python);
   return {
-    liste: path.join(resMods, "gui", "battle_elements.xml"),
+    liste: path.join(resMods, ...PARTAGES[partage].chemin.split("/")),
     affichage: path.join(resMods, "gui", "unbound2", "draftelyx", `${id}.unbound`),
     dossierPython,
     programme: dossierPython && path.join(dossierPython, "Main.py"),
@@ -111,7 +194,8 @@ function chemins(client, id) {
 }
 
 function creerMod(id) {
-  const { version, element, python, reglable } = MODS_BATAILLE[id];
+  const { version, element, python, reglable, donnees: fichierDeDonnees } = MODS_BATAILLE[id];
+  const partage = PARTAGES[MODS_BATAILLE[id].partage];
 
   /** @returns {"absent" | "installe" | "a-remettre" | "client-introuvable"} */
   function etat(installation) {
@@ -120,41 +204,47 @@ function creerMod(id) {
     try {
       const { liste, affichage, programme, chargeur } = chemins(client, id);
       const present = lire(affichage);
-      const inscrit = contientEntree(lire(liste) ?? "", element);
+      const inscrit = partage.contient(lire(liste) ?? "", element);
       if (present === null && !inscrit) return "absent";
       const aJour =
         inscrit &&
         sansOpacite(present) === sansOpacite(lire(source(id, "unbound"))) &&
-        (!python || (lire(programme) === lire(source(id, "py")) && lire(chargeur) !== null));
+        (!python || (sansFichier(lire(programme)) === sansFichier(lire(source(id, "py"))) && lire(chargeur) !== null));
       return aJour ? "installe" : "a-remettre";
     } catch {
       return "a-remettre";
     }
   }
 
-  async function installer(installation, donnees, { sauvegarder, telecharger = telechargerListe, opacite = lireOpacite(donnees) }) {
+  async function installer(installation, donnees, { sauvegarder, telecharger = telechargerListe, opacite = lireOpacite(donnees, id), navires }) {
     const client = dossierDuClient(installation);
     if (!client) return { ok: false, motif: "client-introuvable" };
-    const { liste, affichage, programme, chargeur } = chemins(client, id);
+    const { liste, affichage, dossierPython, programme, chargeur } = chemins(client, id);
+    const depot = fichierDeDonnees && path.join(dossierPython, fichierDeDonnees);
+    let table = null;
+    if (depot) {
+      table = navires ? await navires() : null;
+      if (table === null && lire(depot) === null) return { ok: false, motif: "site-injoignable" };
+    }
     const presente = lire(liste);
     let depart = presente;
     if (depart === null) {
-      const officielle = await telecharger(installation.version);
+      const officielle = await telecharger(installation.version, undefined, partage);
       if (officielle === null) return { ok: false, motif: "liste-officielle-indisponible" };
-      const fin = officielle.indexOf("</elementList>");
-      depart = `${officielle.slice(0, fin)}<!-- draftelyx:origine ${sha1(officielle)} -->${officielle.slice(fin)}`;
+      depart = partage.marquer(officielle);
     }
-    const suivante = ajouterEntree(depart, element);
+    const suivante = partage.ajouter(depart, element);
     if (suivante === null) return { ok: false, motif: "liste-inattendue" };
-    if (presente !== null && presente !== suivante) sauvegarder(donnees, presente, "battle_elements");
+    if (presente !== null && presente !== suivante) sauvegarder(donnees, presente, partage.copie);
     // Les fichiers d'abord : la liste ne doit jamais nommer un affichage absent.
     ecrire(client, affichage, avecOpacite(lire(source(id, "unbound")), opacite));
     if (python) {
-      ecrire(client, programme, lire(source(id, "py")));
+      ecrire(client, programme, avecFichier(lire(source(id, "py")), path.join(donnees, FICHIER_PR)));
+      if (table !== null) ecrire(client, depot, table);
       if (lire(chargeur) === null) ecrire(client, chargeur, "");
     }
     if (presente !== suivante) ecrire(client, liste, suivante);
-    if (reglable) fs.writeFileSync(path.join(donnees, REGLAGES), JSON.stringify({ opacite }));
+    if (reglable) fs.writeFileSync(path.join(donnees, REGLAGES), JSON.stringify({ ...lireReglages(donnees), [cleOpacite(id)]: opacite }));
     return { ok: true };
   }
 
@@ -164,32 +254,33 @@ function creerMod(id) {
     const { liste, affichage, dossierPython, programme, chargeur } = chemins(client, id);
     // La liste d'abord, pour la meme raison.
     const presente = lire(liste);
-    if (presente !== null && contientEntree(presente, element)) {
-      const rendue = retirerEntree(presente, element);
-      if (estLOriginale(rendue)) {
+    if (presente !== null && partage.contient(presente, element)) {
+      const rendue = partage.retirer(presente, element);
+      if (estLOriginale(rendue, partage.marque)) {
         fs.rmSync(liste);
+        effacerSiVide(path.dirname(liste));
       } else {
-        sauvegarder(donnees, presente, "battle_elements");
+        sauvegarder(donnees, presente, partage.copie);
         ecrire(client, liste, rendue);
       }
     }
     if (lire(affichage) !== null) fs.rmSync(affichage);
     effacerSiVide(path.dirname(affichage));
     if (python) {
-      for (const nom of ["Main.py", "Main.pyc"]) fs.rmSync(path.join(path.dirname(programme), nom), { force: true });
+      for (const nom of ["Main.py", "Main.pyc", ...A_EFFACER]) fs.rmSync(path.join(path.dirname(programme), nom), { force: true });
       const vide = effacerSiVide(dossierPython) && effacerSiVide(path.dirname(dossierPython));
       if (vide && lire(chargeur) === "") fs.rmSync(chargeur);
     }
     return { ok: true };
   }
 
-  return { version, etat, installer, retirer, ...(reglable && { opacite: lireOpacite }) };
+  return { version, etat, installer, retirer, ...(reglable && { opacite: (donnees) => lireOpacite(donnees, id) }) };
 }
 
 /** Liste creee par nous, sans plus aucune entree ni changement : le jeu reprend la sienne. */
-function estLOriginale(liste) {
+function estLOriginale(liste, motif) {
   // Marque posee avec la liste : empreinte de l'original.
-  const marque = /<!-- draftelyx:origine ([0-9a-f]{40}) -->/.exec(liste);
+  const marque = motif.exec(liste);
   return marque !== null && sha1(liste.replace(marque[0], "")) === marque[1];
 }
 
@@ -204,4 +295,4 @@ function effacerSiVide(dossier) {
 
 const modsDeBataille = () => Object.fromEntries(Object.keys(MODS_BATAILLE).map((id) => [id, creerMod(id)]));
 
-module.exports = { ajouterEntree, estUneOpacite, modsDeBataille, placeDuPrincipal, source, telechargerListe };
+module.exports = { PARTAGES, ajouterAuPort, ajouterEntree, estUneOpacite, modsDeBataille, placeDuPrincipal, source, telechargerListe };

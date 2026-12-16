@@ -25,12 +25,16 @@ const { installationsWows } = require("./installation");
 const { FICHIER_REGLAGES, canaux, demarrageWindows, lancerGuetteur } = require("./lancement");
 const { creerLecteurDesFins, joindreLesFins } = require("./mod-resultats");
 const { agir, agirSurTous, estUnMod, estUneOpacite, resumerMods } = require("./mods");
+const { INTERVALLE_MS: INTERVALLE_PR_MS, creerGuetPr } = require("./pr-joueurs");
+const { creerSite } = require("./site");
 const { ACTIONS_TOUS, resumerTous } = require("./tous-mods");
 
 const REGLAGES = ["batailles", "archive", "ouvrirAvecLeJeu"];
 /** Ceux que `modifierReglages` accepte ; `batailles` garde son propre appel. */
 const MODIFIABLES = ["archive", "ouvrirAvecLeJeu"];
 const INTERVALLE_MS = 10_000;
+/** Le mod des PR ne se pose ni ne se retire que d'ici, jeu ferme : inutile de relire son etat a chaque passage. */
+const MEMOIRE_PR_MS = 30_000;
 /** Entre deux replays ouverts jusqu'au bout : l'application reste fluide. */
 const ENTRE_DEUX_OUVERTURES_MS = 200;
 /** La page est prevenue par paquets, pas a chaque replay. */
@@ -44,6 +48,8 @@ const OUVERTURES_PAR_ENVOI = 10;
  * @param {() => import('electron').BrowserWindow | null} contexte.fenetre
  * @param {(hote: string) => boolean} contexte.estHoteAutorise
  * @param {(chemin: string) => Promise<string>} [contexte.ouvrirDossier] `shell.openPath`
+ * @param {string} [contexte.urlCible] adresse du site ; absente, rien ne lui est demande
+ * @param {typeof fetch} [contexte.aller] `fetch` de la session de l'application
  * @param {() => { racine: string, version: string }[]} [contexte.installations] remplacable en test
  * @param {typeof lancerGuetteur} [contexte.guetter] remplacable en test
  * @param {() => Promise<boolean>} [contexte.jeuOuvert] remplacable en test
@@ -56,6 +62,8 @@ function brancherWows({
   fenetre,
   estHoteAutorise,
   ouvrirDossier,
+  urlCible,
+  aller,
   installations = () => installationsWows(),
   guetter = lancerGuetteur,
   jeuOuvert,
@@ -69,6 +77,17 @@ function brancherWows({
   let reglages = { batailles: false, archive: false, ouvrirAvecLeJeu: false };
   /** Derniere photographie envoyee ou rendue ; `null` avant la premiere. */
   let derniere = null;
+  const site = urlCible && aller ? creerSite({ urlCible, aller }) : null;
+  /** Installations ou le mod des PR est pose ; relues a chaque pose, sinon toutes les 30 s. */
+  let avecPr = { le: -Infinity, racines: [] };
+  function racinesAvecPr() {
+    if (Date.now() - avecPr.le > MEMOIRE_PR_MS) {
+      const posee = (i) => resumerMods([i], donnees).some(({ id, etats }) => id === "pr-joueurs" && etats[0] === "installe");
+      avecPr = { le: Date.now(), racines: installations().filter(posee).map(({ racine }) => racine) };
+    }
+    return avecPr.racines;
+  }
+  const guetPr = site && creerGuetPr({ donnees, racines: racinesAvecPr, demander: site.prDesJoueurs, journal });
   /** Minuterie de la prochaine ouverture ; `null` au repos. */
   let ouvertures = null;
 
@@ -192,6 +211,7 @@ function brancherWows({
     modEnCours = true;
     try {
       const resultat = await operation();
+      avecPr.le = -Infinity;
       return { ...resultat, instantane: photographier() };
     } finally {
       modEnCours = false;
@@ -203,7 +223,7 @@ function brancherWows({
     if (!["installer", "retirer"].includes(action) || !estUnMod(demande.id)) return { ok: false, motif: "valeur-invalide" };
     const { opacite } = demande;
     if (opacite !== undefined && !estUneOpacite(opacite)) return { ok: false, motif: "valeur-invalide" };
-    return seul(() => agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert, opacite }));
+    return seul(() => agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert, opacite, navires: site?.navires }));
   });
 
   /** Retire ou remet TOUS les mods, ceux des autres compris : ranges a cote, jamais effaces. */
@@ -226,10 +246,17 @@ function brancherWows({
 
   const minuterie = setInterval(observer, INTERVALLE_MS);
   minuterie.unref?.();
+  const minuteriePr =
+    guetPr &&
+    setInterval(() => {
+      guetPr.regarder().catch((erreur) => journal(`wows: PR des joueurs, lecture impossible (${erreur?.code || "erreur"})`));
+    }, INTERVALLE_PR_MS);
+  minuteriePr?.unref?.();
   return {
     observer,
     arreter: () => {
       clearInterval(minuterie);
+      clearInterval(minuteriePr);
       clearTimeout(ouvertures);
       presence.close();
     },

@@ -1,0 +1,291 @@
+# DRAFTELYX - World of Warships : mes chiffres du jour et de la session, au port.
+# Version 0.1.0
+#
+# A la fin de chaque bataille, le jeu recoit les resultats : ce mod retient
+# ceux DU JOUEUR (degats, destructions, victoire, experience) pendant trois
+# jours, dans un fichier de son propre dossier, et les resume au port.
+#
+# Batailles aleatoires seulement dans les moyennes. Les entrainements et les
+# replays regardes ne comptent pas ; les autres modes sont juste comptes.
+# PR : formule de WoWS Numbers, valeurs attendues lues dans navires.txt, que
+# l'application Draftelyx pose avec le mod.
+#
+# Aucune donnee des autres joueurs, rien n'est envoye. Interface officielle
+# des mods (wgmods/Mods-API-Documentation), Python 2.7.
+
+API_VERSION = 'API_v1.0'
+MOD_NAME = 'DraftelyxSession'
+
+COMPOSANT = 'draftelyxSession'
+PAUSE_SESSION = 75 * 60
+GARDE = 3 * 86400
+DERNIERES = 5
+# Le serveur date la bataille a peu pres quand elle s'affiche ici.
+ECART_TYPE = 240
+
+
+def noter(message):
+    try:
+        utils.logInfo('[Draftelyx] ' + message)
+    except Exception:
+        pass
+
+
+def en_secondes(m):
+    return (m.toordinal() - 719163) * 86400 + m.hour * 3600 + m.minute * 60 + m.second
+
+
+def decalage():
+    """Heure du poste moins heure universelle, au quart d'heure pres."""
+    ecart = en_secondes(utils.timeNow()) - en_secondes(utils.timeNowUTC())
+    return int(round(ecart / 900.0)) * 900
+
+
+def milliers(n):
+    texte = str(int(round(n)))
+    morceaux = []
+    while len(texte) > 3:
+        morceaux.insert(0, texte[-3:])
+        texte = texte[:-3]
+    return ' '.join([texte] + morceaux)
+
+
+def lignes_de(nom):
+    try:
+        fichier = open(utils.getModDir() + '/' + nom, 'r')
+    except IOError:
+        return []
+    try:
+        return [l.strip().split(';') for l in fichier.read().split('\n') if l.strip()]
+    finally:
+        fichier.close()
+
+
+def lire_navires():
+    """{numero: (degats, destructions, taux de victoire, nom)} ; les trois premiers a zero s'ils sont inconnus."""
+    navires = {}
+    for l in lignes_de('navires.txt'):
+        try:
+            navires[int(l[0])] = (float(l[1]), float(l[2]), float(l[3]), l[4])
+        except (ValueError, IndexError):
+            pass
+    return navires
+
+
+def au_dessus(reel, attendu, plancher):
+    return max(0.0, (reel / attendu - plancher) / (1 - plancher))
+
+
+def calculer_pr(batailles, navires):
+    """La formule sur les SOMMES, comme sur le site ; None sans valeur attendue."""
+    r = [0.0, 0.0, 0.0]
+    a = [0.0, 0.0, 0.0]
+    for b in batailles:
+        attendu = navires.get(b['navire'])
+        if not attendu or attendu[0] <= 0 or attendu[1] <= 0 or attendu[2] <= 0:
+            continue
+        r[0] += b['degats']
+        r[1] += b['destructions']
+        r[2] += b['issue'] == 1 and 1 or 0
+        for i in range(3):
+            a[i] += attendu[i]
+    if a[0] <= 0:
+        return None
+    total = 700 * au_dessus(r[0], a[0], 0.4) + 300 * au_dessus(r[1], a[1], 0.1) + 150 * au_dessus(r[2], a[2], 0.7)
+    return int(total + 0.5)
+
+
+def resumer(prefixe, batailles, navires):
+    """Les six cases d'une ligne : batailles, victoires, degats, destructions, experience, PR."""
+    n = len(batailles)
+    if n == 0:
+        return dict([(prefixe + str(i), i == 0 and '0' or '-') for i in range(6)] + [(prefixe + 'pr', -1)])
+    somme = lambda champ: float(sum([b[champ] for b in batailles]))
+    victoires = len([b for b in batailles if b['issue'] == 1])
+    pr = calculer_pr(batailles, navires)
+    return {
+        prefixe + '0': str(n),
+        prefixe + '1': '%d %%' % int(100.0 * victoires / n + 0.5),
+        prefixe + '2': milliers(somme('degats') / n),
+        prefixe + '3': '%.2f' % (somme('destructions') / n),
+        prefixe + '4': milliers(somme('experience') / n),
+        prefixe + '5': pr is None and '-' or milliers(pr),
+        prefixe + 'pr': pr is None and -1 or pr,
+    }
+
+
+CHAMPS = ('debut', 'navire', 'issue', 'degats', 'destructions', 'experience')
+
+
+def lire_batailles():
+    batailles = []
+    for l in lignes_de('batailles.txt'):
+        try:
+            b = dict(zip(CHAMPS, [int(v) for v in l[:6]]))
+            b['aleatoire'] = l[6] == 'a'
+            batailles.append(b)
+        except (ValueError, IndexError):
+            pass
+    return batailles
+
+
+def ecrire_batailles(batailles):
+    fichier = open(utils.getModDir() + '/batailles.txt', 'w')
+    try:
+        for b in batailles:
+            fichier.write(';'.join([str(b[c]) for c in CHAMPS] + [b['aleatoire'] and 'a' or 'x']) + '\n')
+    finally:
+        fichier.close()
+
+
+def derniere_session(batailles):
+    """Meme regle que le site : une pause de plus de 75 minutes entre deux debuts la coupe."""
+    session = []
+    for b in reversed(batailles):
+        if session and session[-1]['debut'] - b['debut'] > PAUSE_SESSION:
+            break
+        session.append(b)
+    return session
+
+
+class Session(object):
+    def __init__(self):
+        self.element = None
+        self.navires = lire_navires()
+        self.batailles = lire_batailles()
+        # Type de chaque bataille vue depuis le lancement du jeu : (instant, type).
+        self.types = []
+        self.type_connu = True
+        self.replay = False
+        events.onBattleShown(self.debut_de_bataille)
+        events.onBattleStart(self.noter_le_type)
+        events.onBattleQuit(self.noter_le_type)
+        events.onBattleStatsReceived(self.resultats_recus)
+        events.onSFMEvent(self.fenetre)
+
+    def debut_de_bataille(self, *args):
+        self.type_connu = False
+        self.replay = False
+        self.noter_le_type()
+
+    def noter_le_type(self, *args):
+        if self.type_connu:
+            return
+        try:
+            infos = dataHub.getSingleEntity('battleData')[constants.UiComponents.battleInfo]
+            if infos.isReplayPlaying:
+                self.replay = True
+            elif infos.battleType:
+                self.types = self.types[-19:] + [(en_secondes(utils.timeNowUTC()), str(infos.battleType).lower())]
+            else:
+                return
+            self.type_connu = True
+        except Exception as erreur:
+            noter('type de bataille illisible : %r' % (erreur,))
+
+    def type_de(self, debut):
+        proches = [(abs(instant - debut), nom) for instant, nom in self.types if abs(instant - debut) <= ECART_TYPE]
+        return proches and min(proches)[1] or ''
+
+    def resultats_recus(self, resultats, *args):
+        if self.replay:
+            return
+        try:
+            moi = resultats['me']
+            commun = resultats['common']
+            debut = int(commun['start_dt'])
+            if debut > 100000000000:
+                debut //= 1000
+            genre = self.type_de(debut)
+            experience = int(moi.get('exp') or 0)
+            # Un entrainement ne rapporte rien : le controle tient meme sans son type.
+            if 'training' in genre or (not genre and experience <= 0):
+                return
+            gagnante = commun.get('winner_team_id')
+            b = {
+                'debut': debut,
+                'navire': int(moi['vehicle_type_id']),
+                'issue': gagnante is not None and gagnante == moi['team_id'] and 1 or (gagnante in (None, -1) and 2 or 0),
+                'degats': int(moi.get('damage') or 0),
+                'destructions': int(moi.get('ships_killed') or 0),
+                'experience': experience,
+                'aleatoire': 'random' in genre,
+            }
+            if not genre:
+                noter('type de bataille inconnu, hors des moyennes')
+            # Les memes resultats peuvent arriver deux fois.
+            autres = [a for a in self.batailles if (a['debut'], a['navire']) != (debut, b['navire'])]
+            limite = en_secondes(utils.timeNowUTC()) - GARDE
+            self.batailles = [a for a in sorted(autres + [b], key=lambda a: a['debut']) if a['debut'] > limite]
+            ecrire_batailles(self.batailles)
+        except Exception as erreur:
+            noter('bataille non comptee : %r' % (erreur,))
+        if self.element is not None:
+            self.afficher()
+
+    def fenetre(self, nom, donnees=None, *args):
+        try:
+            if not donnees or donnees.get('windowName') != 'Dock':
+                return
+        except Exception:
+            return
+        if nom == 'window.show':
+            self.replay = False
+            self.afficher()
+        elif nom == 'window.hide':
+            self.retirer()
+
+    def valeurs(self):
+        ecart = decalage()
+        jour = lambda instant: (instant + ecart) // 86400
+        aujourdhui = jour(en_secondes(utils.timeNowUTC()))
+        aleatoires = [b for b in self.batailles if b['aleatoire']]
+        sortie = resumer('j', [b for b in aleatoires if jour(b['debut']) == aujourdhui], self.navires)
+        sortie.update(resumer('s', derniere_session(aleatoires), self.navires))
+        autres = len([b for b in self.batailles if not b['aleatoire'] and jour(b['debut']) == aujourdhui])
+        sortie['autres'] = autres
+        dernieres = list(reversed(aleatoires))[:DERNIERES]
+        sortie['nombre'] = len(dernieres)
+        for i, b in enumerate(dernieres):
+            local = (b['debut'] + ecart) % 86400
+            navire = self.navires.get(b['navire'])
+            pr = calculer_pr([b], self.navires)
+            sortie.update({
+                'b%dh' % i: '%02d:%02d' % (local // 3600, local % 3600 // 60),
+                'b%dn' % i: navire and navire[3] or '?',
+                'b%di' % i: b['issue'],
+                'b%dd' % i: milliers(b['degats']),
+                'b%df' % i: str(b['destructions']),
+                'b%dx' % i: milliers(b['experience']),
+                'b%dp' % i: pr is None and '-' or milliers(pr),
+                'b%dpr' % i: pr is None and -1 or pr,
+            })
+        return sortie
+
+    def afficher(self):
+        self.retirer()
+        try:
+            self.element = ui.createUiElement()
+            ui.addDataComponentWithId(self.element, COMPOSANT, self.valeurs())
+        except Exception as erreur:
+            noter('resume non affiche : %r' % (erreur,))
+
+    def retirer(self):
+        # L'affichage d'un autre mod peut l'avoir deja efface.
+        element, self.element = self.element, None
+        if element is None:
+            return
+        try:
+            ui.deleteUiElement(element)
+        except Exception as erreur:
+            noter('element non retire : %r' % (erreur,))
+
+
+import constants
+import dataHub
+import events
+import ui
+import utils
+
+session = Session()
+noter('mod session pret')

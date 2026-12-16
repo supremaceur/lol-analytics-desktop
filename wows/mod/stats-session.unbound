@@ -1,0 +1,173 @@
+# Draftelyx - chiffres du jour et de la session au port, World of Warships, version 0.1.0
+#
+# Accroche au carrousel des navires, au-dessus des filtres, a gauche. Un clic
+# deplie les dernieres batailles. Les valeurs viennent de stats-session.py.
+
+# Opacite du fond, de 0 a 1 : remplacee a l'installation par le reglage choisi.
+(def constant DRS_OPACITE 0.6)
+
+(def constant DRS_LARGEUR 372)
+(def constant DRS_LIGNE 17)
+(def constant DRS_BAS 36)
+
+(def element DraftelyxSession () layout=true
+	(scope
+		(event evDraftelyxBascule)
+		(var guetteur:gfx = "$datahub.getPrimWatcher(CC.mods_DataComponent, 'draftelyxSession')")
+		(var entite:gfx = "guetteur.entity" (event "guetteur.event"))
+		(var donnees:gfx = "entite ? entite.mods_DataComponent : null")
+		(var entrainementGuetteur:gfx = "$datahub.getFirstWatcher(CC.trainingRoomWindowState)")
+		(var entrainement:gfx = "entrainementGuetteur ? entrainementGuetteur.entity : null" (event "entrainementGuetteur.event"))
+		(var nombre:number = "donnees && 'nombre' in donnees.data ? donnees.data['nombre'] : 0" (event "donnees.evDataChanged"))
+		(var autres:number = "donnees && 'autres' in donnees.data ? donnees.data['autres'] : 0" (event "donnees.evDataChanged"))
+		(var deplie:bool = false)
+		(bind deplie "!deplie" watch=false init=false (event "evDraftelyxBascule"))
+		(var hauteur:number = "DRS_LIGNE * (3 + (deplie ? nombre : 0)) + 4")
+	)
+	(bind visible "donnees && !entrainement")
+	(style
+		(position = "absolute")
+		(left = 4)
+		(bind top "0 - DRS_BAS - hauteur")
+		(width = "DRS_LARGEUR")
+		(bind height "hauteur")
+	)
+
+	(block
+		(style
+			(position = "absolute")
+			(left = 0)
+			(top = 0)
+			(width = "DRS_LARGEUR")
+			(bind height "hauteur")
+			(alpha = "DRS_OPACITE")
+			(backgroundColor = 0xFF000000)
+			(hitTest = false)
+		)
+	)
+
+	(controller $Instance renderer='DraftelyxSessionTitres'
+		(args _nombre = "nombre")
+		(bindcall recreate (bind trigger "nombre"))
+	)
+	(controller $Instance renderer='DraftelyxSessionLigne'
+		(bind enabled "donnees")
+		(args _donnees = "donnees" _prefixe = "'j'" _titre = "'Aujourd\'hui' + (autres > 0 ? ' (+' + toString(autres) + ')' : '')" _haut = "DRS_LIGNE + 2")
+		(bindcall recreate (bind trigger "donnees"))
+	)
+	(controller $Instance renderer='DraftelyxSessionLigne'
+		(bind enabled "donnees")
+		(args _donnees = "donnees" _prefixe = "'s'" _titre = "'Session'" _haut = "DRS_LIGNE * 2 + 2")
+		(bindcall recreate (bind trigger "donnees"))
+	)
+	(controller $Repeat renderer='DraftelyxSessionBataille'
+		(bind count "donnees && deplie ? nombre : 0")
+		(args _donnees = "donnees")
+	)
+
+	# Tout le panneau se clique, sans rien cacher.
+	(block
+		(style
+			(position = "absolute")
+			(left = 0)
+			(top = 0)
+			(width = "DRS_LARGEUR")
+			(bind height "hauteur")
+			(backgroundColor = 0x01000000)
+		)
+		(dispatch evDraftelyxBascule on='click')
+	)
+)
+
+(def element DraftelyxSessionTitres (_nombre:number) layout=true
+	(style (position = "absolute") (left = 0) (top = 2) (width = "DRS_LARGEUR") (height = "DRS_LIGNE") (hitTest = false))
+	(element DraftelyxSessionTexte _x="6" _largeur="100" _cote="'left'" _couleur="0xFFCC66" (scope (bind _valeur "'Draftelyx' + (_nombre > 0 ? ' +/-' : '')")))
+	(element DraftelyxSessionTexte _x="106" _largeur="34" _cote="'right'" _couleur="0xA8B4BE" (scope (bind _valeur "'Bat.'")))
+	(element DraftelyxSessionTexte _x="140" _largeur="44" _cote="'right'" _couleur="0xA8B4BE" (scope (bind _valeur "'Vict.'")))
+	(element DraftelyxSessionTexte _x="184" _largeur="56" _cote="'right'" _couleur="0xA8B4BE" (scope (bind _valeur "'Dégâts'")))
+	(element DraftelyxSessionTexte _x="240" _largeur="40" _cote="'right'" _couleur="0xA8B4BE" (scope (bind _valeur "'Destr.'")))
+	(element DraftelyxSessionTexte _x="280" _largeur="42" _cote="'right'" _couleur="0xA8B4BE" (scope (bind _valeur "'XP'")))
+	(element DraftelyxSessionTexte _x="322" _largeur="44" _cote="'right'" _couleur="0xA8B4BE" (scope (bind _valeur "'PR'")))
+)
+
+# Moyennes par bataille : jour (j) ou derniere session (s).
+(def element DraftelyxSessionLigne (_donnees:gfx, _prefixe:str, _titre:str, _haut:number) layout=true
+	(scope
+		(var toutes:dict = "_donnees.data" (event "_donnees.evDataChanged"))
+		(var pr:number = "(_prefixe + 'pr') in toutes ? toutes[_prefixe + 'pr'] : -1")
+	)
+	(style (position = "absolute") (left = 0) (top = "_haut") (width = "DRS_LARGEUR") (height = "DRS_LIGNE") (hitTest = false))
+	(element DraftelyxSessionTexte _x="6" _largeur="100" _cote="'left'" _couleur="0xFFFFFF" (scope (bind _valeur "_titre")))
+	(element DraftelyxSessionTexte _x="106" _largeur="34" _cote="'right'" _couleur="0xFFFFFF" (scope (bind _valeur "toutes[_prefixe + '0']")))
+	(element DraftelyxSessionTexte _x="140" _largeur="44" _cote="'right'" _couleur="0xFFFFFF" (scope (bind _valeur "toutes[_prefixe + '1']")))
+	(element DraftelyxSessionTexte _x="184" _largeur="56" _cote="'right'" _couleur="0xFFFFFF" (scope (bind _valeur "toutes[_prefixe + '2']")))
+	(element DraftelyxSessionTexte _x="240" _largeur="40" _cote="'right'" _couleur="0xFFFFFF" (scope (bind _valeur "toutes[_prefixe + '3']")))
+	(element DraftelyxSessionTexte _x="280" _largeur="42" _cote="'right'" _couleur="0xFFFFFF" (scope (bind _valeur "toutes[_prefixe + '4']")))
+	(element DraftelyxSessionTexte _x="322" _largeur="44" _cote="'right'" _couleur="0xFFFFFF"
+		(scope (bind _valeur "toutes[_prefixe + '5']") (bind _pr "pr"))
+	)
+)
+
+(def element DraftelyxSessionBataille (_donnees:gfx) layout=true
+	(scope
+		(var toutes:dict = "_donnees.data" (event "_donnees.evDataChanged"))
+		(var cle:str = "'b' + toString($index)")
+		(var connue:bool = "(cle + 'n') in toutes")
+		(var issue:number = "connue ? toutes[cle + 'i'] : 0")
+		(var pr:number = "connue ? toutes[cle + 'pr'] : -1")
+	)
+	(style
+		(position = "absolute")
+		(left = 0)
+		(top = "($index + 3) * DRS_LIGNE + 2")
+		(width = "DRS_LARGEUR")
+		(height = "DRS_LIGNE")
+		(hitTest = false)
+	)
+	(bind visible "connue")
+	# Issue : vert pour une victoire, rouge pour une defaite, gris pour un nul.
+	(sprite
+		(bind visible "issue == 1")
+		(.graphics (beginFill 0x4ce8aa 1) (drawRect 0 2 3 13) (endFill))
+	)
+	(sprite
+		(bind visible "issue == 0")
+		(.graphics (beginFill 0xfe4d2a 1) (drawRect 0 2 3 13) (endFill))
+	)
+	(sprite
+		(bind visible "issue == 2")
+		(.graphics (beginFill 0xa8b4be 1) (drawRect 0 2 3 13) (endFill))
+	)
+	(element DraftelyxSessionTexte _x="6" _largeur="38" _cote="'left'" _couleur="0xA8B4BE" (scope (bind _valeur "connue ? toutes[cle + 'h'] : ''")))
+	(element DraftelyxSessionTexte _x="44" _largeur="140" _cote="'left'" _couleur="0xFFFFFF" (scope (bind _valeur "connue ? toutes[cle + 'n'] : ''")))
+	(element DraftelyxSessionTexte _x="184" _largeur="56" _cote="'right'" _couleur="0xFFFFFF" (scope (bind _valeur "connue ? toutes[cle + 'd'] : ''")))
+	(element DraftelyxSessionTexte _x="240" _largeur="40" _cote="'right'" _couleur="0xFFFFFF" (scope (bind _valeur "connue ? toutes[cle + 'f'] : ''")))
+	(element DraftelyxSessionTexte _x="280" _largeur="42" _cote="'right'" _couleur="0xFFFFFF" (scope (bind _valeur "connue ? toutes[cle + 'x'] : ''")))
+	(element DraftelyxSessionTexte _x="322" _largeur="44" _cote="'right'" _couleur="0xFFFFFF"
+		(scope (bind _valeur "connue ? toutes[cle + 'p'] : ''") (bind _pr "pr"))
+	)
+)
+
+# Un texte d'une ligne ; _pr, s'il est connu, donne la couleur de son palier.
+(def element DraftelyxSessionTexte (_x:number, _largeur:number, _cote:str, _couleur:number) layout=true
+	(scope
+		(var _valeur:str = '')
+		(var _pr:number = -1)
+	)
+	(style (position = "absolute") (left = "_x") (top = 0) (width = "_largeur") (height = "DRS_LIGNE") (hitTest = false))
+	(tf
+		(class $FontEnableReadability)
+		(style
+			(position = "absolute")
+			(left = 0)
+			(top = 0)
+			(width = "_largeur")
+			(multiline = false)
+			(fontFamily = '$WWSDefaultFont')
+			(fontSize = 12)
+			(bind textColor "_pr < 0 ? _couleur : _pr < 750 ? 0xFF5A4D : _pr < 1100 ? 0xFE8F3C : _pr < 1350 ? 0xFFC71F : _pr < 1550 ? 0x5FCB2E : _pr < 1750 ? 0x3FB85A : _pr < 2100 ? 0x22CFBC : _pr < 2450 ? 0xDB6CF6 : 0xC05BE8")
+			(textAlign = "_cote")
+		)
+		(bind text "_valeur")
+	)
+)
