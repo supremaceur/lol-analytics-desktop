@@ -28,6 +28,12 @@ validation du propriétaire entre chacune.
   `fr.draftelyx.*.wotmod` dans `mods/<version>/`, jamais un autre
   fichier ni un autre dossier, et jamais pendant que le jeu tourne. Les
   tests, eux, ne touchent que de faux dossiers.
+- **World of Warships : même règle, même exception**, à la demande du
+  propriétaire le 16 décembre 2026. `wows/mods.js` pose et retire notre réticule
+  (`wows/mod/reglette.unbound`) et son entrée dans `crosshairs.xml`, dans
+  `bin/<build>/res_mods/gui/` seulement, jeu fermé. **Ne jamais y lire la cible
+  ni sa vitesse** : ce serait une aide à la visée. Étude :
+  `docs/memoire/jeux/wargaming/ETUDE-RETICULE-WOWS.md` du dépôt du site.
 - **Ni changement de version, ni installeur, ni publication** sans
   autorisation explicite : `npm run release` publie sur GitHub et
   déclenche la mise à jour de tous les postes installés.

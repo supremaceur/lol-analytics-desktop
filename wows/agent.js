@@ -153,4 +153,4 @@ function demarrer(argv) {
 
 if (require.main === module) demarrer(process.argv.slice(2));
 
-module.exports = { analyserProcessus, applicationOuverte, reconnaitre };
+module.exports = { ARGUMENTS_TASKLIST, analyserProcessus, applicationOuverte, reconnaitre };

@@ -198,6 +198,7 @@ test("eteint par defaut : le jeu est annonce, aucune bataille n'est lue", (t) =>
     installations: [{ version: "15.11.0.0.1" }],
     batailles: [],
     archive: { nombre: 0, octets: 0 },
+    mods: [{ id: "reglette", version: "0.1.0", etats: ["client-introuvable"] }],
   });
   p.pont.observer();
   assert.equal(p.envois.length, 0);
@@ -249,4 +250,5 @@ test("un reglage illisible un instant ne coupe pas la lecture", (t) => {
 test("les fichiers du module sont dans l'installeur", () => {
   const { build } = require("../../package.json");
   assert.ok(build.files.includes("wows/*.js"));
+  assert.ok(build.files.includes("wows/mod/*"));
 });

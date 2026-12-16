@@ -1,0 +1,203 @@
+# Draftelyx - reticule a reglette pour World of Warships, version 0.1.0
+#
+# Un trait = le deplacement en 1 seconde d'un navire a 30 noeuds, a la
+# distance visee et au zoom en cours. Donc : temps de vol 8 s = 8 traits.
+#
+# Seules donnees lues : distance et temps de vol au point vise, deja
+# affiches par le jeu, et l'angle de la camera. Jamais la cible, sa
+# vitesse ni un point de visee calcule : ce serait une aide a la visee.
+
+(def constant DRX_NOEUDS 30)
+(def constant DRX_METRES_PAR_NOEUD 2.6)
+(def constant DRX_TRAITS 31)
+(def constant DRX_MARGE 80)
+(def constant DRX_DISTANCE_MIN 0.5)
+(def constant DRX_PAS_MIN 9)
+(def constant DRX_PAS_CHIFFRES 34)
+
+(def element DraftelyxReglette (_crosshairId:number = 0) layout=true
+	(scope
+		(var avatarEntity:gfx = "$datahub.getSingleEntity(CC.playerAvatar)")
+		(var isSubmarine:bool = "avatarEntity.avatar ? (avatarEntity.avatar.ship.ref.ship.subtype == ShipTypes.SUBMARINE) : false")
+	)
+	(class $FullsizeAbsolute)
+
+	# Le jeu designe le reticule des sous-marins par son rang dans la liste,
+	# et le notre prend ce rang : on leur rend celui d'origine.
+	(controller $Instance
+		(bind renderer "isSubmarine ? 'DynamicBinocularCrosshairRenderer_01_Dark' : 'DraftelyxRegletteVue'")
+		(args _crosshairId = "_crosshairId")
+	)
+)
+
+(def element DraftelyxRegletteVue (_crosshairId:number = 0) layout=false
+	(scope
+		(var stageComponent:gfx = "$datahub.getSingleEntity(CC.stage).stage")
+		(var stageWidth:number = "stageComponent.width" (event "stageComponent.evStageSizeChanged"))
+		(var stageHeight:number = "stageComponent.height" (event "stageComponent.evStageSizeChanged"))
+		(var demiLargeur:number = "stageWidth * 0.5")
+
+		(var cameraEntity:gfx = "$datahub.getSingleEntity(CC.camera)")
+		(var angle:number = "cameraEntity.camera.frustumAngle" (event "cameraEntity.camera.evFrustumAngleChanged"))
+
+		(var crosshairEntity:gfx = "$datahub.getSingleEntity(CC.crosshair)")
+		(var aimAssist:gfx = "crosshairEntity.aimAssist")
+		(var distance:number = "round(aimAssist.distance * 20) / 20" (event "evEnterFrame"))
+		(var distanceConnue:bool = "distance > DRX_DISTANCE_MIN")
+
+		(var pasReel:number = "distanceConnue ? (demiLargeur / tan(angle * 0.5)) * DRX_NOEUDS * DRX_METRES_PAR_NOEUD / (distance * 1000) : 0")
+		(var pasDuJeu:number = "demiLargeur / min(radToGrad(angle), 70) * 0.6")
+		(var pas:number = "distanceConnue ? pasReel : pasDuJeu")
+
+		(var longueur:number = "demiLargeur - DRX_MARGE")
+		(var dernier:number = "pas > 0 ? floor(longueur / pas) : 0")
+	)
+
+	(sprite
+		(bind x "floor(demiLargeur)")
+		(bind y "floor(stageHeight * 0.5)")
+		(bind alpha "distanceConnue ? 1 : 0.4")
+
+		(sprite
+			(x = 8)
+			(bind width "longueur - 8")
+			(.graphics
+				(beginFill 0x000000 0.35)
+				(drawRect 0 -2 100 4)
+				(endFill)
+				(beginFill 0xffffff 0.9)
+				(drawRect 0 -1 100 1)
+				(endFill)
+			)
+		)
+		(sprite
+			(bind x "-longueur")
+			(bind width "longueur - 8")
+			(.graphics
+				(beginFill 0x000000 0.35)
+				(drawRect 0 -2 100 4)
+				(endFill)
+				(beginFill 0xffffff 0.9)
+				(drawRect 0 -1 100 1)
+				(endFill)
+			)
+		)
+
+		(sprite
+			(.graphics
+				(beginFill 0x000000 0.35)
+				(drawRect -2 6 4 14)
+				(drawRect -2 -20 4 14)
+				(endFill)
+				(beginFill 0x36d6e8 1)
+				(drawRect -1 6 2 14)
+				(drawRect -1 -20 2 14)
+				(endFill)
+			)
+		)
+
+		(controller $Repeat renderer='DraftelyxTrait'
+			(bind count "DRX_TRAITS")
+			(args _sens = "1")
+			(exprs (scope (bind _pas "pas") (bind _dernier "dernier")))
+		)
+		(controller $Repeat renderer='DraftelyxTrait'
+			(bind count "DRX_TRAITS")
+			(args _sens = "-1")
+			(exprs (scope (bind _pas "pas") (bind _dernier "dernier")))
+		)
+	)
+
+	(element DraftelyxTempsDeVol)
+)
+
+(def element DraftelyxTrait (_sens:number) layout=false
+	(scope
+		(var _pas:number = 0)
+		(var _dernier:number = 0)
+		(var estCinq:bool = "$index % 5 == 0")
+	)
+	(bind x "round(_pas * $index) * _sens")
+	(bind visible "$index > 0 && $index <= _dernier && (estCinq || _pas >= DRX_PAS_MIN)")
+
+	(sprite
+		(bind visible "!(estCinq)")
+		(.graphics
+			(beginFill 0x000000 0.35)
+			(drawRect -2 -10 3 20)
+			(endFill)
+			(beginFill 0xffffff 1)
+			(drawRect -1 -9 1 18)
+			(endFill)
+		)
+	)
+	(sprite
+		(bind visible "estCinq")
+		(.graphics
+			(beginFill 0x000000 0.35)
+			(drawRect -2 -16 4 32)
+			(endFill)
+			(beginFill 0x36d6e8 1)
+			(drawRect -1 -15 2 30)
+			(endFill)
+		)
+	)
+
+	(element DraftelyxChiffre "$index"
+		(bind visible "estCinq || _pas >= DRX_PAS_CHIFFRES")
+	)
+)
+
+(def element DraftelyxChiffre (_valeur:str) layout=true
+	(tf
+		(class $FontEnableReadability)
+		(style
+			(position = "absolute")
+			(left = -12)
+			(top = -36)
+			(width = 24)
+			(fontFamily = '$WWSDefaultFont')
+			(fontSize = 12)
+			(textColor = 0xFFFFFF)
+			(textAlign = "center")
+		)
+		(bind text "_valeur")
+	)
+)
+
+# Rappel du temps de vol et de la distance, seulement quand le jeu ne les
+# affiche pas deja (reglage coupe et touche Alt relachee).
+(def element DraftelyxTempsDeVol () layout=true
+	(scope
+		(macro STAGE_SIZE)
+		(var cameraEntity:gfx = "$datahub.getSingleEntity(CC.camera)")
+		(var altVision:bool = "cameraEntity.camera.altVision" (event "cameraEntity.camera.evAltVisionChanged"))
+		(macro GET_PREF 'tempsAffiche' "'battle.ui.crosshairIndicators.timeToTarget'")
+
+		(var crosshairEntity:gfx = "$datahub.getSingleEntity(CC.crosshair)")
+		(var aimAssist:gfx = "crosshairEntity.aimAssist")
+		(var temps:number = "aimAssist.collisionTime" (event "evEnterFrame"))
+		(var distance:number = "aimAssist.distance" (event "evEnterFrame"))
+	)
+	(style
+		(position = "absolute")
+		(bind width "stageWidth")
+		(bind height "stageHeight")
+	)
+	(bind visible "!(altVision || tempsAffiche) && distance > DRX_DISTANCE_MIN && temps > 0")
+
+	(tf
+		(class $FontEnableReadability)
+		(style
+			(position = "absolute")
+			(bind left "floor(stageWidth * 0.5) - 100")
+			(bind top "floor(stageHeight * 0.5) + 26")
+			(width = 200)
+			(fontFamily = '$WWSDefaultFont')
+			(fontSize = 14)
+			(textColor = 0xFFFFFF)
+			(textAlign = "center")
+		)
+		(bind text "formatFloatingPoint(temps, 1) + ' s  -  ' + formatFloatingPoint(distance, 1) + ' km'")
+	)
+)

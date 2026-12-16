@@ -206,6 +206,11 @@ contextBridge.exposeInMainWorld("rift", {
     modifierReglages: (modification) => ipcRenderer.invoke("rift:wows-modifier-reglages", modification),
     /** Ouvre le dossier des copies dans l'explorateur de Windows. */
     ouvrirArchive: () => ipcRenderer.invoke("rift:wows-ouvrir-archive"),
+    /** Reticule Draftelyx (1.2.34) : jeu ferme, dans `res_mods` seulement. */
+    mods: {
+      installer: (id) => ipcRenderer.invoke("rift:wows-mods", { action: "installer", id }),
+      retirer: (id) => ipcRenderer.invoke("rift:wows-mods", { action: "retirer", id }),
+    },
     /**
      * S'abonne aux changements. Rend une fonction de desabonnement.
      * @param {(instantane: object) => void} cb

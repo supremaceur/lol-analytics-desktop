@@ -33,7 +33,7 @@
       "maj.js",
       "maj-etat.js",
       "wot/*.js", "wot/paquets/*",
-      "wows/*.js"
+      "wows/*.js", "wows/mod/*"
     ],
     "directories": {
       "output": "dist"

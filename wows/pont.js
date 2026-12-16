@@ -23,6 +23,7 @@ const { DOSSIER, creerArchive } = require("./archive");
 const { creerLecteurDesBatailles } = require("./batailles");
 const { installationsWows } = require("./installation");
 const { FICHIER_REGLAGES, canaux, demarrageWindows, lancerGuetteur } = require("./lancement");
+const { ID: ID_DU_MOD, agir, resumerMods } = require("./mods");
 
 const REGLAGES = ["batailles", "archive", "ouvrirAvecLeJeu"];
 /** Ceux que `modifierReglages` accepte ; `batailles` garde son propre appel. */
@@ -43,6 +44,7 @@ const OUVERTURES_PAR_ENVOI = 10;
  * @param {(chemin: string) => Promise<string>} [contexte.ouvrirDossier] `shell.openPath`
  * @param {() => { racine: string, version: string }[]} [contexte.installations] remplacable en test
  * @param {typeof lancerGuetteur} [contexte.guetter] remplacable en test
+ * @param {() => Promise<boolean>} [contexte.jeuOuvert] remplacable en test
  * @returns {{ observer: () => void, arreter: () => void }}
  */
 function brancherWows({
@@ -54,6 +56,7 @@ function brancherWows({
   ouvrirDossier,
   installations = () => installationsWows(),
   guetter = lancerGuetteur,
+  jeuOuvert,
 }) {
   const donnees = app.getPath("userData");
   const cheminReglages = path.join(donnees, FICHIER_REGLAGES);
@@ -83,6 +86,7 @@ function brancherWows({
       installations: trouvees.map(({ version }) => ({ version })),
       batailles: reglages.batailles ? batailles : [],
       archive: archive.resume(),
+      mods: [resumerMods(trouvees)],
     };
     derniere = JSON.stringify(instantane);
     if (reglages.archive) void archive.archiver(lecteur.fichiers());
@@ -174,6 +178,22 @@ function brancherWows({
   ipcMain.handle("rift:wows-ouvrir-archive", async (evenement) => {
     if (!autorise(evenement) || !ouvrirDossier || !fs.existsSync(dossierArchive)) return { ok: false };
     return { ok: (await ouvrirDossier(dossierArchive)) === "" };
+  });
+
+  /** Pose ou retire notre reticule, seulement sur demande de la page et jeu ferme (`mods.js`). */
+  let modEnCours = false;
+  ipcMain.handle("rift:wows-mods", async (evenement, demande) => {
+    if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    const action = demande?.action;
+    if (!["installer", "retirer"].includes(action) || demande.id !== ID_DU_MOD) return { ok: false, motif: "valeur-invalide" };
+    if (modEnCours) return { ok: false, motif: "deja-en-cours" };
+    modEnCours = true;
+    try {
+      const resultat = await agir({ action, installations: installations(), donnees, journal, ouvert: jeuOuvert });
+      return { ...resultat, instantane: photographier() };
+    } finally {
+      modEnCours = false;
+    }
   });
 
   // Dit au guetteur que l'application est deja ouverte. Rien n'y passe.
