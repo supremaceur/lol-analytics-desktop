@@ -1,8 +1,8 @@
 // =====================================================================
-// DRAFTELYX — World of Warships : poser et retirer nos deux mods
+// DRAFTELYX — World of Warships : poser et retirer nos mods
 // =====================================================================
 //
-// ⚠️ Avec `mod-resultats.js`, SEULS fichiers de `wows/` qui ecrivent dans
+// ⚠️ Avec `mod-resultats.js` et `mod-bataille.js`, SEULS fichiers de `wows/` qui ecrivent dans
 // le dossier du jeu, a la demande du proprietaire (16 decembre 2026). Ici,
 // le reticule, dans cette limite :
 //   - `bin\<build>\res_mods\gui\unbound2\draftelyx\reglette.unbound`, a nous ;
@@ -17,6 +17,7 @@ const path = require("node:path");
 
 const { DELAI_TASKLIST_MS, TASKLIST, executer } = require("../wot/agent");
 const { ARGUMENTS_TASKLIST, analyserProcessus } = require("./agent");
+const { modsDeBataille } = require("./mod-bataille");
 const resultats = require("./mod-resultats");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 
@@ -100,29 +101,30 @@ function etatDuMod(installation) {
   }
 }
 
-function sauvegarder(donnees, liste, maintenant) {
+/** Copie d'une liste partagee avant de la changer ; les plus anciennes sont effacees. */
+function sauvegarder(donnees, liste, nom = "crosshairs", maintenant = new Date()) {
   const dossier = path.join(donnees, DOSSIER_SAUVEGARDES);
   fs.mkdirSync(dossier, { recursive: true });
-  fs.writeFileSync(path.join(dossier, `crosshairs-${maintenant.toISOString().replace(/[:.]/g, "-")}.xml`), liste, "latin1");
-  const copies = fs.readdirSync(dossier).filter((nom) => /^crosshairs-.*\.xml$/.test(nom)).sort();
-  for (const nom of copies.slice(0, -SAUVEGARDES_MAX)) fs.rmSync(path.join(dossier, nom), { force: true });
+  fs.writeFileSync(path.join(dossier, `${nom}-${maintenant.toISOString().replace(/[:.]/g, "-")}.xml`), liste, "latin1");
+  const copies = fs.readdirSync(dossier).filter((f) => f.startsWith(`${nom}-`) && f.endsWith(".xml")).sort();
+  for (const ancienne of copies.slice(0, -SAUVEGARDES_MAX)) fs.rmSync(path.join(dossier, ancienne), { force: true });
 }
 
-function installer(installation, donnees, maintenant = new Date()) {
+function installer(installation, donnees) {
   const client = dossierDuClient(installation);
   if (!client) return { ok: false, motif: "client-introuvable" };
   const { liste, notre } = chemins(client);
   const presente = lire(liste);
   const suivante = ajouterEntree(presente ?? listeDOrigine());
   if (suivante === null) return { ok: false, motif: "liste-inattendue" };
-  if (presente !== null && presente !== suivante) sauvegarder(donnees, presente, maintenant);
+  if (presente !== null && presente !== suivante) sauvegarder(donnees, presente);
   // Le reticule d'abord : la liste ne doit jamais nommer un fichier absent.
   ecrire(client, notre, fs.readFileSync(SOURCE, "latin1"));
   if (presente !== suivante) ecrire(client, liste, suivante);
   return { ok: true };
 }
 
-function retirer(installation, donnees, maintenant = new Date()) {
+function retirer(installation, donnees) {
   const client = dossierDuClient(installation);
   if (!client) return { ok: false, motif: "client-introuvable" };
   const { liste, notre } = chemins(client);
@@ -132,7 +134,7 @@ function retirer(installation, donnees, maintenant = new Date()) {
       // Liste que nous avions creee : le jeu reprend la sienne.
       fs.rmSync(liste);
     } else {
-      sauvegarder(donnees, presente, maintenant);
+      sauvegarder(donnees, presente);
       ecrire(client, liste, retirerEntree(presente));
     }
   }
@@ -157,18 +159,19 @@ async function jeuOuvert() {
 const MODS = {
   [ID]: { version: VERSION, etat: etatDuMod, installer, retirer },
   [resultats.ID]: { version: resultats.VERSION, etat: resultats.etat, installer: resultats.installer, retirer: resultats.retirer },
+  ...modsDeBataille(),
 };
 const estUnMod = (id) => typeof id === "string" && Object.hasOwn(MODS, id);
 
 /** Applique une action a toutes les installations trouvees. */
-async function agir({ id, action, installations, donnees, journal, ouvert = jeuOuvert }) {
+async function agir({ id, action, installations, donnees, journal, ouvert = jeuOuvert, telecharger }) {
   if (installations.length === 0) return { ok: false, motif: "client-introuvable" };
   if (await ouvert()) return { ok: false, motif: "jeu-ouvert" };
   const faire = MODS[id][action];
   for (const installation of installations) {
     let resultat;
     try {
-      resultat = faire(installation, donnees);
+      resultat = await faire(installation, donnees, { sauvegarder, telecharger });
     } catch (erreur) {
       journal(`wows: mod ${id}, ${action} impossible (${erreur?.code || "erreur"})`);
       resultat = { ok: false, motif: "ecriture-impossible" };

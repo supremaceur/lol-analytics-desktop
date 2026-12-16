@@ -77,7 +77,7 @@ test("chaque mod se pose seul, jeu ferme", async () => {
   assert.deepEqual(await agir({ ...demande, ouvert: async () => false }), { ok: true });
   assert.deepEqual(
     resumerMods([c.installation]).map(({ id, etats }) => [id, ...etats]),
-    [["reglette", "absent"], [ID, "installe"]]
+    [["reglette", "absent"], [ID, "installe"], ["barres-equipes", "absent"], ["panneaux-navires", "absent"]]
   );
 });
 

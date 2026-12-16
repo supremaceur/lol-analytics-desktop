@@ -1,0 +1,232 @@
+# Draftelyx - barres de vie des deux equipes pour World of Warships, version 0.1.0
+#
+# De part et d'autre du score : les points de vie restants de chaque equipe,
+# en 20 cases et en chiffres.
+#
+# Seules donnees lues : celles que l'interface du jeu a deja. Un ennemi jamais
+# repere compte pour ses points de vie maximum, ceux de l'infobulle du jeu ;
+# un ennemi perdu de vue garde sa derniere valeur connue. Rien n'est devine.
+
+(def constant DRB_CASES 20)
+(def constant DRB_PAS 9)
+(def constant DRB_ECART 130)
+(def constant DRB_HAUT 44)
+(def constant DRB_NAVIRES_MAX 12)
+
+(def element DraftelyxBarres () layout=true
+	(scope
+		(macro STAGE_SIZE)
+		(var battleDataEntity:gfx = "$datahub.getSingleEntity(CC.battleData)")
+		(var gameModeId:number = "battleDataEntity.battleInfo.gameModeId")
+		(var battleState:number = "battleDataEntity.battleState.battleState" (event "battleDataEntity.battleState.evBattleStateChanged"))
+
+		(var collection:gfx = "$datahub.getCollection(CC.avatar)")
+		(var allies:gfx = "collection.getChildByPath('team.ally.sortedLeftTeam')" (event "collection.evChildAdded") (event "collection.evChildRemoved"))
+		(var ennemies:gfx = "collection.getChildByPath('team.enemy.byTeams')" (event "collection.evChildAdded") (event "collection.evChildRemoved"))
+		(var nombreEnnemies:number = "ennemies ? ennemies.childrenCount : 0" (event "ennemies.evChildrenCountChanged"))
+		(var ennemie:gfx = "nombreEnnemies == 1 ? ennemies.child(0) : null")
+
+		# Deux equipes, en bataille : ni operation, ni mode a plusieurs camps.
+		(var utile:bool = "allies && ennemie && gameModeId != SC.Battle.GAME_MODE.PVE && battleState != SC.Common.CLIENT_BATTLE_STATE.END_BATTLE_IDLING")
+	)
+	(style
+		(position = "absolute")
+		(bind width "stageWidth")
+		(bind height "stageHeight")
+		(hitTest = false)
+	)
+
+	(controller $Instance renderer='DraftelyxBarre'
+		(bind enabled "utile")
+		(args _equipe = "allies" _sens = "-1")
+	)
+	(controller $Instance renderer='DraftelyxBarre'
+		(bind enabled "utile")
+		(args _equipe = "ennemie" _sens = "1")
+	)
+)
+
+# _sens : -1 a gauche du score (allies), 1 a droite (ennemis).
+(def element DraftelyxBarre (_equipe:gfx, _sens:number) layout=true
+	(scope
+		(macro STAGE_SIZE)
+		(var equipe:gfx = "_equipe")
+		(var nombre:number = "equipe ? equipe.items.length : 0" (event "equipe.evAdded") (event "equipe.evRemoved"))
+
+		# Un navire par ligne : n navire, s sante, f fiche du jeu, m maximum, v valeur.
+		(var n0:gfx = "equipe && equipe.items.length > 0 ? equipe.items[0] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s0:gfx = "n0 && n0.hasComponent(CC.health) ? n0.health : null" (event "n0.evAdded"))
+		(var g0:gfx = "n0 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n0.avatar.id) : null")
+		(var f0:gfx = "g0 ? g0.entity : null" (event "g0.event"))
+		(var c0:gfx = "f0 ? f0.shipBattleInfo.condensedTTX : null" (event "f0.shipBattleInfo.evChanged"))
+		(var m0:number = "s0 && s0.max > 0 ? s0.max : c0 && c0.health ? c0.health.value : 0" (event "s0.evMaxChanged") (event "f0.shipBattleInfo.evChanged"))
+		(var v0:number = "s0 && !(s0.isAlive) ? 0 : s0 && s0.value > 0 ? s0.value : m0" (event "s0.evValueChanged") (event "s0.evIsAliveChanged"))
+
+		(var n1:gfx = "equipe && equipe.items.length > 1 ? equipe.items[1] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s1:gfx = "n1 && n1.hasComponent(CC.health) ? n1.health : null" (event "n1.evAdded"))
+		(var g1:gfx = "n1 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n1.avatar.id) : null")
+		(var f1:gfx = "g1 ? g1.entity : null" (event "g1.event"))
+		(var c1:gfx = "f1 ? f1.shipBattleInfo.condensedTTX : null" (event "f1.shipBattleInfo.evChanged"))
+		(var m1:number = "s1 && s1.max > 0 ? s1.max : c1 && c1.health ? c1.health.value : 0" (event "s1.evMaxChanged") (event "f1.shipBattleInfo.evChanged"))
+		(var v1:number = "s1 && !(s1.isAlive) ? 0 : s1 && s1.value > 0 ? s1.value : m1" (event "s1.evValueChanged") (event "s1.evIsAliveChanged"))
+
+		(var n2:gfx = "equipe && equipe.items.length > 2 ? equipe.items[2] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s2:gfx = "n2 && n2.hasComponent(CC.health) ? n2.health : null" (event "n2.evAdded"))
+		(var g2:gfx = "n2 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n2.avatar.id) : null")
+		(var f2:gfx = "g2 ? g2.entity : null" (event "g2.event"))
+		(var c2:gfx = "f2 ? f2.shipBattleInfo.condensedTTX : null" (event "f2.shipBattleInfo.evChanged"))
+		(var m2:number = "s2 && s2.max > 0 ? s2.max : c2 && c2.health ? c2.health.value : 0" (event "s2.evMaxChanged") (event "f2.shipBattleInfo.evChanged"))
+		(var v2:number = "s2 && !(s2.isAlive) ? 0 : s2 && s2.value > 0 ? s2.value : m2" (event "s2.evValueChanged") (event "s2.evIsAliveChanged"))
+
+		(var n3:gfx = "equipe && equipe.items.length > 3 ? equipe.items[3] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s3:gfx = "n3 && n3.hasComponent(CC.health) ? n3.health : null" (event "n3.evAdded"))
+		(var g3:gfx = "n3 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n3.avatar.id) : null")
+		(var f3:gfx = "g3 ? g3.entity : null" (event "g3.event"))
+		(var c3:gfx = "f3 ? f3.shipBattleInfo.condensedTTX : null" (event "f3.shipBattleInfo.evChanged"))
+		(var m3:number = "s3 && s3.max > 0 ? s3.max : c3 && c3.health ? c3.health.value : 0" (event "s3.evMaxChanged") (event "f3.shipBattleInfo.evChanged"))
+		(var v3:number = "s3 && !(s3.isAlive) ? 0 : s3 && s3.value > 0 ? s3.value : m3" (event "s3.evValueChanged") (event "s3.evIsAliveChanged"))
+
+		(var n4:gfx = "equipe && equipe.items.length > 4 ? equipe.items[4] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s4:gfx = "n4 && n4.hasComponent(CC.health) ? n4.health : null" (event "n4.evAdded"))
+		(var g4:gfx = "n4 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n4.avatar.id) : null")
+		(var f4:gfx = "g4 ? g4.entity : null" (event "g4.event"))
+		(var c4:gfx = "f4 ? f4.shipBattleInfo.condensedTTX : null" (event "f4.shipBattleInfo.evChanged"))
+		(var m4:number = "s4 && s4.max > 0 ? s4.max : c4 && c4.health ? c4.health.value : 0" (event "s4.evMaxChanged") (event "f4.shipBattleInfo.evChanged"))
+		(var v4:number = "s4 && !(s4.isAlive) ? 0 : s4 && s4.value > 0 ? s4.value : m4" (event "s4.evValueChanged") (event "s4.evIsAliveChanged"))
+
+		(var n5:gfx = "equipe && equipe.items.length > 5 ? equipe.items[5] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s5:gfx = "n5 && n5.hasComponent(CC.health) ? n5.health : null" (event "n5.evAdded"))
+		(var g5:gfx = "n5 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n5.avatar.id) : null")
+		(var f5:gfx = "g5 ? g5.entity : null" (event "g5.event"))
+		(var c5:gfx = "f5 ? f5.shipBattleInfo.condensedTTX : null" (event "f5.shipBattleInfo.evChanged"))
+		(var m5:number = "s5 && s5.max > 0 ? s5.max : c5 && c5.health ? c5.health.value : 0" (event "s5.evMaxChanged") (event "f5.shipBattleInfo.evChanged"))
+		(var v5:number = "s5 && !(s5.isAlive) ? 0 : s5 && s5.value > 0 ? s5.value : m5" (event "s5.evValueChanged") (event "s5.evIsAliveChanged"))
+
+		(var n6:gfx = "equipe && equipe.items.length > 6 ? equipe.items[6] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s6:gfx = "n6 && n6.hasComponent(CC.health) ? n6.health : null" (event "n6.evAdded"))
+		(var g6:gfx = "n6 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n6.avatar.id) : null")
+		(var f6:gfx = "g6 ? g6.entity : null" (event "g6.event"))
+		(var c6:gfx = "f6 ? f6.shipBattleInfo.condensedTTX : null" (event "f6.shipBattleInfo.evChanged"))
+		(var m6:number = "s6 && s6.max > 0 ? s6.max : c6 && c6.health ? c6.health.value : 0" (event "s6.evMaxChanged") (event "f6.shipBattleInfo.evChanged"))
+		(var v6:number = "s6 && !(s6.isAlive) ? 0 : s6 && s6.value > 0 ? s6.value : m6" (event "s6.evValueChanged") (event "s6.evIsAliveChanged"))
+
+		(var n7:gfx = "equipe && equipe.items.length > 7 ? equipe.items[7] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s7:gfx = "n7 && n7.hasComponent(CC.health) ? n7.health : null" (event "n7.evAdded"))
+		(var g7:gfx = "n7 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n7.avatar.id) : null")
+		(var f7:gfx = "g7 ? g7.entity : null" (event "g7.event"))
+		(var c7:gfx = "f7 ? f7.shipBattleInfo.condensedTTX : null" (event "f7.shipBattleInfo.evChanged"))
+		(var m7:number = "s7 && s7.max > 0 ? s7.max : c7 && c7.health ? c7.health.value : 0" (event "s7.evMaxChanged") (event "f7.shipBattleInfo.evChanged"))
+		(var v7:number = "s7 && !(s7.isAlive) ? 0 : s7 && s7.value > 0 ? s7.value : m7" (event "s7.evValueChanged") (event "s7.evIsAliveChanged"))
+
+		(var n8:gfx = "equipe && equipe.items.length > 8 ? equipe.items[8] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s8:gfx = "n8 && n8.hasComponent(CC.health) ? n8.health : null" (event "n8.evAdded"))
+		(var g8:gfx = "n8 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n8.avatar.id) : null")
+		(var f8:gfx = "g8 ? g8.entity : null" (event "g8.event"))
+		(var c8:gfx = "f8 ? f8.shipBattleInfo.condensedTTX : null" (event "f8.shipBattleInfo.evChanged"))
+		(var m8:number = "s8 && s8.max > 0 ? s8.max : c8 && c8.health ? c8.health.value : 0" (event "s8.evMaxChanged") (event "f8.shipBattleInfo.evChanged"))
+		(var v8:number = "s8 && !(s8.isAlive) ? 0 : s8 && s8.value > 0 ? s8.value : m8" (event "s8.evValueChanged") (event "s8.evIsAliveChanged"))
+
+		(var n9:gfx = "equipe && equipe.items.length > 9 ? equipe.items[9] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s9:gfx = "n9 && n9.hasComponent(CC.health) ? n9.health : null" (event "n9.evAdded"))
+		(var g9:gfx = "n9 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n9.avatar.id) : null")
+		(var f9:gfx = "g9 ? g9.entity : null" (event "g9.event"))
+		(var c9:gfx = "f9 ? f9.shipBattleInfo.condensedTTX : null" (event "f9.shipBattleInfo.evChanged"))
+		(var m9:number = "s9 && s9.max > 0 ? s9.max : c9 && c9.health ? c9.health.value : 0" (event "s9.evMaxChanged") (event "f9.shipBattleInfo.evChanged"))
+		(var v9:number = "s9 && !(s9.isAlive) ? 0 : s9 && s9.value > 0 ? s9.value : m9" (event "s9.evValueChanged") (event "s9.evIsAliveChanged"))
+
+		(var n10:gfx = "equipe && equipe.items.length > 10 ? equipe.items[10] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s10:gfx = "n10 && n10.hasComponent(CC.health) ? n10.health : null" (event "n10.evAdded"))
+		(var g10:gfx = "n10 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n10.avatar.id) : null")
+		(var f10:gfx = "g10 ? g10.entity : null" (event "g10.event"))
+		(var c10:gfx = "f10 ? f10.shipBattleInfo.condensedTTX : null" (event "f10.shipBattleInfo.evChanged"))
+		(var m10:number = "s10 && s10.max > 0 ? s10.max : c10 && c10.health ? c10.health.value : 0" (event "s10.evMaxChanged") (event "f10.shipBattleInfo.evChanged"))
+		(var v10:number = "s10 && !(s10.isAlive) ? 0 : s10 && s10.value > 0 ? s10.value : m10" (event "s10.evValueChanged") (event "s10.evIsAliveChanged"))
+
+		(var n11:gfx = "equipe && equipe.items.length > 11 ? equipe.items[11] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+		(var s11:gfx = "n11 && n11.hasComponent(CC.health) ? n11.health : null" (event "n11.evAdded"))
+		(var g11:gfx = "n11 ? $datahub.getPrimWatcher(CC.shipBattleInfo, n11.avatar.id) : null")
+		(var f11:gfx = "g11 ? g11.entity : null" (event "g11.event"))
+		(var c11:gfx = "f11 ? f11.shipBattleInfo.condensedTTX : null" (event "f11.shipBattleInfo.evChanged"))
+		(var m11:number = "s11 && s11.max > 0 ? s11.max : c11 && c11.health ? c11.health.value : 0" (event "s11.evMaxChanged") (event "f11.shipBattleInfo.evChanged"))
+		(var v11:number = "s11 && !(s11.isAlive) ? 0 : s11 && s11.value > 0 ? s11.value : m11" (event "s11.evValueChanged") (event "s11.evIsAliveChanged"))
+
+		(var maximum:number = "m0 + m1 + m2 + m3 + m4 + m5 + m6 + m7 + m8 + m9 + m10 + m11")
+		(var total:number = "v0 + v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + v10 + v11")
+		(var pleines:number = "maximum > 0 ? ceil(DRB_CASES * min(total / maximum, 1)) : 0")
+		(var milieu:number = "floor(stageWidth * 0.5)")
+	)
+	(style
+		(position = "absolute")
+		(bind width "stageWidth")
+		(height = 80)
+		(hitTest = false)
+	)
+	(bind visible "maximum > 0 && nombre <= DRB_NAVIRES_MAX")
+
+	(controller $Instance renderer='DraftelyxCases'
+		(args _sens = "_sens")
+		(exprs (scope (bind _milieu "milieu") (bind _pleines "pleines")))
+	)
+
+	(tf
+		(class $FontEnableReadability)
+		(style
+			(position = "absolute")
+			(bind left "_sens > 0 ? milieu + DRB_ECART + DRB_CASES * DRB_PAS + 6 : milieu - DRB_ECART - DRB_CASES * DRB_PAS - 76")
+			(top = "DRB_HAUT - 6")
+			(width = 70)
+			(fontFamily = '$WWSDefaultFontBold')
+			(fontSize = 16)
+			(textColor = 0xFFFFFF)
+			(textAlign = "_sens > 0 ? 'left' : 'right'")
+		)
+		(bind text "total < 100000 ? formatFloatingPoint(total / 1000, 1) + 'K' : toString(round(total / 1000)) + 'K'")
+	)
+)
+
+(def element DraftelyxCases (_sens:number) layout=false
+	(scope
+		(var _milieu:number = 0)
+		(var _pleines:number = 0)
+	)
+	(sprite
+		(bind x "_milieu")
+		(y = "DRB_HAUT")
+		(controller $Repeat renderer='DraftelyxCase'
+			(bind count "DRB_CASES")
+			(args _sens = "_sens")
+			(exprs (scope (bind _pleines "_pleines")))
+		)
+	)
+)
+
+# La vie fond vers le score : la premiere case est la plus proche du centre.
+(def element DraftelyxCase (_sens:number) layout=false
+	(scope
+		(var _pleines:number = 0)
+	)
+	(bind x "_sens > 0 ? DRB_ECART + $index * DRB_PAS : 0 - DRB_ECART - ($index + 1) * DRB_PAS")
+	(sprite
+		(.graphics
+			(beginFill 0x000000 0.45)
+			(drawRect 0 0 8 13)
+			(endFill)
+		)
+	)
+	(sprite
+		(bind visible "_sens < 0 && $index < _pleines")
+		(.graphics
+			(beginFill 0x4ce8aa 1)
+			(drawRect 1 1 6 11)
+			(endFill)
+		)
+	)
+	(sprite
+		(bind visible "_sens > 0 && $index < _pleines")
+		(.graphics
+			(beginFill 0xfe4d2a 1)
+			(drawRect 1 1 6 11)
+			(endFill)
+		)
+	)
+)

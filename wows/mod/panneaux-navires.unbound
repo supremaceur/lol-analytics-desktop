@@ -1,0 +1,351 @@
+# Draftelyx - panneaux lateraux des navires pour World of Warships, version 0.1.0
+#
+# Allies a gauche, ennemis a droite : joueur, navire, niveau, classe, vie, puis
+# detection (mer, air), vitesse, portees des canons et des torpilles, sonar, radar.
+#
+# Seules donnees lues : celles des listes et de l'infobulle de navire du jeu.
+# Pour un ennemi, le jeu donne les valeurs MAXIMALES du navire, pas son
+# equipement. Sonar et radar : relus par panneaux-navires.py, meme infobulle.
+#
+# Ces panneaux prennent la place des listes du jeu : tant que l'option du jeu
+# est active, ils s'effacent et disent laquelle couper.
+
+(def constant DRP_LARGEUR 402)
+(def constant DRP_LIGNE 22)
+(def constant DRP_PLACES 12)
+(def constant DRP_NOM 160)
+(def constant DRP_COLONNES 206)
+(def constant DRP_COLONNE 28)
+
+(def element DraftelyxPanneaux () layout=true
+	(scope
+		(macro STAGE_SIZE)
+		(macro GET_PREF 'listesDuJeu' "'battle.ears.enabled'")
+		(var battleDataEntity:gfx = "$datahub.getSingleEntity(CC.battleData)")
+		(var gameModeId:number = "battleDataEntity.battleInfo.gameModeId")
+		(var battleState:number = "battleDataEntity.battleState.battleState" (event "battleDataEntity.battleState.evBattleStateChanged"))
+		(var utile:bool = "gameModeId != SC.Battle.GAME_MODE.PVE && battleState != SC.Common.CLIENT_BATTLE_STATE.END_BATTLE_IDLING")
+		(var haut:number = "max(133, round(stageHeight * 0.157))")
+	)
+	(style
+		(position = "absolute")
+		(bind width "stageWidth")
+		(bind height "stageHeight")
+		(hitTest = false)
+	)
+
+	(controller $Instance renderer='DraftelyxPanneau'
+		(bind enabled "utile && !(listesDuJeu)")
+		(args _chemin = "'team.ally.sortedAlive'" _miroir = "false")
+		(exprs (style (position = "absolute") (left = 0) (bind top "haut")))
+	)
+	(controller $Instance renderer='DraftelyxPanneau'
+		(bind enabled "utile && !(listesDuJeu)")
+		(args _chemin = "'team.enemy.sortedAlive'" _miroir = "true")
+		(exprs (style (position = "absolute") (bind left "stageWidth - DRP_LARGEUR") (bind top "haut")))
+	)
+
+	(controller $Instance renderer='DraftelyxPanneauxAide'
+		(bind enabled "utile && listesDuJeu")
+		(exprs (style (position = "absolute") (left = 8) (bind top "haut - 26")))
+	)
+)
+
+(def element DraftelyxPanneauxAide () layout=true
+	(style (width = 520) (height = 20) (hitTest = false))
+	(tf
+		(class $FontEnableReadability)
+		(style
+			(width = 520)
+			(fontFamily = '$WWSDefaultFont')
+			(fontSize = 14)
+			(textColor = 0xFFCC66)
+		)
+		(bind text "'Draftelyx : ' + tr('IDS_SHOWSTATS') + ' = OFF'")
+	)
+)
+
+(def element DraftelyxPanneau (_chemin:str, _miroir:bool) layout=true
+	(style
+		(width = "DRP_LARGEUR")
+		(height = "DRP_LIGNE * (DRP_PLACES + 1)")
+		(hitTest = false)
+	)
+	(controller $Instance renderer='DraftelyxEntetes'
+		(args _miroir = "_miroir")
+	)
+	(controller $Repeat renderer='DraftelyxPlace'
+		(bind count "DRP_PLACES")
+		(args _chemin = "_chemin" _miroir = "_miroir")
+	)
+)
+
+(def element DraftelyxPlace (_chemin:str, _miroir:bool) layout=true
+	(scope
+		(var collection:gfx = "$datahub.getCollection(CC.avatar)")
+		(var equipe:gfx = "collection.getChildByPath(_chemin)" (event "collection.evChildAdded") (event "collection.evChildRemoved"))
+		(var joueur:gfx = "equipe && equipe.items.length > $index ? equipe.items[$index] : null" (event "equipe.evAdded") (event "equipe.evRemoved") (event "equipe.evUpdated") (event "equipe.evMoved"))
+	)
+	(style
+		(position = "absolute")
+		(left = 0)
+		(top = "($index + 1) * DRP_LIGNE")
+		(width = "DRP_LARGEUR")
+		(height = "DRP_LIGNE")
+		(hitTest = false)
+	)
+	(controller $Instance renderer='DraftelyxNavire'
+		(bind enabled "joueur")
+		(args _joueur = "joueur" _miroir = "_miroir")
+		(bindcall recreate (bind trigger "joueur"))
+	)
+)
+
+# Positions comptees depuis le bord de l'ecran ; _miroir les retourne a droite.
+(def element DraftelyxNavire (_joueur:gfx, _miroir:bool) layout=true
+	(scope
+		(var avatar:gfx = "_joueur.avatar")
+		(var navire:gfx = "avatar.ship.ref.ship" (event "avatar.evShipRefChanged"))
+		(var moi:bool = "_joueur.relation && _joueur.relation.value == SC.Battle.PLAYER_RELATION.SELF" (event "_joueur.relation.evChanged"))
+		(var division:gfx = "_joueur.divisionMember")
+		(var maDivision:bool = "division ? division.isInSameDivision : false" (event "division.evDivisionChanged"))
+
+		(var sante:gfx = "_joueur.hasComponent(CC.health) ? _joueur.health : null" (event "_joueur.evAdded"))
+		(var vivant:bool = "sante ? sante.isAlive : true" (event "sante.evIsAliveChanged"))
+		(var maximum:number = "sante ? sante.max : 0" (event "sante.evMaxChanged"))
+		(var vie:number = "sante ? sante.value : 0" (event "sante.evValueChanged"))
+		(var part:number = "!(vivant) ? 0 : maximum > 0 && vie > 0 ? min(vie / maximum, 1) : 1")
+
+		(var guetteur:gfx = "$datahub.getPrimWatcher(CC.shipBattleInfo, avatar.id)")
+		(var entiteFiche:gfx = "guetteur.entity" (event "guetteur.event"))
+		(var fiche:gfx = "entiteFiche ? entiteFiche.shipBattleInfo : null")
+		(var resume:gfx = "fiche ? fiche.condensedTTX : null" (event "fiche.evChanged"))
+		(var detail:gfx = "fiche ? fiche.shipTTX : null" (event "fiche.evChanged"))
+		(var discretion:gfx = "detail ? detail.visibility : null" (event "fiche.evChanged"))
+
+		(var mer:number = "resume && resume.visibility ? resume.visibility.value : 0" (event "fiche.evChanged"))
+		(var air:number = "discretion && discretion.visibilityByPlane && discretion.visibilityByPlane.normal ? discretion.visibilityByPlane.normal.value : 0" (event "fiche.evChanged"))
+		(var vitesse:number = "resume && resume.mobility ? resume.mobility.value : 0" (event "fiche.evChanged"))
+		(var canons:number = "resume && resume.mainGunMaxDist ? resume.mainGunMaxDist.value : 0" (event "fiche.evChanged"))
+		(var torpilles:number = "resume && resume.torpedoesMaxDist ? resume.torpedoesMaxDist.value : 0" (event "fiche.evChanged"))
+
+		(var guetteurPortees:gfx = "$datahub.getPrimWatcher(CC.mods_DataComponent, 'draftelyxNavires')")
+		(var entitePortees:gfx = "guetteurPortees.entity" (event "guetteurPortees.event"))
+		(var portees:gfx = "entitePortees ? entitePortees.mods_DataComponent : null")
+		(var toutes:dict = "portees ? portees.data : {}" (event "portees.evDataChanged"))
+		(var cle:str = "toString(avatar.id)")
+		(var sonar:str = "('sonar' + cle) in toutes ? toutes['sonar' + cle] : ''" (event "portees.evDataChanged"))
+		(var radar:str = "('radar' + cle) in toutes ? toutes['radar' + cle] : ''" (event "portees.evDataChanged"))
+	)
+	(style
+		(width = "DRP_LARGEUR")
+		(height = "DRP_LIGNE")
+		(hitTest = false)
+	)
+	(bind alpha "vivant ? 1 : 0.45")
+
+	# Fond, puis vie restante sous les noms.
+	(block
+		(style
+			(position = "absolute")
+			(left = 0)
+			(top = 0)
+			(width = "DRP_LARGEUR")
+			(height = "DRP_LIGNE - 1")
+			(backgroundColor = 0x66000000)
+		)
+	)
+	(block
+		(style
+			(position = "absolute")
+			(bind left "_miroir ? DRP_LARGEUR - round(DRP_NOM * part) : 0")
+			(top = 0)
+			(bind width "round(DRP_NOM * part)")
+			(height = "DRP_LIGNE - 1")
+			(backgroundColor = "_miroir ? 0xB3B23A24 : 0xB32C8F68")
+		)
+	)
+
+	(element DraftelyxTexte _x="4" _largeur="74" _miroir="_miroir" _versLeBord="true" _couleur="0xE6E6E6"
+		(scope (bind _valeur "avatar.name"))
+	)
+	(element DraftelyxTexte _x="78" _largeur="80" _miroir="_miroir" _versLeBord="false" _couleur="0xFFFFFF"
+		(scope
+			(bind _valeur "navire ? tr(navire.nameIDS) : ''")
+			(bind _dore "moi || maDivision")
+		)
+	)
+	(element DraftelyxTexte _x="160" _largeur="22" _miroir="_miroir" _versLeBord="false" _couleur="0xFFFFFF"
+		(scope (bind _valeur "navire ? navire.levelRome : ''"))
+	)
+	(block
+		(style
+			(position = "absolute")
+			(left = "_miroir ? DRP_LARGEUR - 208 : 181")
+			(top = -3)
+			(width = 27)
+			(height = 27)
+		)
+		(element ShipMarkerIconSimple _markerEntity = "_joueur")
+	)
+
+	(element DraftelyxColonne _rang="0" _miroir="_miroir" (scope (bind _valeur "mer > 0 ? formatFloatingPoint(mer, 1) : ''")))
+	(element DraftelyxColonne _rang="1" _miroir="_miroir" (scope (bind _valeur "air > 0 ? formatFloatingPoint(air, 1) : ''")))
+	(element DraftelyxColonne _rang="2" _miroir="_miroir" (scope (bind _valeur "vitesse > 0 ? formatFloatingPoint(vitesse, 1) : ''")))
+	(element DraftelyxColonne _rang="3" _miroir="_miroir" (scope (bind _valeur "canons > 0 ? formatFloatingPoint(canons, 1) : ''")))
+	(element DraftelyxColonne _rang="4" _miroir="_miroir" (scope (bind _valeur "torpilles > 0 ? formatFloatingPoint(torpilles, 1) : ''")))
+	(element DraftelyxColonne _rang="5" _miroir="_miroir" (scope (bind _valeur "sonar")))
+	(element DraftelyxColonne _rang="6" _miroir="_miroir" (scope (bind _valeur "radar")))
+)
+
+# Un texte d'une ligne. _versLeBord : cale vers le bord de l'ecran, sinon vers le centre.
+(def element DraftelyxTexte (_x:number, _largeur:number, _miroir:bool, _versLeBord:bool, _couleur:number) layout=true
+	(scope
+		(var _valeur:str = '')
+		(var _dore:bool = false)
+	)
+	(style
+		(position = "absolute")
+		(left = "_miroir ? DRP_LARGEUR - _x - _largeur : _x")
+		(top = 0)
+		(width = "_largeur")
+		(height = "DRP_LIGNE")
+		(hitTest = false)
+	)
+	(tf
+		(class $FontEnableReadability)
+		(style
+			(position = "absolute")
+			(left = 0)
+			(top = 1)
+			(width = "_largeur")
+			(multiline = false)
+			(fontFamily = '$WWSDefaultFont')
+			(fontSize = 12)
+			(bind textColor "_dore ? 0xFFCC66 : _couleur")
+			(textAlign = "_versLeBord == _miroir ? 'right' : 'left'")
+		)
+		(bind text "_valeur")
+	)
+)
+
+(def element DraftelyxColonne (_rang:number, _miroir:bool) layout=true
+	(scope
+		(var _valeur:str = '')
+	)
+	(style
+		(position = "absolute")
+		(left = "_miroir ? DRP_LARGEUR - DRP_COLONNES - (_rang + 1) * DRP_COLONNE : DRP_COLONNES + _rang * DRP_COLONNE")
+		(top = 0)
+		(width = "DRP_COLONNE")
+		(height = "DRP_LIGNE")
+		(hitTest = false)
+	)
+	(tf
+		(class $FontEnableReadability)
+		(style
+			(position = "absolute")
+			(left = 0)
+			(top = 1)
+			(width = "DRP_COLONNE")
+			(multiline = false)
+			(fontFamily = '$WWSDefaultFont')
+			(fontSize = 12)
+			(textColor = 0xFFFFFF)
+			(textAlign = "center")
+		)
+		(bind text "_valeur")
+	)
+)
+
+# En-tetes dessines ici, dans l'ordre des colonnes.
+(def element DraftelyxEntetes (_miroir:bool) layout=false
+	(controller $Repeat renderer='DraftelyxEntete'
+		(bind count "7")
+		(args _miroir = "_miroir")
+	)
+)
+
+(def element DraftelyxEntete (_miroir:bool) layout=false
+	(bind x "_miroir ? DRP_LARGEUR - DRP_COLONNES - ($index + 1) * DRP_COLONNE + 7 : DRP_COLONNES + $index * DRP_COLONNE + 7")
+	(y = 3)
+
+	# 0 detection par mer : un oeil
+	(sprite
+		(bind visible "$index == 0")
+		(.graphics
+			(lineStyle 1 0xffffff 1)
+			(moveTo 0 7)
+			(lineTo 4 3)
+			(lineTo 10 3)
+			(lineTo 14 7)
+			(lineTo 10 11)
+			(lineTo 4 11)
+			(lineTo 0 7)
+			(drawCircle 7 7 2)
+		)
+	)
+	# 1 detection par air : un avion
+	(sprite
+		(bind visible "$index == 1")
+		(.graphics
+			(beginFill 0xffffff 1)
+			(drawRect 6 0 2 14)
+			(drawRect 0 5 14 3)
+			(drawRect 4 11 6 2)
+			(endFill)
+		)
+	)
+	# 2 vitesse : une helice
+	(sprite
+		(bind visible "$index == 2")
+		(.graphics
+			(beginFill 0xffffff 1)
+			(drawCircle 7 3 3)
+			(drawCircle 3 10 3)
+			(drawCircle 11 10 3)
+			(endFill)
+		)
+	)
+	# 3 canons : une tourelle et deux tubes
+	(sprite
+		(bind visible "$index == 3")
+		(.graphics
+			(beginFill 0xffffff 1)
+			(drawRect 0 4 7 8)
+			(drawRect 7 5 7 2)
+			(drawRect 7 9 7 2)
+			(endFill)
+		)
+	)
+	# 4 torpilles : deux traits obliques
+	(sprite
+		(bind visible "$index == 4")
+		(.graphics
+			(lineStyle 2 0xffffff 1)
+			(moveTo 1 10)
+			(lineTo 9 2)
+			(moveTo 5 13)
+			(lineTo 13 5)
+		)
+	)
+	# 5 sonar : des ondes
+	(sprite
+		(bind visible "$index == 5")
+		(.graphics
+			(lineStyle 1 0xffffff 1)
+			(drawCircle 7 7 2)
+			(drawCircle 7 7 6)
+		)
+	)
+	# 6 radar : un ecran et son balayage
+	(sprite
+		(bind visible "$index == 6")
+		(.graphics
+			(lineStyle 1 0xffffff 1)
+			(drawCircle 7 7 6)
+			(moveTo 7 7)
+			(lineTo 11 3)
+		)
+	)
+)

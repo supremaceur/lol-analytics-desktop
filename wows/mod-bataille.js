@@ -1,0 +1,185 @@
+// =====================================================================
+// DRAFTELYX — World of Warships : barres d'equipes et panneaux lateraux
+// =====================================================================
+//
+// Demande du proprietaire, 16 decembre 2026. Deux mods d'affichage, poses
+// dans `bin\<build>\res_mods\` (garde-fous : `res-mods.js`) :
+//   - `gui\unbound2\draftelyx\<mod>.unbound`, a nous ;
+//   - `PnFMods\DraftelyxNavires\Main.py`, a nous (portees sonar et radar) ;
+//   - `gui\battle_elements.xml`, la liste des affichages de bataille :
+//     UNE entree par mod, le reste intact.
+//
+// Le jeu n'affiche que ce que cette liste nomme. Si aucun autre mod ne l'a
+// posee, on part de la liste OFFICIELLE de la meme version, publiee par
+// Wargaming : une liste d'une autre version casserait l'interface. Sans
+// reseau ou sans liste de cette version, on refuse et rien n'est ecrit.
+
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const { dossierDuClient, ecrire, lire } = require("./res-mods");
+
+const MODS_BATAILLE = {
+  "barres-equipes": { version: "0.1.0", element: "DraftelyxBarres", python: null },
+  "panneaux-navires": { version: "0.1.0", element: "DraftelyxPanneaux", python: "DraftelyxNavires" },
+};
+const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
+
+const SDK = "https://raw.githubusercontent.com/wgmods/ModSDK/HEAD";
+const DELAI_MS = 15_000;
+const COMMENTAIRE = /<!--[\s\S]*?-->/g;
+
+const entree = (element) =>
+  `\n\t\t<element name="${element}" class="lesta.unbound2.UbElement" elementName="${element}">` +
+  `<properties hitTest = "false"/></element>`;
+const motifEntree = (element) => new RegExp(`\\s*<element name="${element}"[^>]*>[\\s\\S]*?</element>`, "g");
+
+const sha1 = (texte) => crypto.createHash("sha1").update(texte, "latin1").digest("hex");
+/** Memes longueurs, commentaires blanchis : les positions restent valables. */
+const sansCommentaires = (liste) => liste.replace(COMMENTAIRE, (c) => " ".repeat(c.length));
+
+/** Debut de la balise de l'affichage principal du jeu, ou -1 si la liste n'a pas la forme attendue. */
+function placeDuPrincipal(liste) {
+  const visible = sansCommentaires(liste);
+  const trouvees = [...visible.matchAll(/<element\s[^>]*\bname="mainHud"/g)];
+  const seule = (balise) => visible.split(balise).length === 2;
+  if (trouvees.length !== 1 || !seule("<elementList") || !seule("</elementList>")) return -1;
+  const place = trouvees[0].index;
+  return visible.indexOf("<elementList") < place && place < visible.indexOf("</elementList>") ? place : -1;
+}
+
+const retirerEntree = (liste, element) => liste.replace(motifEntree(element), "");
+const contientEntree = (liste, element) => motifEntree(element).test(sansCommentaires(liste));
+
+/** @returns {string | null} la liste avec l'entree juste avant l'affichage principal ; `null` si elle est inattendue */
+function ajouterEntree(liste, element) {
+  const nue = retirerEntree(liste, element);
+  const place = placeDuPrincipal(nue);
+  if (place < 0) return null;
+  const avant = nue.slice(0, place);
+  const retrait = /\s*$/.exec(avant)[0];
+  return avant.slice(0, avant.length - retrait.length) + entree(element) + retrait + nue.slice(place);
+}
+
+/** Liste officielle de la version installee, ou `null`. */
+async function telechargerListe(version, aller = fetch) {
+  const numero = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?=\.)/.exec(version)?.[0];
+  if (!numero) return null;
+  try {
+    const reponse = await aller(`${SDK}/${numero}/gui/battle_elements.xml`, { signal: AbortSignal.timeout(DELAI_MS) });
+    if (!reponse.ok) return null;
+    const texte = Buffer.from(await reponse.arrayBuffer()).toString("latin1");
+    return texte.length < 512 * 1024 && placeDuPrincipal(texte) >= 0 ? texte : null;
+  } catch {
+    return null;
+  }
+}
+
+function chemins(client, id) {
+  const resMods = path.join(client, "res_mods");
+  const { python } = MODS_BATAILLE[id];
+  const dossierPython = python && path.join(resMods, "PnFMods", python);
+  return {
+    liste: path.join(resMods, "gui", "battle_elements.xml"),
+    affichage: path.join(resMods, "gui", "unbound2", "draftelyx", `${id}.unbound`),
+    dossierPython,
+    programme: dossierPython && path.join(dossierPython, "Main.py"),
+    chargeur: path.join(resMods, "PnFModsLoader.py"),
+  };
+}
+
+function creerMod(id) {
+  const { version, element, python } = MODS_BATAILLE[id];
+
+  /** @returns {"absent" | "installe" | "a-remettre" | "client-introuvable"} */
+  function etat(installation) {
+    const client = dossierDuClient(installation);
+    if (!client) return "client-introuvable";
+    try {
+      const { liste, affichage, programme, chargeur } = chemins(client, id);
+      const present = lire(affichage);
+      const inscrit = contientEntree(lire(liste) ?? "", element);
+      if (present === null && !inscrit) return "absent";
+      const aJour =
+        inscrit &&
+        present === lire(source(id, "unbound")) &&
+        (!python || (lire(programme) === lire(source(id, "py")) && lire(chargeur) !== null));
+      return aJour ? "installe" : "a-remettre";
+    } catch {
+      return "a-remettre";
+    }
+  }
+
+  async function installer(installation, donnees, { sauvegarder, telecharger = telechargerListe }) {
+    const client = dossierDuClient(installation);
+    if (!client) return { ok: false, motif: "client-introuvable" };
+    const { liste, affichage, programme, chargeur } = chemins(client, id);
+    const presente = lire(liste);
+    let depart = presente;
+    if (depart === null) {
+      const officielle = await telecharger(installation.version);
+      if (officielle === null) return { ok: false, motif: "liste-officielle-indisponible" };
+      const fin = officielle.indexOf("</elementList>");
+      depart = `${officielle.slice(0, fin)}<!-- draftelyx:origine ${sha1(officielle)} -->${officielle.slice(fin)}`;
+    }
+    const suivante = ajouterEntree(depart, element);
+    if (suivante === null) return { ok: false, motif: "liste-inattendue" };
+    if (presente !== null && presente !== suivante) sauvegarder(donnees, presente, "battle_elements");
+    // Les fichiers d'abord : la liste ne doit jamais nommer un affichage absent.
+    ecrire(client, affichage, lire(source(id, "unbound")));
+    if (python) {
+      ecrire(client, programme, lire(source(id, "py")));
+      if (lire(chargeur) === null) ecrire(client, chargeur, "");
+    }
+    if (presente !== suivante) ecrire(client, liste, suivante);
+    return { ok: true };
+  }
+
+  async function retirer(installation, donnees, { sauvegarder }) {
+    const client = dossierDuClient(installation);
+    if (!client) return { ok: false, motif: "client-introuvable" };
+    const { liste, affichage, dossierPython, programme, chargeur } = chemins(client, id);
+    // La liste d'abord, pour la meme raison.
+    const presente = lire(liste);
+    if (presente !== null && contientEntree(presente, element)) {
+      const rendue = retirerEntree(presente, element);
+      if (estLOriginale(rendue)) {
+        fs.rmSync(liste);
+      } else {
+        sauvegarder(donnees, presente, "battle_elements");
+        ecrire(client, liste, rendue);
+      }
+    }
+    if (lire(affichage) !== null) fs.rmSync(affichage);
+    effacerSiVide(path.dirname(affichage));
+    if (python) {
+      for (const nom of ["Main.py", "Main.pyc"]) fs.rmSync(path.join(path.dirname(programme), nom), { force: true });
+      const vide = effacerSiVide(dossierPython) && effacerSiVide(path.dirname(dossierPython));
+      if (vide && lire(chargeur) === "") fs.rmSync(chargeur);
+    }
+    return { ok: true };
+  }
+
+  return { version, etat, installer, retirer };
+}
+
+/** Liste creee par nous, sans plus aucune entree ni changement : le jeu reprend la sienne. */
+function estLOriginale(liste) {
+  // Marque posee avec la liste : empreinte de l'original.
+  const marque = /<!-- draftelyx:origine ([0-9a-f]{40}) -->/.exec(liste);
+  return marque !== null && sha1(liste.replace(marque[0], "")) === marque[1];
+}
+
+function effacerSiVide(dossier) {
+  try {
+    fs.rmdirSync(dossier);
+    return true;
+  } catch {
+    return false; // Absent, ou pas vide : on le laisse.
+  }
+}
+
+const modsDeBataille = () => Object.fromEntries(Object.keys(MODS_BATAILLE).map((id) => [id, creerMod(id)]));
+
+module.exports = { ajouterEntree, modsDeBataille, placeDuPrincipal, source, telechargerListe };
