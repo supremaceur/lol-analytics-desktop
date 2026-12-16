@@ -2,13 +2,10 @@
 // DRAFTELYX — World of Warships : les batailles lues dans les replays
 // =====================================================================
 //
-// Un `.wowsreplay` a le meme en-tete qu'un replay World of Tanks, mais
-// PAS DE RESULTATS : constate sur 64 fichiers le 16 decembre 2026. Son
+// Un `.wowsreplay` a le meme en-tete qu'un replay World of Tanks. Son
 // premier bloc dit ou, quand, avec quel navire et dans quel mode. Les
-// chiffres viennent d'ailleurs (ecart entre deux releves de l'API, cote
-// site).
-//
-// ⚠️ ON S'ARRETE AU PREMIER BLOC : la suite est chiffree.
+// resultats sont au bout du flux chiffre (`resultats.js`) : les lire prend
+// ~75 ms par replay, donc un a la fois, entre deux appels de `lire`.
 //
 // ⚠️ DONNEES DE TIERS. Le bloc nomme tous les joueurs. Rien n'en sort
 // que les champs construits ici, tous relatifs au joueur du poste ; son
@@ -23,6 +20,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { estObjet, identifiant, lirePremierBloc, texte } = require("../wot/replay");
+const { lireResultats } = require("./resultats");
 
 const BATAILLES_MAX = 200;
 const DOSSIER_REPLAYS = "replays";
@@ -102,13 +100,18 @@ function nomsDesReplays(dossier) {
  * Lecteur des batailles d'une ou plusieurs installations. Chaque fichier
  * n'est ouvert qu'une fois tant qu'il ne change pas.
  *
- * @returns {(racines: string[], maintenant: number) => object[]} batailles, la plus recente d'abord ; ne jette jamais
+ * `lire` rend les batailles, la plus recente d'abord. `resultats` y manque
+ * tant que le replay n'a pas ete ouvert jusqu'au bout, et vaut `null` s'il
+ * n'en a pas. `ouvrirSuivant` ouvre le plus recent en attente ; `false`
+ * quand il n'y en a plus. Aucun des deux ne jette.
+ *
+ * @returns {{ lire: (racines: string[], maintenant: number) => object[], ouvrirSuivant: () => boolean }}
  */
 function creerLecteurDesBatailles() {
   /** @type {Map<string, { etat: string, bataille: object | null }>} */
   let connues = new Map();
 
-  return function lire(racines, maintenant) {
+  function lire(racines, maintenant) {
     // Le nom commence par la date : le trier suffit a garder les plus recents.
     const candidats = racines
       .flatMap((racine) => {
@@ -143,7 +146,19 @@ function creerLecteurDesBatailles() {
     const parId = new Map();
     for (const { bataille } of suivantes.values()) if (bataille) parId.set(bataille.id, bataille);
     return [...parId.values()].sort((a, b) => b.debut.localeCompare(a.debut));
-  };
+  }
+
+  function ouvrirSuivant() {
+    // `connues` suit l'ordre des candidats : les plus recents d'abord.
+    for (const [chemin, connue] of connues) {
+      if (!connue.bataille || "resultats" in connue.bataille) continue;
+      connue.bataille = { ...connue.bataille, resultats: lireResultats(chemin) };
+      return true;
+    }
+    return false;
+  }
+
+  return { lire, ouvrirSuivant };
 }
 
 module.exports = { BATAILLES_MAX, DELAI_STABILITE_MS, construireBataille, creerLecteurDesBatailles, empreinte, lireDebut };

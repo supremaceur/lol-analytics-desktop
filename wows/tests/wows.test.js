@@ -102,7 +102,7 @@ test("la date du replay est l'heure du poste ; une date impossible est refusee",
 test("un replay de forme reelle donne la bataille, sans aucun pseudonyme", () => {
   const racine = fauxJeu();
   poserReplay(racine);
-  const [bataille, ...autres] = creerLecteurDesBatailles()([racine], Date.now());
+  const [bataille, ...autres] = creerLecteurDesBatailles().lire([racine], Date.now());
   assert.equal(autres.length, 0);
   const { id, ecritLe, ...reste } = bataille;
   assert.match(id, /^[0-9a-f]{16}$/);
@@ -133,14 +133,14 @@ test("fichier temporaire, en cours d'ecriture ou abime : ignore sans erreur", ()
   poserReplay(racine, { nom: "temp.wowsreplay" });
   poserReplay(racine, { nom: "20261206_070000_A_B.wowsreplay", age: 0 });
   fs.writeFileSync(path.join(racine, "replays", "20261206_080000_A_B.wowsreplay"), "pas un replay");
-  assert.deepEqual(creerLecteurDesBatailles()([racine], Date.now()), []);
-  assert.deepEqual(creerLecteurDesBatailles()([path.join(racine, "absent")], Date.now()), []);
+  assert.deepEqual(creerLecteurDesBatailles().lire([racine], Date.now()), []);
+  assert.deepEqual(creerLecteurDesBatailles().lire([path.join(racine, "absent")], Date.now()), []);
 });
 
 test("un nouveau replay s'ajoute en tete, un replay supprime disparait", () => {
   const racine = fauxJeu();
   const premier = poserReplay(racine);
-  const lire = creerLecteurDesBatailles();
+  const { lire } = creerLecteurDesBatailles();
   assert.equal(lire([racine], Date.now()).length, 1);
   poserReplay(racine, { nom: "20261207_100000_A_B.wowsreplay", dateTime: "07.12.2026 10:00:00", mapDisplayName: "15_NE_north" });
   assert.deepEqual(lire([racine], Date.now()).map((b) => b.carte), ["15_NE_north", "47_Sleeping_Giant"]);
@@ -155,7 +155,7 @@ test("au-dela de la limite, les plus recentes sont gardees", () => {
     const heure = String(Math.floor(i / 60)).padStart(2, "0");
     poserReplay(racine, { nom: `20261206_${heure}${minute}00_A_B.wowsreplay`, dateTime: `06.12.2026 ${heure}:${minute}:00` });
   }
-  const lues = creerLecteurDesBatailles()([racine], Date.now());
+  const lues = creerLecteurDesBatailles().lire([racine], Date.now());
   assert.equal(lues.length, BATAILLES_MAX);
   assert.equal(lues.at(-1).debut, new Date(2026, 11, 6, 0, 1, 0).toISOString());
 });

@@ -22,6 +22,10 @@ const { installationsWows } = require("./installation");
 
 const FICHIER_REGLAGES = "wows-reglages.json";
 const INTERVALLE_MS = 10_000;
+/** Entre deux replays ouverts jusqu'au bout : l'application reste fluide. */
+const ENTRE_DEUX_OUVERTURES_MS = 200;
+/** La page est prevenue par paquets, pas a chaque replay. */
+const OUVERTURES_PAR_ENVOI = 10;
 
 /**
  * @param {object} contexte
@@ -35,10 +39,12 @@ const INTERVALLE_MS = 10_000;
  */
 function brancherWows({ app, ipcMain, journal, fenetre, estHoteAutorise, installations = () => installationsWows() }) {
   const cheminReglages = path.join(app.getPath("userData"), FICHIER_REGLAGES);
-  const lireLesBatailles = creerLecteurDesBatailles();
+  const lecteur = creerLecteurDesBatailles();
   let active = false;
   /** Derniere photographie envoyee ou rendue ; `null` avant la premiere. */
   let derniere = null;
+  /** Minuterie de la prochaine ouverture ; `null` au repos. */
+  let ouvertures = null;
 
   /** Un fichier illisible un instant ne coupe pas la lecture : on garde le dernier reglage connu. */
   function relireReglage() {
@@ -51,10 +57,23 @@ function brancherWows({ app, ipcMain, journal, fenetre, estHoteAutorise, install
     const instantane = {
       reglages: { batailles: active },
       installations: trouvees.map(({ version }) => ({ version })),
-      batailles: active ? lireLesBatailles(trouvees.map(({ racine }) => racine), Date.now()) : [],
+      batailles: active ? lecteur.lire(trouvees.map(({ racine }) => racine), Date.now()) : [],
     };
     derniere = JSON.stringify(instantane);
+    if (active) ouvertures ??= setTimeout(ouvrirUnReplay, ENTRE_DEUX_OUVERTURES_MS, 1);
     return instantane;
+  }
+
+  /** Ouvre les replays en attente, un par un, puis previent la page. */
+  function ouvrirUnReplay(rang) {
+    ouvertures = null;
+    if (!active) return;
+    const ouvert = lecteur.ouvrirSuivant();
+    if (ouvert && rang % OUVERTURES_PAR_ENVOI !== 0) {
+      ouvertures = setTimeout(ouvrirUnReplay, ENTRE_DEUX_OUVERTURES_MS, rang + 1);
+    } else if (ouvert || rang > 1) {
+      observer();
+    }
   }
 
   function observer() {
@@ -101,7 +120,13 @@ function brancherWows({ app, ipcMain, journal, fenetre, estHoteAutorise, install
 
   const minuterie = setInterval(observer, INTERVALLE_MS);
   minuterie.unref?.();
-  return { observer, arreter: () => clearInterval(minuterie) };
+  return {
+    observer,
+    arreter: () => {
+      clearInterval(minuterie);
+      clearTimeout(ouvertures);
+    },
+  };
 }
 
 module.exports = { FICHIER_REGLAGES, brancherWows };

@@ -1,0 +1,145 @@
+// =====================================================================
+// DRAFTELYX — World of Warships : les resultats d'une bataille, au bout
+// de son replay
+// =====================================================================
+//
+// Decision du proprietaire, 16 decembre 2026 : « je veux quand meme que
+// les stats de chaque replay soient exploitees ». Le serveur envoie les
+// resultats au joueur a la fin de la bataille, et le jeu les enregistre
+// dans le flux du replay, chiffre. On lit CE SEUL paquet, dans les
+// replays du joueur, sur son poste, a sa demande. Format decrit par
+// `landaire/wows-toolkit` (MIT) ; aucun code repris.
+//
+//   en-tete et blocs JSON (voir `batailles.js`)
+//   4 octets  taille du flux en clair     4 octets  taille compressee
+//   flux : Blowfish, chaque bloc clair combine au precedent, puis zlib
+//   paquets : taille, type, horloge, contenu
+//
+// ⚠️ DONNEES DE TIERS. Le paquet porte les resultats des vingt-quatre
+// joueurs. Il n'en sort que la ligne du joueur du poste, reduite a des
+// NOMBRES : ni pseudonyme, ni clan, ni numero de compte, le sien compris.
+//
+// La position de chaque valeur change avec la version du jeu : le SITE
+// tient cette table (`lib/wargaming-wows/resultats-replay.ts`), pour
+// suivre une mise a jour du jeu sans nouvelle version de l'application.
+//
+// ⚠️ LECTURE SEULE. Ne jette jamais : `null` au moindre doute. Le paquet
+// manque si le joueur a quitte la bataille avant la fin.
+
+const fs = require("node:fs");
+const zlib = require("node:zlib");
+
+const { estObjet } = require("../wot/replay");
+const { creerBlowfish } = require("./blowfish");
+
+const SIGNATURE = 0x11343212;
+/** Constante du client, la meme pour tous ; publiee par les outils de replays. */
+const CLE = Buffer.from("29b7c909383f8488fa98ec4e131979fb", "hex");
+const PAQUET_RESULTATS = 0x22;
+const ENTETE_PAQUET = 12;
+
+const BLOCS_MAX = 8;
+const FICHIER_MAX = 64 * 1024 * 1024;
+const FLUX_MAX = 256 * 1024 * 1024;
+const VALEURS_MAX = 2000;
+/** Seul le debut de la liste privee sert : premium et economie. */
+const PRIVEES_MAX = 10;
+/** Les numeros de compte sont bien au-dela ; -1 et les robots, en deca. */
+const COMPTE_MIN = 100_000;
+/** Plus grand qu'un compteur ou une date : un identifiant de bataille. */
+const NOMBRE_MAX = 1e12;
+
+let dechiffrer = null;
+
+/** Flux en clair, ou `null`. */
+function ouvrirFlux(fichier) {
+  if (fichier.length < 16 || fichier.readUInt32LE(0) !== SIGNATURE) return null;
+  const blocs = fichier.readUInt32LE(4);
+  if (blocs < 1 || blocs > BLOCS_MAX) return null;
+  let position = 8;
+  for (let i = 0; i < blocs; i++) {
+    if (position + 4 > fichier.length) return null;
+    position += 4 + fichier.readUInt32LE(position);
+  }
+  position += 8;
+  const taille = Math.floor((fichier.length - position) / 8) * 8;
+  if (taille <= 0) return null;
+
+  dechiffrer ??= creerBlowfish(CLE).dechiffrer;
+  const clair = Buffer.allocUnsafe(taille);
+  let g = 0;
+  let d = 0;
+  for (let i = 0; i < taille; i += 8) {
+    const [x, y] = dechiffrer(fichier.readUInt32BE(position + i), fichier.readUInt32BE(position + i + 4));
+    g = (g ^ x) >>> 0;
+    d = (d ^ y) >>> 0;
+    clair.writeUInt32BE(g, i);
+    clair.writeUInt32BE(d, i + 4);
+  }
+  // Jeu coupe net : la fin compressee peut manquer, le debut reste lisible.
+  return zlib.inflateSync(clair, { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: FLUX_MAX });
+}
+
+function chercherPaquet(flux) {
+  for (let p = 0; p + ENTETE_PAQUET <= flux.length; ) {
+    const taille = flux.readUInt32LE(p);
+    const fin = p + ENTETE_PAQUET + taille;
+    if (flux.readUInt32LE(p + 4) === PAQUET_RESULTATS) {
+      if (taille < 4 || fin > flux.length) return null;
+      const longueur = flux.readUInt32LE(p + ENTETE_PAQUET);
+      const debut = p + ENTETE_PAQUET + 4;
+      return debut + longueur <= fin ? JSON.parse(flux.toString("utf8", debut, debut + longueur)) : null;
+    }
+    p = fin;
+  }
+  return null;
+}
+
+/**
+ * @param {unknown} brut contenu du paquet
+ * @returns {{ taille: number, valeurs: Record<string, number>, commun: (number | null)[], prive: unknown[] } | null}
+ */
+function reduire(brut) {
+  if (!estObjet(brut) || !estObjet(brut.playersPublicInfo)) return null;
+  const ligne = brut.playersPublicInfo[String(brut.accountDBID)];
+  if (!Array.isArray(ligne) || ligne.length > VALEURS_MAX) return null;
+  if (!Array.isArray(brut.commonList) || !Array.isArray(brut.privateDataList)) return null;
+
+  const comptes = new Set(
+    Object.keys(brut.playersPublicInfo)
+      .map(Number)
+      .filter((n) => n >= COMPTE_MIN)
+  );
+  /** Nombre fini et anonyme, sinon `null`. */
+  const nombre = (v) => {
+    if (typeof v === "boolean") return Number(v);
+    return typeof v === "number" && Math.abs(v) < NOMBRE_MAX && !comptes.has(v) ? v : null;
+  };
+  const valeurs = {};
+  ligne.forEach((v, i) => {
+    const n = nombre(v);
+    // Les zeros sont l'immense majorite : absent veut dire zero ou illisible.
+    if (n) valeurs[i] = n;
+  });
+  return {
+    taille: ligne.length,
+    valeurs,
+    commun: brut.commonList.slice(0, 40).map(nombre),
+    prive: brut.privateDataList
+      .slice(0, PRIVEES_MAX)
+      .map((v) => (Array.isArray(v) ? v.slice(0, 40).map(nombre) : nombre(v))),
+  };
+}
+
+/** @param {string} chemin */
+function lireResultats(chemin) {
+  try {
+    if (fs.statSync(chemin).size > FICHIER_MAX) return null;
+    const flux = ouvrirFlux(fs.readFileSync(chemin));
+    return flux ? reduire(chercherPaquet(flux)) : null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { CLE, PAQUET_RESULTATS, SIGNATURE, lireResultats, reduire };
