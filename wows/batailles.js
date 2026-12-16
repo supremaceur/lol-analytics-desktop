@@ -20,7 +20,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { estObjet, identifiant, lirePremierBloc, texte } = require("../wot/replay");
-const { lireResultats } = require("./resultats");
+const { lireReplay } = require("./resultats");
 
 const BATAILLES_MAX = 200;
 const DOSSIER_REPLAYS = "replays";
@@ -105,10 +105,10 @@ function nomsDesReplays(dossier) {
  * n'en a pas. `ouvrirSuivant` ouvre le plus recent en attente ; `false`
  * quand il n'y en a plus. Aucun des deux ne jette.
  *
- * @returns {{ lire: (racines: string[], maintenant: number) => object[], ouvrirSuivant: () => boolean }}
+ * @returns {{ lire: (racines: string[], maintenant: number) => object[], ouvrirSuivant: () => boolean, fichiers: () => object[] }}
  */
 function creerLecteurDesBatailles() {
-  /** @type {Map<string, { etat: string, bataille: object | null }>} */
+  /** @type {Map<string, { etat: string, octets: number, bataille: object | null }>} */
   let connues = new Map();
 
   function lire(racines, maintenant) {
@@ -139,7 +139,7 @@ function creerLecteurDesBatailles() {
       const lu = lirePremierBloc(chemin);
       // Verrouille un instant : rien n'est retenu, on reessaiera.
       if (!lu.ok && lu.raison === "illisible") continue;
-      suivantes.set(chemin, { etat, bataille: lu.ok ? construireBataille(lu.bloc, infos.mtimeMs) : null });
+      suivantes.set(chemin, { etat, octets: infos.size, bataille: lu.ok ? construireBataille(lu.bloc, infos.mtimeMs) : null });
     }
     connues = suivantes;
 
@@ -152,13 +152,19 @@ function creerLecteurDesBatailles() {
     // `connues` suit l'ordre des candidats : les plus recents d'abord.
     for (const [chemin, connue] of connues) {
       if (!connue.bataille || "resultats" in connue.bataille) continue;
-      connue.bataille = { ...connue.bataille, resultats: lireResultats(chemin) };
+      connue.bataille = { ...connue.bataille, ...lireReplay(chemin, connue.bataille.idNavire) };
       return true;
     }
     return false;
   }
 
-  return { lire, ouvrirSuivant };
+  /** Replays lisibles du dernier `lire`, pour l'archive. */
+  const fichiers = () =>
+    [...connues].flatMap(([chemin, { bataille, octets }]) =>
+      bataille ? [{ chemin, octets, version: bataille.versionDuJeu }] : []
+    );
+
+  return { lire, ouvrirSuivant, fichiers };
 }
 
 module.exports = { BATAILLES_MAX, DELAI_STABILITE_MS, construireBataille, creerLecteurDesBatailles, empreinte, lireDebut };

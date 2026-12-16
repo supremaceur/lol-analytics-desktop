@@ -193,7 +193,12 @@ test("eteint par defaut : le jeu est annonce, aucune bataille n'est lue", (t) =>
   const racine = fauxJeu();
   poserReplay(racine);
   const p = brancher(t, racine);
-  assert.deepEqual(p.obtenir(), { reglages: { batailles: false }, installations: [{ version: "15.11.0.0.1" }], batailles: [] });
+  assert.deepEqual(p.obtenir(), {
+    reglages: { batailles: false, archive: false, ouvrirAvecLeJeu: false },
+    installations: [{ version: "15.11.0.0.1" }],
+    batailles: [],
+    archive: { nombre: 0, octets: 0 },
+  });
   p.pont.observer();
   assert.equal(p.envois.length, 0);
   assert.equal(p.listees(), 1);

@@ -13,6 +13,7 @@ const { brancherMiseAJour } = require("./maj");
 const { cadreHorsEcranPrincipal } = require("./wot/ecran");
 const { lireDrapeaux } = require("./wot/lancement");
 const { brancherWot, relayerAgent } = require("./wot/pont");
+const { lireDrapeauxWows, relayerGuetteur } = require("./wows/lancement");
 const { brancherWows } = require("./wows/pont");
 
 // =====================================================================
@@ -60,9 +61,13 @@ if (!app.isPackaged && process.env.DRAFTELYX_DONNEES && path.isAbsolute(process.
 // l'application demarre l'agent de surveillance puis se ferme, sans
 // fenetre. Voir `wot/pont.js`.
 if (relayerAgent(app)) return;
+// Meme chose pour World of Warships (`--agent-wows`).
+if (relayerGuetteur(app)) return;
 
 /** Lancee par l'agent : elle doit s'ouvrir sur World of Tanks. */
 const DRAPEAUX = lireDrapeaux(process.argv);
+/** Lancee par le guetteur World of Warships (`--wows`). */
+const DRAPEAUX_WOWS = lireDrapeauxWows(process.argv);
 
 /**
  * Domaine de production.
@@ -188,7 +193,7 @@ let lastGameflowPhase = null;
  * sauter au profil League parce que ce client tourne aussi. Sans ce
  * drapeau, rien ne change.
  */
-let autoNavigatedOnce = DRAPEAUX.sectionWot;
+let autoNavigatedOnce = DRAPEAUX.sectionWot || DRAPEAUX_WOWS.section;
 /**
  * Avons-nous deja navigue vers l'assistant pour CE champion select ?
  *
@@ -292,7 +297,8 @@ function createWindow() {
   // dire le placement ordinaire (demande du proprietaire).
   const taille = { width: 1440, height: 900 };
   const minimum = { width: 1024, height: 640 };
-  const cadre = DRAPEAUX.sectionWot && !DRAPEAUX.jeuSurEcranSecondaire
+  const avecLeJeu = DRAPEAUX.sectionWot || DRAPEAUX_WOWS.section;
+  const cadre = avecLeJeu && !DRAPEAUX.jeuSurEcranSecondaire
     ? cadreHorsEcranPrincipal(screen.getAllDisplays(), screen.getPrimaryDisplay().id, taille, minimum)
     : null;
   mainWindow = new BrowserWindow({
@@ -339,6 +345,12 @@ function createWindow() {
     // Ouverte par l'agent en mode « reduite » : elle ne doit pas passer
     // devant le jeu qui vient de demarrer.
     if (DRAPEAUX.sectionWot && DRAPEAUX.reduite) mainWindow?.minimize();
+    // World of Warships : sur l'autre ecran sans prendre la main au jeu, ou
+    // dans la barre des taches s'il n'y a qu'un ecran.
+    else if (DRAPEAUX_WOWS.section) {
+      if (cadre || DRAPEAUX.jeuSurEcranSecondaire) mainWindow?.showInactive();
+      else mainWindow?.minimize();
+    }
     else mainWindow?.show();
   });
 
@@ -397,7 +409,7 @@ function createWindow() {
     });
   });
 
-  mainWindow.loadURL(TARGET_URL);
+  mainWindow.loadURL(DRAPEAUX_WOWS.section ? `${TARGET_URL}wows/batailles` : TARGET_URL);
 
   mainWindow.on("closed", () => {
     mainWindow = null;
@@ -425,8 +437,15 @@ app.whenReady().then(() => {
     estHoteAutorise,
     premierChargement: () => premierChargementTermine,
   });
-  // World of Warships : lecture des replays, application ouverte seulement.
-  if (gotLock) brancherWows({ app, ipcMain, journal, fenetre: () => mainWindow, estHoteAutorise });
+  // World of Warships : lecture et archive des replays, ouverture avec le jeu.
+  if (gotLock) brancherWows({
+    app,
+    ipcMain,
+    journal,
+    fenetre: () => mainWindow,
+    estHoteAutorise,
+    ouvrirDossier: (chemin) => shell.openPath(chemin),
+  });
 
   // ============================================================
   // MISE A JOUR -- notifier, ne pas imposer

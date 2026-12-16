@@ -348,4 +348,13 @@ function demarrer(argv) {
 
 if (require.main === module) demarrer(process.argv.slice(2));
 
-module.exports = { INTERVALLE_PAR_DEFAUT_MS, lireArguments };
+module.exports = {
+  DELAI_CHEMINS_MS,
+  DELAI_ECRAN_MS,
+  DELAI_TASKLIST_MS,
+  INTERVALLE_PAR_DEFAUT_MS,
+  POWERSHELL,
+  TASKLIST,
+  executer,
+  lireArguments,
+};

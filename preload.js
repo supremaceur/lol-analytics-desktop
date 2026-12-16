@@ -200,6 +200,13 @@ contextBridge.exposeInMainWorld("rift", {
      */
     lireBatailles: (active) => ipcRenderer.invoke("rift:wows-lire-batailles", active),
     /**
+     * Archive des replays et ouverture avec le jeu (1.2.33).
+     * @param {{ archive?: boolean, ouvrirAvecLeJeu?: boolean }} modification
+     */
+    modifierReglages: (modification) => ipcRenderer.invoke("rift:wows-modifier-reglages", modification),
+    /** Ouvre le dossier des copies dans l'explorateur de Windows. */
+    ouvrirArchive: () => ipcRenderer.invoke("rift:wows-ouvrir-archive"),
+    /**
      * S'abonne aux changements. Rend une fonction de desabonnement.
      * @param {(instantane: object) => void} cb
      */

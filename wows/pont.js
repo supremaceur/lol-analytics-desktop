@@ -2,25 +2,31 @@
 // DRAFTELYX — World of Warships : branchement dans l'application
 // =====================================================================
 //
-// Pas d'agent, contrairement a World of Tanks : les replays restent sur
-// le disque, et les releves de l'API demandent de toute facon la page
-// ouverte. L'application regarde donc le dossier du jeu elle-meme, tant
-// qu'elle tourne.
+// Les batailles se lisent sans agent : les replays restent sur le disque,
+// et l'application regarde le dossier du jeu elle-meme, tant qu'elle
+// tourne. Le guetteur (`agent.js`) ne sert qu'a l'ouvrir avec le jeu.
 //
-// ⚠️ ETEINT PAR DEFAUT. Sans accord du joueur, le dossier des replays
-// n'est meme pas liste.
+// ⚠️ TROIS REGLAGES, TOUS ETEINTS PAR DEFAUT : lire les batailles, garder
+// une copie des replays, s'ouvrir avec le jeu. Sans l'un des deux
+// premiers, le dossier des replays n'est meme pas liste.
 //
 // ⚠️ Chaque appel de la page est verifie : emetteur, puis contenu. Elle
 // ne recoit ni chemin, ni pseudonyme.
 
+const fs = require("node:fs");
+const net = require("node:net");
 const path = require("node:path");
 
 const { origineAutorisee } = require("../wot/decisions");
 const { ecrireJson, lireJsonDetaille } = require("../wot/fichier-json");
+const { DOSSIER, creerArchive } = require("./archive");
 const { creerLecteurDesBatailles } = require("./batailles");
 const { installationsWows } = require("./installation");
+const { FICHIER_REGLAGES, canaux, demarrageWindows, lancerGuetteur } = require("./lancement");
 
-const FICHIER_REGLAGES = "wows-reglages.json";
+const REGLAGES = ["batailles", "archive", "ouvrirAvecLeJeu"];
+/** Ceux que `modifierReglages` accepte ; `batailles` garde son propre appel. */
+const MODIFIABLES = ["archive", "ouvrirAvecLeJeu"];
 const INTERVALLE_MS = 10_000;
 /** Entre deux replays ouverts jusqu'au bout : l'application reste fluide. */
 const ENTRE_DEUX_OUVERTURES_MS = 200;
@@ -34,13 +40,27 @@ const OUVERTURES_PAR_ENVOI = 10;
  * @param {(message: string) => void} contexte.journal
  * @param {() => import('electron').BrowserWindow | null} contexte.fenetre
  * @param {(hote: string) => boolean} contexte.estHoteAutorise
+ * @param {(chemin: string) => Promise<string>} [contexte.ouvrirDossier] `shell.openPath`
  * @param {() => { racine: string, version: string }[]} [contexte.installations] remplacable en test
+ * @param {typeof lancerGuetteur} [contexte.guetter] remplacable en test
  * @returns {{ observer: () => void, arreter: () => void }}
  */
-function brancherWows({ app, ipcMain, journal, fenetre, estHoteAutorise, installations = () => installationsWows() }) {
-  const cheminReglages = path.join(app.getPath("userData"), FICHIER_REGLAGES);
+function brancherWows({
+  app,
+  ipcMain,
+  journal,
+  fenetre,
+  estHoteAutorise,
+  ouvrirDossier,
+  installations = () => installationsWows(),
+  guetter = lancerGuetteur,
+}) {
+  const donnees = app.getPath("userData");
+  const cheminReglages = path.join(donnees, FICHIER_REGLAGES);
+  const dossierArchive = path.join(donnees, DOSSIER);
   const lecteur = creerLecteurDesBatailles();
-  let active = false;
+  const archive = creerArchive({ dossier: dossierArchive, journal });
+  let reglages = { batailles: false, archive: false, ouvrirAvecLeJeu: false };
   /** Derniere photographie envoyee ou rendue ; `null` avant la premiere. */
   let derniere = null;
   /** Minuterie de la prochaine ouverture ; `null` au repos. */
@@ -49,25 +69,31 @@ function brancherWows({ app, ipcMain, journal, fenetre, estHoteAutorise, install
   /** Un fichier illisible un instant ne coupe pas la lecture : on garde le dernier reglage connu. */
   function relireReglage() {
     const lecture = lireJsonDetaille(cheminReglages);
-    if (lecture.etat !== "illisible") active = lecture.etat === "lu" && lecture.valeur?.batailles === true;
+    if (lecture.etat === "illisible") return;
+    const lus = lecture.etat === "lu" ? lecture.valeur : null;
+    reglages = Object.fromEntries(REGLAGES.map((nom) => [nom, lus?.[nom] === true]));
   }
 
   function photographier() {
     const trouvees = installations();
+    const lire = reglages.batailles || reglages.archive;
+    const batailles = lire ? lecteur.lire(trouvees.map(({ racine }) => racine), Date.now()) : [];
     const instantane = {
-      reglages: { batailles: active },
+      reglages: { ...reglages },
       installations: trouvees.map(({ version }) => ({ version })),
-      batailles: active ? lecteur.lire(trouvees.map(({ racine }) => racine), Date.now()) : [],
+      batailles: reglages.batailles ? batailles : [],
+      archive: archive.resume(),
     };
     derniere = JSON.stringify(instantane);
-    if (active) ouvertures ??= setTimeout(ouvrirUnReplay, ENTRE_DEUX_OUVERTURES_MS, 1);
+    if (reglages.archive) void archive.archiver(lecteur.fichiers());
+    if (reglages.batailles) ouvertures ??= setTimeout(ouvrirUnReplay, ENTRE_DEUX_OUVERTURES_MS, 1);
     return instantane;
   }
 
   /** Ouvre les replays en attente, un par un, puis previent la page. */
   function ouvrirUnReplay(rang) {
     ouvertures = null;
-    if (!active) return;
+    if (!reglages.batailles) return;
     const ouvert = lecteur.ouvrirSuivant();
     if (ouvert && rang % OUVERTURES_PAR_ENVOI !== 0) {
       ouvertures = setTimeout(ouvrirUnReplay, ENTRE_DEUX_OUVERTURES_MS, rang + 1);
@@ -78,7 +104,7 @@ function brancherWows({ app, ipcMain, journal, fenetre, estHoteAutorise, install
 
   function observer() {
     relireReglage();
-    if (!active) return;
+    if (!reglages.batailles && !reglages.archive) return;
     try {
       const avant = derniere;
       const instantane = photographier();
@@ -104,19 +130,62 @@ function brancherWows({ app, ipcMain, journal, fenetre, estHoteAutorise, install
     return photographier();
   });
 
-  ipcMain.handle("rift:wows-lire-batailles", (evenement, valeur) => {
-    if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
-    if (typeof valeur !== "boolean") return { ok: false, motif: "valeur-invalide" };
+  function enregistrer(modification) {
+    relireReglage();
+    const suivants = { ...reglages, ...modification };
     try {
-      ecrireJson(cheminReglages, { version: 1, batailles: valeur });
+      ecrireJson(cheminReglages, { version: 1, ...suivants });
     } catch (erreur) {
       journal(`wows: reglage non enregistre (${erreur?.code || "erreur"})`);
       return { ok: false, motif: "ecriture-impossible" };
     }
-    active = valeur;
-    journal(`wows: lecture des batailles ${valeur ? "activee" : "coupee"}`);
+    reglages = suivants;
+    journal(`wows: reglages ${JSON.stringify(modification)}`);
+    if ("ouvrirAvecLeJeu" in modification) appliquerOuverture();
     return { ok: true, instantane: photographier() };
+  }
+
+  /** L'entree de demarrage Windows suit le reglage ; coupe, le guetteur s'arrete de lui-meme. */
+  function appliquerOuverture() {
+    const active = reglages.ouvrirAvecLeJeu;
+    try {
+      const dossierApplication = app.isPackaged ? null : app.getAppPath();
+      app.setLoginItemSettings(demarrageWindows({ active, executable: process.execPath, dossierApplication }));
+    } catch (erreur) {
+      journal(`wows: demarrage Windows non applique (${erreur?.message || erreur})`);
+    }
+    if (active) guetter(app, journal);
+  }
+
+  ipcMain.handle("rift:wows-lire-batailles", (evenement, valeur) => {
+    if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    if (typeof valeur !== "boolean") return { ok: false, motif: "valeur-invalide" };
+    return enregistrer({ batailles: valeur });
   });
+
+  ipcMain.handle("rift:wows-modifier-reglages", (evenement, modification) => {
+    if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    const champs = modification && typeof modification === "object" ? Object.entries(modification) : [];
+    const valide = champs.length > 0 && champs.every(([nom, v]) => MODIFIABLES.includes(nom) && typeof v === "boolean");
+    return valide ? enregistrer(Object.fromEntries(champs)) : { ok: false, motif: "valeur-invalide" };
+  });
+
+  /** Ouvre NOTRE dossier de copies ; la page n'en donne ni n'en recoit le chemin. */
+  ipcMain.handle("rift:wows-ouvrir-archive", async (evenement) => {
+    if (!autorise(evenement) || !ouvrirDossier || !fs.existsSync(dossierArchive)) return { ok: false };
+    return { ok: (await ouvrirDossier(dossierArchive)) === "" };
+  });
+
+  // Dit au guetteur que l'application est deja ouverte. Rien n'y passe.
+  const presence = net.createServer((client) => client.destroy());
+  presence.on("error", (erreur) => journal(`wows: canal indisponible (${erreur.code || "erreur"})`));
+  presence.listen(canaux(donnees).application);
+  presence.unref();
+
+  relireReglage();
+  void archive.recompter();
+  // Arrete par une mise a jour ou un plantage, le guetteur repart avec l'application.
+  if (reglages.ouvrirAvecLeJeu) guetter(app, journal);
 
   const minuterie = setInterval(observer, INTERVALLE_MS);
   minuterie.unref?.();
@@ -125,6 +194,7 @@ function brancherWows({ app, ipcMain, journal, fenetre, estHoteAutorise, install
     arreter: () => {
       clearInterval(minuterie);
       clearTimeout(ouvertures);
+      presence.close();
     },
   };
 }

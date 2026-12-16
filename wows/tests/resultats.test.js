@@ -8,7 +8,7 @@ const { dossierTemporaire } = require("../../wot/tests/fabrique-replay");
 const { creerLecteurDesBatailles } = require("../batailles");
 const { creerBlowfish } = require("../blowfish");
 const { brancherWows } = require("../pont");
-const { CLE, PAQUET_RESULTATS, SIGNATURE, lireResultats } = require("../resultats");
+const { CLE, PAQUET_RESULTATS, SIGNATURE, lireReplay } = require("../resultats");
 
 // Aucun vrai replay dans le depot : il porte vingt-quatre joueurs.
 
@@ -77,7 +77,7 @@ test("Blowfish : vecteurs de controle publies par son auteur", () => {
 });
 
 test("seule la ligne du joueur sort, en nombres : ni nom, ni compte", () => {
-  const lu = lireResultats(poser(dossierTemporaire()));
+  const lu = lireReplay(poser(dossierTemporaire()), null).resultats;
   assert.deepEqual(lu, {
     taille: 10,
     valeurs: { 4: 1, 5: 111395, 6: 1, 8: 45.5 },
@@ -91,16 +91,16 @@ test("seule la ligne du joueur sort, en nombres : ni nom, ni compte", () => {
 
 test("sans resultats, abime ou incoherent : null, jamais d'erreur", () => {
   const dossier = dossierTemporaire();
-  assert.equal(lireResultats(poser(dossier, { resultats: null })), null);
-  assert.equal(lireResultats(poser(dossier, { resultats: contenu({ accountDBID: 42 }) })), null);
-  assert.equal(lireResultats(poser(dossier, { resultats: contenu({ privateDataList: null }) })), null);
+  assert.equal(lireReplay(poser(dossier, { resultats: null }), null).resultats, null);
+  assert.equal(lireReplay(poser(dossier, { resultats: contenu({ accountDBID: 42 }) }), null).resultats, null);
+  assert.equal(lireReplay(poser(dossier, { resultats: contenu({ privateDataList: null }) }), null).resultats, null);
   const abime = poser(dossier);
   const octets = fs.readFileSync(abime);
   for (const casse of [octets.subarray(0, 40), Buffer.alloc(200, 1), Buffer.concat([octets.subarray(0, 4), Buffer.alloc(300, 0xff)])]) {
     fs.writeFileSync(abime, casse);
-    assert.equal(lireResultats(abime), null);
+    assert.equal(lireReplay(abime, null).resultats, null);
   }
-  assert.equal(lireResultats(path.join(dossier, "absent")), null);
+  assert.equal(lireReplay(path.join(dossier, "absent"), null).resultats, null);
 });
 
 test("les replays s'ouvrent un par un, le plus recent d'abord, une seule fois", () => {

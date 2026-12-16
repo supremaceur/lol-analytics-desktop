@@ -31,6 +31,7 @@ const zlib = require("node:zlib");
 
 const { estObjet } = require("../wot/replay");
 const { creerBlowfish } = require("./blowfish");
+const { lireEquipement } = require("./equipement");
 
 const SIGNATURE = 0x11343212;
 /** Constante du client, la meme pour tous ; publiee par les outils de replays. */
@@ -142,15 +143,27 @@ function reduire(brut) {
   };
 }
 
-/** @param {string} chemin */
-function lireResultats(chemin) {
+/** `null` plutot qu'une erreur : un paquet abime n'empeche pas de lire l'autre. */
+function essayer(lire) {
   try {
-    if (fs.statSync(chemin).size > FICHIER_MAX) return null;
-    const flux = ouvrirFlux(fs.readFileSync(chemin));
-    return flux ? reduire(chercherPaquet(flux)) : null;
+    return lire();
   } catch {
     return null;
   }
 }
 
-module.exports = { CLE, PAQUET_RESULTATS, SIGNATURE, lireResultats, reduire };
+/**
+ * Ouvre un replay jusqu'au bout, une seule fois pour les deux lectures.
+ * @param {string} chemin
+ * @param {number | null} idNavire navire du joueur, lu dans l'en-tete
+ */
+function lireReplay(chemin, idNavire) {
+  const flux = essayer(() => (fs.statSync(chemin).size > FICHIER_MAX ? null : ouvrirFlux(fs.readFileSync(chemin))));
+  if (!flux) return { resultats: null, equipement: null };
+  return {
+    resultats: essayer(() => reduire(chercherPaquet(flux))),
+    equipement: essayer(() => lireEquipement(flux, idNavire)),
+  };
+}
+
+module.exports = { CLE, PAQUET_RESULTATS, SIGNATURE, lireReplay, reduire };
