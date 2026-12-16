@@ -20,7 +20,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { FICHIER_PR, LISTE_JOUEURS } = require("./pr-joueurs");
+const { FICHIER_PR, LISTE_JOUEURS, SANS_PR } = require("./pr-joueurs");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 
 /**
@@ -31,7 +31,7 @@ const MODS_BATAILLE = {
   "barres-equipes": { version: "0.1.0", partages: { bataille: "DraftelyxBarres" }, python: null, reglable: false },
   "marche-navires": { version: "0.1.0", partages: { marqueur: "DraftelyxMarche" }, python: null, reglable: false },
   "panneaux-navires": { version: "0.2.1", partages: { bataille: "DraftelyxPanneaux" }, python: "DraftelyxNavires", reglable: true, redimensionnable: true },
-  "pr-joueurs": { version: "0.2.2", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
+  "pr-joueurs": { version: "0.3.0", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
   "stats-session": { version: "0.1.2", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
@@ -191,7 +191,6 @@ const LIGNE_OPACITE = /(\(def constant DR[PJS]_OPACITE )[\d.]+\)/;
 const TAILLE_DEFAUT = 100;
 const TAILLES = { min: 70, max: 150 };
 const LIGNE_TAILLE = /(\(def constant DRP_TAILLE )[\d.]+\)/;
-const LIGNE_FICHIER = /^FICHIER = u'.*'$/m;
 const estUneOpacite = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
 const estUneTaille = (v) => Number.isInteger(v) && v >= TAILLES.min && v <= TAILLES.max;
 
@@ -222,12 +221,6 @@ const avecOpacite = (texte, opacite) => texte.replace(LIGNE_OPACITE, (_, debut) 
 /** Ni l'opacite ni la taille ne sont des ecarts : sans elles, le fichier pose doit etre le notre. */
 const sansReglages = (texte) => texte && avecTaille(avecOpacite(texte, OPACITE_DEFAUT), TAILLE_DEFAUT);
 
-/** Chemin en litteral Python : ASCII seulement, quel que soit le nom du compte Windows. */
-const enPython = (texte) => `u'${texte.replace(/[^\w .:-]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)}'`;
-/** Le programme pose sait ou l'application ecrit ; ce chemin n'est pas un ecart. */
-const avecFichier = (texte, chemin) => texte.replace(LIGNE_FICHIER, () => `FICHIER = ${enPython(chemin)}`);
-const sansFichier = (texte) => texte && avecFichier(texte, "");
-
 /** Fichier partage officiel de la version installee, ou `null`. */
 async function telechargerListe(version, aller = fetch, { chemin, estValide } = PARTAGES.bataille) {
   const numero = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?=\.)/.exec(version)?.[0];
@@ -243,7 +236,7 @@ async function telechargerListe(version, aller = fetch, { chemin, estValide } = 
 }
 
 /** Ce que nos mods gardent a cote de leur programme. */
-const A_EFFACER = ["navires.txt", "batailles.txt", LISTE_JOUEURS];
+const A_EFFACER = ["navires.txt", "batailles.txt", LISTE_JOUEURS, FICHIER_PR];
 
 function chemins(client, id) {
   const resMods = path.join(client, "res_mods");
@@ -274,7 +267,7 @@ function creerMod(id) {
       const aJour =
         !inscrits.includes(false) &&
         sansReglages(present) === sansReglages(lire(source(id, "unbound"))) &&
-        (!python || (sansFichier(lire(programme)) === sansFichier(lire(source(id, "py"))) && lire(chargeur) !== null));
+        (!python || (lire(programme) === lire(source(id, "py")) && lire(chargeur) !== null));
       return aJour ? "installe" : "a-remettre";
     } catch {
       return "a-remettre";
@@ -310,7 +303,8 @@ function creerMod(id) {
     // Les fichiers d'abord : la liste ne doit jamais nommer un affichage absent.
     ecrire(client, affichage, avecTaille(avecOpacite(lire(source(id, "unbound")), opacite), taille));
     if (python) {
-      ecrire(client, programme, avecFichier(lire(source(id, "py")), path.join(donnees, FICHIER_PR)));
+      ecrire(client, programme, lire(source(id, "py")));
+      if (id === "pr-joueurs") ecrire(client, path.join(dossierPython, FICHIER_PR), SANS_PR);
       if (table !== null) ecrire(client, depot, table);
       if (lire(chargeur) === null) ecrire(client, chargeur, "");
     }

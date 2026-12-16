@@ -6,13 +6,14 @@
 // ecrit `replays\tempArenaInfo.json` : pseudonyme, navire et camp de chacun.
 // Ici : le lire (a defaut, la liste que notre mod depose dans son dossier :
 // replay regarde, enregistrement coupe), demander au site les statistiques
-// PUBLIQUES de ces joueurs, et ecrire le resultat dans le dossier de
-// l'application, ou notre mod (`mod/pr-joueurs.py`) le relit. Un echec y est
-// ecrit aussi : le mod le dit a l'ecran. Rien n'est ecrit dans le dossier du jeu.
+// PUBLIQUES de ces joueurs, et ecrire le resultat a cote du programme de notre
+// mod (`mod/pr-joueurs.py`), qui le relit : le jeu ne voit aucun fichier hors de
+// son dossier (1.2.39). Un echec y est ecrit aussi : le mod le dit a l'ecran.
+// ⚠️ SEULE ecriture pendant que le jeu tourne : ce fichier de texte, a nous.
 //
 // ⚠️ DONNEES DE TIERS. Seulement si le mod est pose. Les pseudonymes partent
 // dans le corps d'une requete vers Draftelyx, jamais dans une adresse ni au
-// journal ; le fichier est efface des que la bataille est finie.
+// journal ; le fichier est vide des que la bataille est finie.
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -20,7 +21,11 @@ const path = require("node:path");
 const { estObjet } = require("../wot/replay");
 const { dossierDuClient } = require("./res-mods");
 
-const FICHIER_PR = "wows-pr-bataille.txt";
+/** Pose avec le mod et jamais efface : present des le lancement du jeu. */
+const FICHIER_PR = "pr-bataille.txt";
+const SANS_PR = "attente\nfin\n";
+/** Jusqu'a la 1.2.39, dans le dossier de l'application : des pseudonymes y restaient peut-etre. */
+const ANCIEN_FICHIER = "wows-pr-bataille.txt";
 const NOM_LISTE = "tempArenaInfo.json";
 /** La liste de notre mod, dans `PnFMods\\DraftelyxPR` ; videe en fin de bataille. */
 const LISTE_JOUEURS = "joueurs.txt";
@@ -85,13 +90,14 @@ function composer(joueurs, reponse) {
 
 /**
  * @param {object} p
- * @param {string} p.donnees dossier de l'application
+ * @param {string} p.donnees dossier de l'application ; seul l'ancien fichier y est efface
  * @param {() => { racine: string, version: string }[]} p.installations celles ou le mod est pose ; vide, rien n'est lu
  * @param {(joueurs: { pseudo: string, navire: number }[]) => Promise<unknown>} p.demander le site ; rejette en cas d'echec
  * @param {(message: string) => void} p.journal
  */
 function creerGuetPr({ donnees, installations, demander, journal }) {
-  const sortie = path.join(donnees, FICHIER_PR);
+  fs.rmSync(path.join(donnees, ANCIEN_FICHIER), { force: true });
+  const dossiersDuMod = () => installations().map(dossierDuClient).filter(Boolean).map((client) => path.join(client, "res_mods", "PnFMods", "DraftelyxPR"));
   /** Bataille en cours : son fichier, et ce qu'il en reste a faire. */
   let bataille = null;
 
@@ -100,7 +106,7 @@ function creerGuetPr({ donnees, installations, demander, journal }) {
     const trouvees = installations();
     return (
       laPlusRecente(trouvees.map(({ racine }) => path.join(racine, "replays", NOM_LISTE)), maintenant) ??
-      laPlusRecente(trouvees.map(dossierDuClient).filter(Boolean).map((client) => path.join(client, "res_mods", "PnFMods", "DraftelyxPR", LISTE_JOUEURS)), maintenant)
+      laPlusRecente(dossiersDuMod().map((dossier) => path.join(dossier, LISTE_JOUEURS)), maintenant)
     );
   };
 
@@ -118,21 +124,31 @@ function creerGuetPr({ donnees, installations, demander, journal }) {
     return meilleure;
   }
 
+  /** Sur place : la derniere ligne, « fin », dit au mod que le texte est entier. Ne cree aucun dossier. */
   function deposer(texte) {
-    const temporaire = `${sortie}.tmp`;
-    fs.writeFileSync(temporaire, texte, "latin1");
-    fs.renameSync(temporaire, sortie);
+    for (const dossier of dossiersDuMod()) fs.writeFileSync(path.join(dossier, FICHIER_PR), texte, "latin1");
+  }
+
+  function vider() {
+    for (const dossier of dossiersDuMod()) {
+      const fichier = path.join(dossier, FICHIER_PR);
+      try {
+        if (fs.readFileSync(fichier, "latin1") !== SANS_PR) fs.writeFileSync(fichier, SANS_PR, "latin1");
+      } catch {
+        continue; // Mod retire entre-temps.
+      }
+    }
   }
 
   async function regarder(maintenant = Date.now()) {
     const trouvee = trouver(maintenant);
     if (!trouvee) {
-      if (bataille !== null || fs.existsSync(sortie)) fs.rmSync(sortie, { force: true });
+      vider();
       bataille = null;
       return;
     }
     if (bataille?.cle !== trouvee.cle) {
-      fs.rmSync(sortie, { force: true });
+      vider();
       bataille = { cle: trouvee.cle, essais: 0, prochain: 0, fini: false };
     }
     const courante = bataille;
@@ -147,11 +163,15 @@ function creerGuetPr({ donnees, installations, demander, journal }) {
       if (bataille !== courante) return;
       deposer(joueurs.length ? composer(joueurs, reponse) : "echec;vide\nfin\n");
       courante.fini = true;
-      journal(`wows: PR de ${joueurs.length} joueur(s) pret(s)`);
+      journal(`wows: ${(Array.isArray(reponse) ? reponse : []).filter((j) => Number.isFinite(j?.pr)).length} PR pour ${joueurs.length} joueur(s)`);
     } catch (erreur) {
       courante.prochain = maintenant + ENTRE_ESSAIS_MS;
       courante.fini = courante.essais >= ESSAIS_MAX;
-      if (bataille === courante) deposer(`echec;${motifDEchec(erreur?.code)}\nfin\n`);
+      try {
+        if (bataille === courante) deposer(`echec;${motifDEchec(erreur?.code)}\nfin\n`);
+      } catch {
+        // Le dossier du mod refuse l'ecriture : le journal le dit, ci-dessous.
+      }
       journal(`wows: PR des joueurs indisponible (${erreur?.code || "erreur"})`);
     } finally {
       courante.occupe = false;
@@ -161,4 +181,4 @@ function creerGuetPr({ donnees, installations, demander, journal }) {
   return { regarder };
 }
 
-module.exports = { FICHIER_PR, INTERVALLE_MS, LISTE_JOUEURS, composer, creerGuetPr, lireJoueurs, lireJoueursDuMod };
+module.exports = { FICHIER_PR, SANS_PR, INTERVALLE_MS, LISTE_JOUEURS, composer, creerGuetPr, lireJoueurs, lireJoueursDuMod };

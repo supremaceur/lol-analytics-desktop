@@ -1,4 +1,4 @@
-# Draftelyx - PR des joueurs de la bataille pour World of Warships, version 0.2.2
+# Draftelyx - PR des joueurs de la bataille pour World of Warships, version 0.3.0
 #
 # Au-dessus de chaque navire : son PR, toujours visible, dans la couleur du
 # palier. Les noms du navire et du joueur, quand le jeu les montre (touche Alt ou
@@ -20,21 +20,24 @@
 		(var guetteur:gfx = "$datahub.getPrimWatcher(CC.mods_DataComponent, 'draftelyxPR')")
 		(var entite:gfx = "guetteur.entity" (event "guetteur.event"))
 		(var donnees:gfx = "entite ? entite.mods_DataComponent : null")
-		(var etat:str = "donnees && 'etat' in donnees.data ? donnees.data['etat'] : ''" (event "donnees.evDataChanged"))
-		(var souci:bool = "donnees && 'souci' in donnees.data ? donnees.data['souci'] : false" (event "donnees.evDataChanged"))
+		(var toutes:dict = "donnees ? donnees.data : {}" (event "donnees.evDataChanged"))
+		# Sans donnees, la ligne le dit : muette, elle cacherait une panne.
+		(var etat:str = "'etat' in toutes ? toutes['etat'] : 'Draftelyx PR : aucune donnee du mod'")
+		(var souci:bool = "'souci' in toutes ? toutes['souci'] : true")
 	)
 	(style
 		(position = "absolute")
-		(left = 8)
-		(bind top "max(133, round(stageHeight * 0.157)) - 44")
-		(width = 520)
-		(height = 18)
+		(bind width "stageWidth")
+		(bind height "stageHeight")
 		(hitTest = false)
 	)
-	(bind visible "etat != '' && battleState != SC.Common.CLIENT_BATTLE_STATE.END_BATTLE_IDLING")
 	(tf
 		(class $FontEnableReadability)
+		(bind visible "battleState != SC.Common.CLIENT_BATTLE_STATE.END_BATTLE_IDLING")
 		(style
+			(position = "absolute")
+			(left = 8)
+			(bind top "max(133, round(stageHeight * 0.157)) - 44")
 			(width = 520)
 			(multiline = false)
 			(fontFamily = '$WWSDefaultFont')
@@ -77,8 +80,9 @@
 		(var guetteur:gfx = "$datahub.getPrimWatcher(CC.mods_DataComponent, 'draftelyxPR')")
 		(var entite:gfx = "guetteur.entity" (event "guetteur.event"))
 		(var donnees:gfx = "entite ? entite.mods_DataComponent : null")
-		(var pr:number = "donnees && ('pr_' + pseudo) in donnees.data ? donnees.data['pr_' + pseudo] : -1" (event "donnees.evDataChanged"))
-		(var cible:number = "donnees && ('cible_' + pseudo) in donnees.data ? donnees.data['cible_' + pseudo] : 0" (event "donnees.evDataChanged"))
+		(var toutes:dict = "donnees ? donnees.data : {}" (event "donnees.evDataChanged"))
+		(var pr:number = "('pr_' + pseudo) in toutes ? toutes['pr_' + pseudo] : -1")
+		(var cible:number = "('cible_' + pseudo) in toutes ? toutes['cible_' + pseudo] : 0")
 	)
 	(class $WorldMarkerItemMargins)
 	(bind visible "_genre != 'valeur' || pr >= 0")

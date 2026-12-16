@@ -8,7 +8,7 @@ const { dossierTemporaire } = require("../../wot/tests/fabrique-replay");
 const { PARTAGES, source } = require("../mod-bataille");
 const { agir, resumerMods } = require("../mods");
 const { CHARGEUR } = require("./faux-jeu");
-const { FICHIER_PR, LISTE_JOUEURS, composer, creerGuetPr, lireJoueurs, lireJoueursDuMod } = require("../pr-joueurs");
+const { FICHIER_PR, LISTE_JOUEURS, SANS_PR, composer, creerGuetPr, lireJoueurs, lireJoueursDuMod } = require("../pr-joueurs");
 const { composerNavires, creerSite } = require("../site");
 const { resumerTous } = require("../tous-mods");
 
@@ -96,19 +96,22 @@ test("session : carrousel d'un autre mod rendu a l'octet pres ; forme inattendue
   }
 });
 
-test("PR : le chemin de l'application est inscrit en ASCII, sans passer pour un ecart", async () => {
+test("PR : le fichier que le mod relit est pose avec lui, puis retire", async () => {
   const b = banc();
   await b.faire("installer", PR);
   await b.faire("installer", SESSION, { opacite: 80 });
   assert.equal(b.etat(PR), "installe");
   const programme = path.join(b.resMods, "PnFMods", "DraftelyxPR", "Main.py");
-  const ligne = /^FICHIER = (.*)$/m.exec(fs.readFileSync(programme, "latin1"))[1];
-  assert.match(ligne, /^u'[\x20-\x7e]+'$/);
-  assert.equal(JSON.parse(`"${ligne.slice(2, -1)}"`), path.join(b.donnees, FICHIER_PR));
+  const boite = path.join(path.dirname(programme), FICHIER_PR);
+  assert.equal(fs.readFileSync(boite, "latin1"), SANS_PR);
+  fs.writeFileSync(boite, "allies;1\nfin\n");
+  assert.equal(b.etat(PR), "installe");
   const opacites = Object.fromEntries(resumerMods([], b.donnees).map((m) => [m.id, m.opacite]));
   assert.deepEqual([opacites[PR], opacites[SESSION], opacites["panneaux-navires"]], [undefined, 80, 60]);
   fs.appendFileSync(programme, "#");
   assert.equal(b.etat(PR), "a-remettre");
+  await b.faire("retirer", PR);
+  assert.ok(!fs.existsSync(path.dirname(programme)));
 });
 
 // ---- la collecte ------------------------------------------------------
@@ -142,12 +145,17 @@ test("liste lue sans les robots ; moyennes d'equipe et trois cibles", () => {
   assert.equal(composer(joueurs, "x").split("\n")[0], "allies;-1");
 });
 
-test("une demande par bataille, reprise apres un echec, fichier efface a la fin", async () => {
+test("une demande par bataille, reprise apres un echec, fichier vide a la fin", async () => {
   const racine = dossierTemporaire("dfx-wows-pr-");
   const donnees = dossierTemporaire("dfx-wows-pr-donnees-");
   fs.mkdirSync(path.join(racine, "replays"));
   const liste = path.join(racine, "replays", "tempArenaInfo.json");
-  const sortie = path.join(donnees, FICHIER_PR);
+  const dossierDuMod = path.join(racine, "bin", BUILD, "res_mods", "PnFMods", "DraftelyxPR");
+  fs.mkdirSync(dossierDuMod, { recursive: true });
+  const sortie = path.join(dossierDuMod, FICHIER_PR);
+  fs.writeFileSync(sortie, "allies;1\nfin\n");
+  const ancien = path.join(donnees, "wows-pr-bataille.txt");
+  fs.writeFileSync(ancien, "x");
   const demandes = [];
   const journaux = [];
   let panne = true;
@@ -166,6 +174,8 @@ test("une demande par bataille, reprise apres un echec, fichier efface a la fin"
   const t = Date.now();
   await guet.regarder(t);
   assert.equal(demandes.length, 0);
+  assert.ok(!fs.existsSync(ancien));
+  assert.equal(fs.readFileSync(sortie, "latin1"), SANS_PR);
   fs.writeFileSync(liste, JSON.stringify(BATAILLE));
   await guet.regarder(t);
   await guet.regarder(t + 2_000);
@@ -180,7 +190,7 @@ test("une demande par bataille, reprise apres un echec, fichier efface a la fin"
   assert.ok(!journaux.join().includes("Moi_1"));
   fs.rmSync(liste);
   await guet.regarder(t + 40_000);
-  assert.ok(!fs.existsSync(sortie));
+  assert.equal(fs.readFileSync(sortie, "latin1"), SANS_PR);
   // Mod retire, ou fichier oublie par un arret brutal : rien n'est demande.
   fs.writeFileSync(liste, JSON.stringify(BATAILLE));
   await guet.regarder(Date.now() + 31 * 60_000);
@@ -190,15 +200,13 @@ test("une demande par bataille, reprise apres un echec, fichier efface a la fin"
   // Replay regarde : le jeu n'ecrit pas sa liste, celle de notre mod la remplace.
   installations = [installation];
   fs.rmSync(liste);
-  const dossierDuMod = path.join(racine, "bin", BUILD, "res_mods", "PnFMods", "DraftelyxPR");
-  fs.mkdirSync(dossierDuMod, { recursive: true });
   fs.writeFileSync(path.join(dossierDuMod, LISTE_JOUEURS), "Allie;11;0\nE1x;20;1\nfin\n");
   await guet.regarder(Date.now());
   assert.deepEqual(demandes[2], [{ pseudo: "Allie", navire: 11 }, { pseudo: "E1x", navire: 20 }]);
   assert.match(fs.readFileSync(sortie, "latin1"), /^allies;1500\nennemis;900\n/);
   fs.writeFileSync(path.join(dossierDuMod, LISTE_JOUEURS), "");
   await guet.regarder(Date.now());
-  assert.ok(!fs.existsSync(sortie));
+  assert.equal(fs.readFileSync(sortie, "latin1"), SANS_PR);
   assert.deepEqual(lireJoueursDuMod("Allie;11;0"), []);
 });
 
@@ -299,15 +307,14 @@ test("PR : liste deposee puis videe, resultat relu jusqu'a la derniere ligne, ec
   const racine = dossierTemporaire("dfx-wows-py-");
   const dossier = path.join(racine, "DraftelyxPR");
   fs.mkdirSync(dossier);
-  const fichier = path.join(racine, "pr.txt").replace(/\\/g, "/");
-  const programme = path.join(racine, "Main.py");
-  fs.writeFileSync(programme, fs.readFileSync(source(PR, "py"), "utf8").replace("FICHIER = u''", `FICHIER = u'${fichier}'`));
+  const fichier = path.join(dossier, FICHIER_PR).replace(/\\/g, "/");
+  const programme = source(PR, "py");
   const ecrire = (t) => `f = open('${fichier}', 'w'); f.write(${JSON.stringify(t)}); f.close(); abonnes['minuterie']()`;
   const suite = `
 abonnes['onBattleShown']()
 abonnes['minuterie']()
 ${ecrire("allies;1250\nMoi_1;10")}
-assert faits['donnees'] == {'etat': '', 'souci': False}, faits
+assert faits['donnees'] == {'etat': 'Draftelyx PR : en attente', 'souci': False}, faits
 assert open(dossier + '/joueurs.txt').read() == 'Allie;11;0\\nE1x;20;1\\nfin\\n'
 ${ecrire("echec;session\nfin\n")}
 assert faits['donnees']['souci'] and 'connectez' in faits['donnees']['etat']
@@ -321,5 +328,6 @@ abonnes['onBattleQuit'](); abonnes['minuterie']()
   assert.deepEqual([d.etat, d.souci], ["Draftelyx PR : allies 1250 / ennemis 1800", false]);
   assert.deepEqual([retires, arrets], [1, 1]);
   assert.ok(notes.some((n) => n.includes("joueur illisible")));
+  assert.ok(notes.some((n) => /PR transmis a l'affichage au passage \d+ : \d+ valeurs/.test(n)));
   assert.equal(fs.readFileSync(path.join(dossier, "joueurs.txt"), "utf8"), "");
 });

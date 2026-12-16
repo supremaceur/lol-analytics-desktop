@@ -47,7 +47,9 @@ validation du propriétaire entre chacune.
   Tester par `wows/tests/faux-jeu.js`, qui impose les mêmes interdits. `wows/tous-mods.js`, à la
   demande du propriétaire (16 déc. 2026), retire **tous** les mods, ceux des autres
   compris : il renomme `res_mods` en `res_mods-draftelyx-<date>` à côté, et le
-  remet. **Jamais d'effacement des fichiers d'un autre.** Rien ailleurs, jeu fermé. **Ne jamais y lire la cible
+  remet. **Jamais d'effacement des fichiers d'un autre.** Rien ailleurs, jeu fermé.
+  Une seule écriture jeu ouvert : le texte `PnFMods/DraftelyxPR/pr-bataille.txt`, à nous
+  (le jeu ne voit aucun fichier hors de son dossier). **Ne jamais y lire la cible
   ni calculer une avance** : ce serait une aide à la visée. Seule exception, décidée par
   le propriétaire le 16 déc. 2026 (équivalent d'un mod connu d'Aslain) : la pastille
   avance / arrêté / recule des navires visibles, sans vitesse chiffrée. Étude :

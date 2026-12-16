@@ -16,8 +16,9 @@ repr reversed setattr slice staticmethod super tuple type unichr unicode vars li
 zip range xrange max min round sum divmod ord chr pow sorted object property Exception'''.split()
 journal_du_jeu = []
 def ouvrir(chemin, *a):
-    # Fichier absent : le jeu l'ecrit dans son journal et ne rend RIEN, sans erreur.
-    if not (a and a[0][0] in 'wa') and not os.path.exists(chemin):
+    # Fichier absent OU hors du dossier du mod : le jeu l'ecrit dans son journal et ne rend RIEN.
+    dedans = os.path.abspath(chemin).startswith(os.path.abspath(modules_du_jeu['utils'].getModDir()) + os.sep)
+    if not dedans or (not (a and a[0][0] in 'wa') and not os.path.exists(chemin)):
         journal_du_jeu.append(chemin)
         return None
     return open(chemin, *a)

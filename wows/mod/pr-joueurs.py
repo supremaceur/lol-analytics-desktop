@@ -1,19 +1,19 @@
 # DRAFTELYX - World of Warships : PR des joueurs de la bataille.
-# Version 0.2.2
+# Version 0.3.0
 #
 # Complete pr-joueurs.unbound. Au debut de la bataille, ce mod ecrit dans son
 # dossier la liste des joueurs (pseudo, navire, camp), effacee a la fin.
 # L'application Draftelyx la lit si le jeu n'a pas ecrit la sienne (replay
 # regarde, enregistrement coupe), demande les statistiques PUBLIQUES au site,
-# puis ecrit le resultat dans FICHIER. Ce mod le relit et le donne a
+# puis ecrit le resultat dans RESULTAT, a cote de ce programme : le jeu ne voit
+# aucun fichier hors de son dossier (releve du 16 decembre 2026). Ce mod le relit et le donne a
 # l'affichage : ni position, ni etat, ni conseil de tir. Rien n'est envoye d'ici. Interface officielle des mods
 # (wgmods/Mods-API-Documentation), Python 2.7.
 
 API_VERSION = 'API_v1.0'
 MOD_NAME = 'DraftelyxPR'
 
-# Remplace a l'installation : fichier de l'application, hors du dossier du jeu.
-FICHIER = u''
+RESULTAT = 'pr-bataille.txt'
 COMPOSANT = 'draftelyxPR'
 # constants : SELF 0, ALLY 1, ENEMY 2.
 RELATION_ENNEMI = 2
@@ -26,6 +26,7 @@ ECHECS = {
     'site': 'Draftelyx PR : le site ne repond pas',
     'vide': 'Draftelyx PR : aucun joueur a chercher dans cette bataille',
 }
+ATTENTE = 'Draftelyx PR : en attente'
 MUETTE = 'Draftelyx PR : rien recu, ouvrez l\'application Draftelyx'
 REFUSEE = 'Draftelyx PR : lecture refusee par le jeu'
 
@@ -108,7 +109,7 @@ class Joueurs(object):
         self.finir()
         try:
             self.element = ui.createUiElement()
-            ui.addDataComponentWithId(self.element, COMPOSANT, {'etat': '', 'souci': False})
+            ui.addDataComponentWithId(self.element, COMPOSANT, {'etat': ATTENTE, 'souci': False})
             self.minuterie = callbacks.callback(INTERVALLE, self.relire)
         except Exception as erreur:
             noter('PR non affiches : %r' % (erreur,))
@@ -138,14 +139,14 @@ class Joueurs(object):
             self.deposer()
         try:
             try:
-                texte = lire_fichier(FICHIER)
+                texte = lire_fichier(utils.getModDir() + '/' + RESULTAT)
             except Exception as erreur:
                 if self.raison != repr(erreur):
                     self.raison = repr(erreur)
                     noter('lecture refusee : ' + self.raison)
                     self.dire(REFUSEE)
                 return
-            if self.dernier is None and not texte and self.passages == PATIENCE:
+            if self.dernier is None and self.passages == PATIENCE:
                 noter('aucun PR recu apres %d passages' % self.passages)
                 self.dire(MUETTE)
             if texte == self.dernier:
