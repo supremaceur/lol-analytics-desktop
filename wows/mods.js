@@ -17,7 +17,7 @@ const path = require("node:path");
 
 const { DELAI_TASKLIST_MS, TASKLIST, executer } = require("../wot/agent");
 const { ARGUMENTS_TASKLIST, analyserProcessus } = require("./agent");
-const { modsDeBataille } = require("./mod-bataille");
+const { estUneOpacite, modsDeBataille } = require("./mod-bataille");
 const resultats = require("./mod-resultats");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 
@@ -164,14 +164,14 @@ const MODS = {
 const estUnMod = (id) => typeof id === "string" && Object.hasOwn(MODS, id);
 
 /** Applique une action a toutes les installations trouvees. */
-async function agir({ id, action, installations, donnees, journal, ouvert = jeuOuvert, telecharger }) {
+async function agir({ id, action, installations, donnees, journal, ouvert = jeuOuvert, telecharger, opacite }) {
   if (installations.length === 0) return { ok: false, motif: "client-introuvable" };
   if (await ouvert()) return { ok: false, motif: "jeu-ouvert" };
   const faire = MODS[id][action];
   for (const installation of installations) {
     let resultat;
     try {
-      resultat = await faire(installation, donnees, { sauvegarder, telecharger });
+      resultat = await faire(installation, donnees, { sauvegarder, telecharger, opacite });
     } catch (erreur) {
       journal(`wows: mod ${id}, ${action} impossible (${erreur?.code || "erreur"})`);
       resultat = { ok: false, motif: "ecriture-impossible" };
@@ -182,7 +182,13 @@ async function agir({ id, action, installations, donnees, journal, ouvert = jeuO
   return { ok: true };
 }
 
-const resumerMods = (installations) =>
-  Object.entries(MODS).map(([id, { version, etat }]) => ({ id, version, etats: installations.map(etat) }));
+/** `opacite` : seulement pour un mod qui se regle. */
+const resumerMods = (installations, donnees) =>
+  Object.entries(MODS).map(([id, { version, etat, opacite }]) => ({
+    id,
+    version,
+    etats: installations.map(etat),
+    ...(opacite && { opacite: opacite(donnees) }),
+  }));
 
-module.exports = { ID, SOURCE, VERSION, agir, ajouterEntree, estUnMod, etatDuMod, installer, listeDOrigine, resumerMods, retirer, retirerEntree };
+module.exports = { ID, SOURCE, VERSION, agir, ajouterEntree, estUnMod, estUneOpacite, etatDuMod, installer, listeDOrigine, resumerMods, retirer, retirerEntree };

@@ -21,8 +21,8 @@ const path = require("node:path");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 
 const MODS_BATAILLE = {
-  "barres-equipes": { version: "0.1.0", element: "DraftelyxBarres", python: null },
-  "panneaux-navires": { version: "0.1.0", element: "DraftelyxPanneaux", python: "DraftelyxNavires" },
+  "barres-equipes": { version: "0.1.0", element: "DraftelyxBarres", python: null, reglable: false },
+  "panneaux-navires": { version: "0.1.0", element: "DraftelyxPanneaux", python: "DraftelyxNavires", reglable: true },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
 
@@ -62,6 +62,27 @@ function ajouterEntree(liste, element) {
   return avant.slice(0, avant.length - retrait.length) + entree(element) + retrait + nue.slice(place);
 }
 
+// ---- opacite des panneaux --------------------------------------------
+
+const REGLAGES = "wows-mods-reglages.json";
+const OPACITE_DEFAUT = 60;
+const LIGNE_OPACITE = /\(def constant DRP_OPACITE [\d.]+\)/;
+const estUneOpacite = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
+
+/** Pourcentage choisi, garde hors du jeu : il survit a une mise a jour du jeu. */
+function lireOpacite(donnees) {
+  try {
+    const { opacite } = JSON.parse(fs.readFileSync(path.join(donnees, REGLAGES), "utf8"));
+    return estUneOpacite(opacite) ? opacite : OPACITE_DEFAUT;
+  } catch {
+    return OPACITE_DEFAUT;
+  }
+}
+
+const avecOpacite = (texte, opacite) => texte.replace(LIGNE_OPACITE, `(def constant DRP_OPACITE ${opacite / 100})`);
+/** L'opacite n'est pas un ecart : sans elle, le fichier pose doit etre le notre. */
+const sansOpacite = (texte) => texte && avecOpacite(texte, OPACITE_DEFAUT);
+
 /** Liste officielle de la version installee, ou `null`. */
 async function telechargerListe(version, aller = fetch) {
   const numero = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?=\.)/.exec(version)?.[0];
@@ -90,7 +111,7 @@ function chemins(client, id) {
 }
 
 function creerMod(id) {
-  const { version, element, python } = MODS_BATAILLE[id];
+  const { version, element, python, reglable } = MODS_BATAILLE[id];
 
   /** @returns {"absent" | "installe" | "a-remettre" | "client-introuvable"} */
   function etat(installation) {
@@ -103,7 +124,7 @@ function creerMod(id) {
       if (present === null && !inscrit) return "absent";
       const aJour =
         inscrit &&
-        present === lire(source(id, "unbound")) &&
+        sansOpacite(present) === sansOpacite(lire(source(id, "unbound"))) &&
         (!python || (lire(programme) === lire(source(id, "py")) && lire(chargeur) !== null));
       return aJour ? "installe" : "a-remettre";
     } catch {
@@ -111,7 +132,7 @@ function creerMod(id) {
     }
   }
 
-  async function installer(installation, donnees, { sauvegarder, telecharger = telechargerListe }) {
+  async function installer(installation, donnees, { sauvegarder, telecharger = telechargerListe, opacite = lireOpacite(donnees) }) {
     const client = dossierDuClient(installation);
     if (!client) return { ok: false, motif: "client-introuvable" };
     const { liste, affichage, programme, chargeur } = chemins(client, id);
@@ -127,12 +148,13 @@ function creerMod(id) {
     if (suivante === null) return { ok: false, motif: "liste-inattendue" };
     if (presente !== null && presente !== suivante) sauvegarder(donnees, presente, "battle_elements");
     // Les fichiers d'abord : la liste ne doit jamais nommer un affichage absent.
-    ecrire(client, affichage, lire(source(id, "unbound")));
+    ecrire(client, affichage, avecOpacite(lire(source(id, "unbound")), opacite));
     if (python) {
       ecrire(client, programme, lire(source(id, "py")));
       if (lire(chargeur) === null) ecrire(client, chargeur, "");
     }
     if (presente !== suivante) ecrire(client, liste, suivante);
+    if (reglable) fs.writeFileSync(path.join(donnees, REGLAGES), JSON.stringify({ opacite }));
     return { ok: true };
   }
 
@@ -161,7 +183,7 @@ function creerMod(id) {
     return { ok: true };
   }
 
-  return { version, etat, installer, retirer };
+  return { version, etat, installer, retirer, ...(reglable && { opacite: lireOpacite }) };
 }
 
 /** Liste creee par nous, sans plus aucune entree ni changement : le jeu reprend la sienne. */
@@ -182,4 +204,4 @@ function effacerSiVide(dossier) {
 
 const modsDeBataille = () => Object.fromEntries(Object.keys(MODS_BATAILLE).map((id) => [id, creerMod(id)]));
 
-module.exports = { ajouterEntree, modsDeBataille, placeDuPrincipal, source, telechargerListe };
+module.exports = { ajouterEntree, estUneOpacite, modsDeBataille, placeDuPrincipal, source, telechargerListe };

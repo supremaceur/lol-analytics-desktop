@@ -6,6 +6,7 @@ const path = require("node:path");
 
 const { dossierTemporaire } = require("../../wot/tests/fabrique-replay");
 const { ajouterEntree, placeDuPrincipal, source, telechargerListe } = require("../mod-bataille");
+const { brancherWows } = require("../pont");
 const { agir, resumerMods } = require("../mods");
 
 const BUILD = "13699633";
@@ -115,6 +116,43 @@ test("la liste officielle est demandee pour la version installee, et verifiee", 
   assert.ok(placeDuPrincipal(ajouterEntree(OFFICIELLE, "X")) > placeDuPrincipal(OFFICIELLE));
 });
 
+test("opacite des panneaux : ecrite dans le fichier, gardee, sans passer pour un ecart", async () => {
+  const b = banc();
+  const ecrite = () => /DRP_OPACITE ([\d.]+)\)/.exec(fs.readFileSync(path.join(b.resMods, "gui", "unbound2", "draftelyx", `${PANNEAUX}.unbound`), "latin1"))[1];
+  await b.faire("installer", PANNEAUX);
+  assert.equal(ecrite(), "0.6");
+  await b.faire("installer", PANNEAUX, { opacite: 25 });
+  assert.equal(ecrite(), "0.25");
+  assert.equal(b.etat(PANNEAUX), "installe");
+  await b.faire("retirer", PANNEAUX);
+  await b.faire("installer", PANNEAUX);
+  assert.equal(ecrite(), "0.25");
+  assert.equal(resumerMods([], b.donnees).find((m) => m.id === PANNEAUX).opacite, 25);
+  for (const opacite of [0, 100]) {
+    await b.faire("installer", PANNEAUX, { opacite });
+    assert.equal(ecrite(), String(opacite / 100));
+  }
+});
+
+test("le pont refuse une opacite qui n'est pas un pourcentage entier", async (t) => {
+  const b = banc();
+  const appels = new Map();
+  const pont = brancherWows({
+    app: { getPath: () => b.donnees, isPackaged: true },
+    ipcMain: { handle: (nom, f) => appels.set(nom, f) },
+    journal: () => {},
+    fenetre: () => null,
+    estHoteAutorise: () => true,
+    installations: () => [],
+    jeuOuvert: async () => false,
+  });
+  t.after(() => pont.arreter());
+  for (const opacite of [-1, 101, 1.5, "50", null, NaN]) {
+    const reponse = await appels.get("rift:wows-mods")({ senderFrame: { url: "https://draftelyx.fr/wows/mods" } }, { action: "installer", id: PANNEAUX, opacite });
+    assert.deepEqual(reponse, { ok: false, motif: "valeur-invalide" });
+  }
+});
+
 // ---- les affichages ---------------------------------------------------
 
 const code = (id) => fs.readFileSync(source(id, "unbound"), "utf8").replace(/#.*$/gm, "");
@@ -154,6 +192,12 @@ for (const [id, prefixe] of [[BARRES, "DRB_"], [PANNEAUX, "DRP_"]]) {
     assert.doesNotMatch(code(id), /position\.|yaw|reload|cooldown|\bspeed|velocity|distanceTo|CC\.target|CC\.vehicle/i);
   });
 }
+
+test("panneaux etroits : 17 % de la largeur d'un ecran de 1920 chacun, colonnes comprises", () => {
+  const c = Object.fromEntries([...code(PANNEAUX).matchAll(/\(def constant (\w+) ([\d.]+)\)/g)].map(([, n, v]) => [n, Number(v)]));
+  assert.ok(c.DRP_LARGEUR / 1920 <= 0.17);
+  assert.equal(c.DRP_COLONNES + 7 * c.DRP_COLONNE, c.DRP_LARGEUR);
+});
 
 /** Evalue les formules du fichier, pour des navires donnes. */
 function total(navires) {

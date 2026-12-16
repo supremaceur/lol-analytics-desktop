@@ -10,12 +10,15 @@
 # Ces panneaux prennent la place des listes du jeu : tant que l'option du jeu
 # est active, ils s'effacent et disent laquelle couper.
 
-(def constant DRP_LARGEUR 402)
-(def constant DRP_LIGNE 22)
+# Opacite du fond, de 0 a 1 : remplacee a l'installation par le reglage choisi.
+(def constant DRP_OPACITE 0.6)
+
+(def constant DRP_LARGEUR 326)
+(def constant DRP_LIGNE 20)
 (def constant DRP_PLACES 12)
-(def constant DRP_NOM 160)
-(def constant DRP_COLONNES 206)
-(def constant DRP_COLONNE 28)
+(def constant DRP_NOM 112)
+(def constant DRP_COLONNES 151)
+(def constant DRP_COLONNE 25)
 
 (def element DraftelyxPanneaux () layout=true
 	(scope
@@ -144,7 +147,7 @@
 	)
 	(bind alpha "vivant ? 1 : 0.45")
 
-	# Fond, puis vie restante sous les noms.
+	# Fond, puis vie restante sous les noms : seuls a suivre l'opacite, le texte reste net.
 	(block
 		(style
 			(position = "absolute")
@@ -152,37 +155,47 @@
 			(top = 0)
 			(width = "DRP_LARGEUR")
 			(height = "DRP_LIGNE - 1")
-			(backgroundColor = 0x66000000)
+			(alpha = "DRP_OPACITE")
 		)
-	)
-	(block
-		(style
-			(position = "absolute")
-			(bind left "_miroir ? DRP_LARGEUR - round(DRP_NOM * part) : 0")
-			(top = 0)
-			(bind width "round(DRP_NOM * part)")
-			(height = "DRP_LIGNE - 1")
-			(backgroundColor = "_miroir ? 0xB3B23A24 : 0xB32C8F68")
+		(block
+			(style
+				(position = "absolute")
+				(left = 0)
+				(top = 0)
+				(width = "DRP_LARGEUR")
+				(height = "DRP_LIGNE - 1")
+				(backgroundColor = 0x99000000)
+			)
+		)
+		(block
+			(style
+				(position = "absolute")
+				(bind left "_miroir ? DRP_LARGEUR - round(DRP_NOM * part) : 0")
+				(top = 0)
+				(bind width "round(DRP_NOM * part)")
+				(height = "DRP_LIGNE - 1")
+				(backgroundColor = "_miroir ? 0xFFB23A24 : 0xFF2C8F68")
+			)
 		)
 	)
 
-	(element DraftelyxTexte _x="4" _largeur="74" _miroir="_miroir" _versLeBord="true" _couleur="0xE6E6E6"
+	(element DraftelyxTexte _x="3" _largeur="48" _miroir="_miroir" _versLeBord="true" _couleur="0xE6E6E6"
 		(scope (bind _valeur "avatar.name"))
 	)
-	(element DraftelyxTexte _x="78" _largeur="80" _miroir="_miroir" _versLeBord="false" _couleur="0xFFFFFF"
+	(element DraftelyxTexte _x="52" _largeur="60" _miroir="_miroir" _versLeBord="false" _couleur="0xFFFFFF"
 		(scope
 			(bind _valeur "navire ? tr(navire.nameIDS) : ''")
 			(bind _dore "moi || maDivision")
 		)
 	)
-	(element DraftelyxTexte _x="160" _largeur="22" _miroir="_miroir" _versLeBord="false" _couleur="0xFFFFFF"
+	(element DraftelyxTexte _x="112" _largeur="18" _miroir="_miroir" _versLeBord="false" _couleur="0xFFFFFF"
 		(scope (bind _valeur "navire ? navire.levelRome : ''"))
 	)
 	(block
 		(style
 			(position = "absolute")
-			(left = "_miroir ? DRP_LARGEUR - 208 : 181")
-			(top = -3)
+			(left = "_miroir ? DRP_LARGEUR - 153 : 126")
+			(top = -4)
 			(width = 27)
 			(height = 27)
 		)
@@ -191,7 +204,7 @@
 
 	(element DraftelyxColonne _rang="0" _miroir="_miroir" (scope (bind _valeur "mer > 0 ? formatFloatingPoint(mer, 1) : ''")))
 	(element DraftelyxColonne _rang="1" _miroir="_miroir" (scope (bind _valeur "air > 0 ? formatFloatingPoint(air, 1) : ''")))
-	(element DraftelyxColonne _rang="2" _miroir="_miroir" (scope (bind _valeur "vitesse > 0 ? formatFloatingPoint(vitesse, 1) : ''")))
+	(element DraftelyxColonne _rang="2" _miroir="_miroir" (scope (bind _valeur "vitesse > 0 ? toString(round(vitesse)) : ''")))
 	(element DraftelyxColonne _rang="3" _miroir="_miroir" (scope (bind _valeur "canons > 0 ? formatFloatingPoint(canons, 1) : ''")))
 	(element DraftelyxColonne _rang="4" _miroir="_miroir" (scope (bind _valeur "torpilles > 0 ? formatFloatingPoint(torpilles, 1) : ''")))
 	(element DraftelyxColonne _rang="5" _miroir="_miroir" (scope (bind _valeur "sonar")))
@@ -221,7 +234,7 @@
 			(width = "_largeur")
 			(multiline = false)
 			(fontFamily = '$WWSDefaultFont')
-			(fontSize = 12)
+			(fontSize = 11)
 			(bind textColor "_dore ? 0xFFCC66 : _couleur")
 			(textAlign = "_versLeBord == _miroir ? 'right' : 'left'")
 		)
@@ -245,12 +258,12 @@
 		(class $FontEnableReadability)
 		(style
 			(position = "absolute")
-			(left = 0)
+			(left = -4)
 			(top = 1)
-			(width = "DRP_COLONNE")
+			(width = "DRP_COLONNE + 8")
 			(multiline = false)
 			(fontFamily = '$WWSDefaultFont')
-			(fontSize = 12)
+			(fontSize = 11)
 			(textColor = 0xFFFFFF)
 			(textAlign = "center")
 		)
@@ -267,7 +280,7 @@
 )
 
 (def element DraftelyxEntete (_miroir:bool) layout=false
-	(bind x "_miroir ? DRP_LARGEUR - DRP_COLONNES - ($index + 1) * DRP_COLONNE + 7 : DRP_COLONNES + $index * DRP_COLONNE + 7")
+	(bind x "_miroir ? DRP_LARGEUR - DRP_COLONNES - ($index + 1) * DRP_COLONNE + 5 : DRP_COLONNES + $index * DRP_COLONNE + 5")
 	(y = 3)
 
 	# 0 detection par mer : un oeil
