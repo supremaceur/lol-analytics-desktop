@@ -92,7 +92,7 @@ test("ecrase par un autre pack ou d'une autre version : a remettre", () => {
 test("client inconnu, jeu ouvert ou dossier remplace par un lien : rien n'est ecrit", async (t) => {
   const c = fauxClient();
   const journal = () => {};
-  const demande = { action: "installer", installations: [c.installation], donnees: c.donnees, journal };
+  const demande = { id: ID, action: "installer", installations: [c.installation], donnees: c.donnees, journal };
   assert.deepEqual(await agir({ ...demande, ouvert: async () => true }), { ok: false, motif: "jeu-ouvert" });
   assert.deepEqual(await agir({ ...demande, installations: [], ouvert: async () => false }), { ok: false, motif: "client-introuvable" });
   const autre = { ...c.installation, version: "15.12.0.0.13700000" };

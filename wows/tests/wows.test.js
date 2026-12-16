@@ -198,7 +198,7 @@ test("eteint par defaut : le jeu est annonce, aucune bataille n'est lue", (t) =>
     installations: [{ version: "15.11.0.0.1" }],
     batailles: [],
     archive: { nombre: 0, octets: 0 },
-    mods: [{ id: "reglette", version: "0.1.0", etats: ["client-introuvable"] }],
+    mods: ["reglette", "parties-quittees"].map((id) => ({ id, version: "0.1.0", etats: ["client-introuvable"] })),
   });
   p.pont.observer();
   assert.equal(p.envois.length, 0);

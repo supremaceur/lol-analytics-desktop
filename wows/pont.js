@@ -23,7 +23,8 @@ const { DOSSIER, creerArchive } = require("./archive");
 const { creerLecteurDesBatailles } = require("./batailles");
 const { installationsWows } = require("./installation");
 const { FICHIER_REGLAGES, canaux, demarrageWindows, lancerGuetteur } = require("./lancement");
-const { ID: ID_DU_MOD, agir, resumerMods } = require("./mods");
+const { creerLecteurDesFins, joindreLesFins } = require("./mod-resultats");
+const { agir, estUnMod, resumerMods } = require("./mods");
 
 const REGLAGES = ["batailles", "archive", "ouvrirAvecLeJeu"];
 /** Ceux que `modifierReglages` accepte ; `batailles` garde son propre appel. */
@@ -62,6 +63,7 @@ function brancherWows({
   const cheminReglages = path.join(donnees, FICHIER_REGLAGES);
   const dossierArchive = path.join(donnees, DOSSIER);
   const lecteur = creerLecteurDesBatailles();
+  const lecteurDesFins = creerLecteurDesFins();
   const archive = creerArchive({ dossier: dossierArchive, journal });
   let reglages = { batailles: false, archive: false, ouvrirAvecLeJeu: false };
   /** Derniere photographie envoyee ou rendue ; `null` avant la premiere. */
@@ -84,9 +86,9 @@ function brancherWows({
     const instantane = {
       reglages: { ...reglages },
       installations: trouvees.map(({ version }) => ({ version })),
-      batailles: reglages.batailles ? batailles : [],
+      batailles: reglages.batailles ? joindreLesFins(batailles, lecteurDesFins.lire(trouvees)) : [],
       archive: archive.resume(),
-      mods: [resumerMods(trouvees)],
+      mods: resumerMods(trouvees),
     };
     derniere = JSON.stringify(instantane);
     if (reglages.archive) void archive.archiver(lecteur.fichiers());
@@ -180,16 +182,16 @@ function brancherWows({
     return { ok: (await ouvrirDossier(dossierArchive)) === "" };
   });
 
-  /** Pose ou retire notre reticule, seulement sur demande de la page et jeu ferme (`mods.js`). */
+  /** Pose ou retire un de nos mods, seulement sur demande de la page et jeu ferme (`mods.js`). */
   let modEnCours = false;
   ipcMain.handle("rift:wows-mods", async (evenement, demande) => {
     if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
     const action = demande?.action;
-    if (!["installer", "retirer"].includes(action) || demande.id !== ID_DU_MOD) return { ok: false, motif: "valeur-invalide" };
+    if (!["installer", "retirer"].includes(action) || !estUnMod(demande.id)) return { ok: false, motif: "valeur-invalide" };
     if (modEnCours) return { ok: false, motif: "deja-en-cours" };
     modEnCours = true;
     try {
-      const resultat = await agir({ action, installations: installations(), donnees, journal, ouvert: jeuOuvert });
+      const resultat = await agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert });
       return { ...resultat, instantane: photographier() };
     } finally {
       modEnCours = false;
