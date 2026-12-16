@@ -1,5 +1,5 @@
 # DRAFTELYX - World of Warships : mes chiffres du jour et de la session, au port.
-# Version 0.1.1
+# Version 0.1.2
 #
 # A la fin de chaque bataille, le jeu recoit les resultats : ce mod retient
 # ceux DU JOUEUR (degats, destructions, victoire, experience) pendant trois
@@ -51,12 +51,9 @@ def milliers(n):
 
 
 def lignes_de(nom):
-    try:
-        fichier = open(utils.getModDir() + '/' + nom, 'r')
-    except Exception as erreur:
-        # 2 : fichier absent. IOError n'existe pas pour un mod.
-        if getattr(erreur, 'errno', None) != 2:
-            raise
+    fichier = open(utils.getModDir() + '/' + nom, 'r')
+    # Le jeu ne rend rien, sans erreur, pour un fichier absent.
+    if fichier is None:
         return []
     try:
         return [l.strip().split(';') for l in fichier.read().split('\n') if l.strip()]

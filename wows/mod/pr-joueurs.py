@@ -1,5 +1,5 @@
 # DRAFTELYX - World of Warships : PR des joueurs de la bataille.
-# Version 0.2.1
+# Version 0.2.2
 #
 # Complete pr-joueurs.unbound. Au debut de la bataille, ce mod ecrit dans son
 # dossier la liste des joueurs (pseudo, navire, camp), effacee a la fin.
@@ -38,12 +38,9 @@ def noter(message):
 
 
 def lire_fichier(chemin):
-    try:
-        fichier = open(chemin, 'r')
-    except Exception as erreur:
-        # 2 : fichier absent. IOError n'existe pas pour un mod.
-        if getattr(erreur, 'errno', None) != 2:
-            raise
+    fichier = open(chemin, 'r')
+    # Le jeu ne rend rien, sans erreur, pour un fichier absent.
+    if fichier is None:
         return ''
     try:
         return fichier.read()
@@ -102,6 +99,7 @@ class Joueurs(object):
         self.minuterie = None
         self.dernier = None
         self.passages = 0
+        self.raison = None
         self.liste = ''
         events.onBattleShown(self.commencer)
         events.onBattleQuit(self.finir)
@@ -142,11 +140,13 @@ class Joueurs(object):
             try:
                 texte = lire_fichier(FICHIER)
             except Exception as erreur:
-                if self.passages == 1:
-                    noter('lecture refusee : %r' % (erreur,))
+                if self.raison != repr(erreur):
+                    self.raison = repr(erreur)
+                    noter('lecture refusee : ' + self.raison)
                     self.dire(REFUSEE)
                 return
             if self.dernier is None and not texte and self.passages == PATIENCE:
+                noter('aucun PR recu apres %d passages' % self.passages)
                 self.dire(MUETTE)
             if texte == self.dernier:
                 return
@@ -154,6 +154,7 @@ class Joueurs(object):
             if lues:
                 self.dernier = texte
                 ui.updateUiElementData(self.element, lues)
+                noter('PR transmis a l\'affichage au passage %d : %d valeurs' % (self.passages, len(lues)))
         except Exception as erreur:
             noter('PR illisibles : %r' % (erreur,))
 
@@ -162,6 +163,7 @@ class Joueurs(object):
         element, self.element = self.element, None
         self.dernier = None
         self.passages = 0
+        self.raison = None
         if self.liste:
             self.liste = ''
             try:
