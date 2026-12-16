@@ -8,7 +8,8 @@
 //   - `PnFMods\Draftelyx…\`, a nous, pour les mods qui ont un programme ;
 //   - UNE entree dans un fichier du jeu que d'autres mods se partagent, le
 //     reste intact : `gui\battle_elements.xml`, la liste des affichages de
-//     bataille, ou `gui\unbound2\pc\carousel.unbound`, le carrousel du port.
+//     bataille, `gui\unbound2\pc\carousel.unbound`, le carrousel du port, ou
+//     `…\battle\markers\ship_marker.unbound`, le marqueur au-dessus des navires.
 //
 // Le jeu n'affiche que ce que ce fichier nomme. Si aucun autre mod ne l'a
 // pose, on part du fichier OFFICIEL de la meme version, publie par
@@ -19,15 +20,19 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { FICHIER_PR } = require("./pr-joueurs");
+const { FICHIER_PR, LISTE_JOUEURS } = require("./pr-joueurs");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 
-/** `reglable` : opacite du fond. `donnees` : fichier que l'application depose a cote du programme. */
+/**
+ * `partages` : ou le mod s'inscrit, et sous quel nom. `reglable` : opacite du fond. `redimensionnable` : taille.
+ * `donnees` : fichier que l'application depose a cote du programme.
+ */
 const MODS_BATAILLE = {
-  "barres-equipes": { version: "0.1.0", element: "DraftelyxBarres", partage: "bataille", python: null, reglable: false },
-  "panneaux-navires": { version: "0.1.0", element: "DraftelyxPanneaux", partage: "bataille", python: "DraftelyxNavires", reglable: true },
-  "pr-joueurs": { version: "0.1.0", element: "DraftelyxPR", partage: "bataille", python: "DraftelyxPR", reglable: true },
-  "stats-session": { version: "0.1.0", element: "DraftelyxSession", partage: "port", python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
+  "barres-equipes": { version: "0.1.0", partages: { bataille: "DraftelyxBarres" }, python: null, reglable: false },
+  "marche-navires": { version: "0.1.0", partages: { marqueur: "DraftelyxMarche" }, python: null, reglable: false },
+  "panneaux-navires": { version: "0.2.0", partages: { bataille: "DraftelyxPanneaux" }, python: "DraftelyxNavires", reglable: true, redimensionnable: true },
+  "pr-joueurs": { version: "0.2.0", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
+  "stats-session": { version: "0.1.0", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
 
@@ -89,6 +94,43 @@ function ajouterAuPort(texte, element) {
   return fin > 0 && nu[fin - 1] === "\n" ? nu.slice(0, fin) + ligneDuPort(element) + nu.slice(fin) : null;
 }
 
+// ---- marqueur au-dessus des navires ------------------------------------
+
+const MARQUEUR = /^\(def layout WorldShipMarker\s*\(/gm;
+const NOM_NAVIRE = '(element ShipNameItem "_markerEntity"';
+/** Les noms du jeu, et les notres, qui y ajoutent la couleur du PR. */
+const NOMS_PR = [
+  [NOM_NAVIRE, '(element DraftelyxPRNavire "_markerEntity"'],
+  ['(element PlayerNameItem "_markerEntity"', '(element DraftelyxPRNom "_markerEntity"'],
+];
+const PR = "DraftelyxPRValeur";
+const ligneDuMarqueur = (element) => `\t\t(element ${element} "_markerEntity")\n`;
+
+function retirerDuMarqueur(texte, element) {
+  const nu = texte.split(ligneDuMarqueur(element)).join("");
+  return element === PR ? NOMS_PR.reduce((t, [jeu, notre]) => t.split(notre).join(jeu), nu) : nu;
+}
+
+/** Notre ligne va juste au-dessus du nom du navire ; la marche passe au-dessus du PR. */
+function ajouterAuMarqueur(texte, element) {
+  let nu = retirerDuMarqueur(texte, element);
+  const debuts = [...nu.matchAll(MARQUEUR)];
+  if (debuts.length !== 1) return null;
+  if (element === PR) {
+    for (const [jeu, notre] of NOMS_PR) {
+      if (nu.split(jeu).length !== 2 || nu.indexOf(jeu) < debuts[0].index) return null;
+      nu = nu.replace(jeu, () => notre);
+    }
+  }
+  const reperes = [element !== PR && ligneDuMarqueur(PR).trim(), NOMS_PR[0][1], NOM_NAVIRE].filter(Boolean);
+  const repere = reperes.find((r) => nu.includes(r));
+  const place = repere ? nu.indexOf(repere) : -1;
+  if (place < debuts[0].index || nu.split(repere).length !== 2) return null;
+  const ligne = nu.lastIndexOf("\n", place) + 1;
+  // Le repere doit commencer sa ligne : la notre tient alors sur la sienne.
+  return nu.slice(ligne, place).trim() === "" ? nu.slice(0, ligne) + ligneDuMarqueur(element) + nu.slice(ligne) : null;
+}
+
 /** @returns {string | null} la liste avec l'entree juste avant l'affichage principal ; `null` si elle est inattendue */
 function ajouterEntree(liste, element) {
   const nue = retirerEntree(liste, element);
@@ -100,7 +142,7 @@ function ajouterEntree(liste, element) {
 }
 
 /**
- * Les deux fichiers partages. `marquer` y note l'empreinte de l'original,
+ * Les fichiers partages. `marquer` y note l'empreinte de l'original,
  * en commentaire : c'est ce qui permet, au retrait, de rendre la place au jeu.
  */
 const PARTAGES = {
@@ -127,6 +169,16 @@ const PARTAGES = {
     marquer: (texte) => `# draftelyx:origine ${sha1(texte)}\n${texte}`,
     marque: /^# draftelyx:origine ([0-9a-f]{40})\n/,
   },
+  marqueur: {
+    chemin: "gui/unbound2/pc/battle/markers/ship_marker.unbound",
+    copie: "ship_marker",
+    estValide: (texte) => ajouterAuMarqueur(texte, PR) !== null,
+    ajouter: ajouterAuMarqueur,
+    retirer: retirerDuMarqueur,
+    contient: (texte, element) => texte.includes(ligneDuMarqueur(element)) && (element !== PR || NOMS_PR.every(([, notre]) => texte.includes(notre))),
+    marquer: (texte) => `# draftelyx:origine ${sha1(texte)}\n${texte}`,
+    marque: /^# draftelyx:origine ([0-9a-f]{40})\n/,
+  },
 };
 
 // ---- reglages ecrits dans nos fichiers --------------------------------
@@ -134,8 +186,12 @@ const PARTAGES = {
 const REGLAGES = "wows-mods-reglages.json";
 const OPACITE_DEFAUT = 60;
 const LIGNE_OPACITE = /(\(def constant DR[PJS]_OPACITE )[\d.]+\)/;
+const TAILLE_DEFAUT = 100;
+const TAILLES = { min: 70, max: 150 };
+const LIGNE_TAILLE = /(\(def constant DRP_TAILLE )[\d.]+\)/;
 const LIGNE_FICHIER = /^FICHIER = u'.*'$/m;
 const estUneOpacite = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
+const estUneTaille = (v) => Number.isInteger(v) && v >= TAILLES.min && v <= TAILLES.max;
 
 function lireReglages(donnees) {
   try {
@@ -153,9 +209,16 @@ function lireOpacite(donnees, id) {
   return estUneOpacite(opacite) ? opacite : OPACITE_DEFAUT;
 }
 
+const cleTaille = (id) => `taille-${id}`;
+function lireTaille(donnees, id) {
+  const taille = lireReglages(donnees)[cleTaille(id)];
+  return estUneTaille(taille) ? taille : TAILLE_DEFAUT;
+}
+
+const avecTaille = (texte, taille) => texte.replace(LIGNE_TAILLE, (_, debut) => `${debut}${taille / 100})`);
 const avecOpacite = (texte, opacite) => texte.replace(LIGNE_OPACITE, (_, debut) => `${debut}${opacite / 100})`);
-/** L'opacite n'est pas un ecart : sans elle, le fichier pose doit etre le notre. */
-const sansOpacite = (texte) => texte && avecOpacite(texte, OPACITE_DEFAUT);
+/** Ni l'opacite ni la taille ne sont des ecarts : sans elles, le fichier pose doit etre le notre. */
+const sansReglages = (texte) => texte && avecTaille(avecOpacite(texte, OPACITE_DEFAUT), TAILLE_DEFAUT);
 
 /** Chemin en litteral Python : ASCII seulement, quel que soit le nom du compte Windows. */
 const enPython = (texte) => `u'${texte.replace(/[^\w .:-]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)}'`;
@@ -178,14 +241,13 @@ async function telechargerListe(version, aller = fetch, { chemin, estValide } = 
 }
 
 /** Ce que nos mods gardent a cote de leur programme. */
-const A_EFFACER = ["navires.txt", "batailles.txt"];
+const A_EFFACER = ["navires.txt", "batailles.txt", LISTE_JOUEURS];
 
 function chemins(client, id) {
   const resMods = path.join(client, "res_mods");
-  const { python, partage } = MODS_BATAILLE[id];
+  const { python } = MODS_BATAILLE[id];
   const dossierPython = python && path.join(resMods, "PnFMods", python);
   return {
-    liste: path.join(resMods, ...PARTAGES[partage].chemin.split("/")),
     affichage: path.join(resMods, "gui", "unbound2", "draftelyx", `${id}.unbound`),
     dossierPython,
     programme: dossierPython && path.join(dossierPython, "Main.py"),
@@ -194,21 +256,22 @@ function chemins(client, id) {
 }
 
 function creerMod(id) {
-  const { version, element, python, reglable, donnees: fichierDeDonnees } = MODS_BATAILLE[id];
-  const partage = PARTAGES[MODS_BATAILLE[id].partage];
+  const { version, partages, python, reglable, redimensionnable, donnees: fichierDeDonnees } = MODS_BATAILLE[id];
+  const inscriptions = Object.entries(partages).map(([nom, element]) => ({ partage: PARTAGES[nom], element }));
+  const cheminDe = (client, partage) => path.join(client, "res_mods", ...partage.chemin.split("/"));
 
   /** @returns {"absent" | "installe" | "a-remettre" | "client-introuvable"} */
   function etat(installation) {
     const client = dossierDuClient(installation);
     if (!client) return "client-introuvable";
     try {
-      const { liste, affichage, programme, chargeur } = chemins(client, id);
+      const { affichage, programme, chargeur } = chemins(client, id);
       const present = lire(affichage);
-      const inscrit = partage.contient(lire(liste) ?? "", element);
-      if (present === null && !inscrit) return "absent";
+      const inscrits = inscriptions.map(({ partage, element }) => partage.contient(lire(cheminDe(client, partage)) ?? "", element));
+      if (present === null && !inscrits.includes(true)) return "absent";
       const aJour =
-        inscrit &&
-        sansOpacite(present) === sansOpacite(lire(source(id, "unbound"))) &&
+        !inscrits.includes(false) &&
+        sansReglages(present) === sansReglages(lire(source(id, "unbound"))) &&
         (!python || (sansFichier(lire(programme)) === sansFichier(lire(source(id, "py"))) && lire(chargeur) !== null));
       return aJour ? "installe" : "a-remettre";
     } catch {
@@ -216,56 +279,66 @@ function creerMod(id) {
     }
   }
 
-  async function installer(installation, donnees, { sauvegarder, telecharger = telechargerListe, opacite = lireOpacite(donnees, id), navires }) {
+  async function installer(installation, donnees, { sauvegarder, telecharger = telechargerListe, opacite = lireOpacite(donnees, id), taille = lireTaille(donnees, id), navires }) {
     const client = dossierDuClient(installation);
     if (!client) return { ok: false, motif: "client-introuvable" };
-    const { liste, affichage, dossierPython, programme, chargeur } = chemins(client, id);
+    const { affichage, dossierPython, programme, chargeur } = chemins(client, id);
     const depot = fichierDeDonnees && path.join(dossierPython, fichierDeDonnees);
     let table = null;
     if (depot) {
       table = navires ? await navires() : null;
       if (table === null && lire(depot) === null) return { ok: false, motif: "site-injoignable" };
     }
-    const presente = lire(liste);
-    let depart = presente;
-    if (depart === null) {
-      const officielle = await telecharger(installation.version, undefined, partage);
-      if (officielle === null) return { ok: false, motif: "liste-officielle-indisponible" };
-      depart = partage.marquer(officielle);
+    // Tout est calcule avant la premiere ecriture : un refus ne laisse rien a moitie.
+    const listes = [];
+    for (const { partage, element } of inscriptions) {
+      const liste = cheminDe(client, partage);
+      const presente = lire(liste);
+      let depart = presente;
+      if (depart === null) {
+        const officielle = await telecharger(installation.version, undefined, partage);
+        if (officielle === null) return { ok: false, motif: "liste-officielle-indisponible" };
+        depart = partage.marquer(officielle);
+      }
+      const suivante = partage.ajouter(depart, element);
+      if (suivante === null) return { ok: false, motif: "liste-inattendue" };
+      if (presente !== suivante) listes.push({ liste, presente, suivante, copie: partage.copie });
     }
-    const suivante = partage.ajouter(depart, element);
-    if (suivante === null) return { ok: false, motif: "liste-inattendue" };
-    if (presente !== null && presente !== suivante) sauvegarder(donnees, presente, partage.copie);
+    for (const { presente, copie } of listes) if (presente !== null) sauvegarder(donnees, presente, copie);
     // Les fichiers d'abord : la liste ne doit jamais nommer un affichage absent.
-    ecrire(client, affichage, avecOpacite(lire(source(id, "unbound")), opacite));
+    ecrire(client, affichage, avecTaille(avecOpacite(lire(source(id, "unbound")), opacite), taille));
     if (python) {
       ecrire(client, programme, avecFichier(lire(source(id, "py")), path.join(donnees, FICHIER_PR)));
       if (table !== null) ecrire(client, depot, table);
       if (lire(chargeur) === null) ecrire(client, chargeur, "");
     }
-    if (presente !== suivante) ecrire(client, liste, suivante);
-    if (reglable) fs.writeFileSync(path.join(donnees, REGLAGES), JSON.stringify({ ...lireReglages(donnees), [cleOpacite(id)]: opacite }));
+    for (const { liste, suivante } of listes) ecrire(client, liste, suivante);
+    const choisis = { ...(reglable && { [cleOpacite(id)]: opacite }), ...(redimensionnable && { [cleTaille(id)]: taille }) };
+    if (Object.keys(choisis).length > 0) fs.writeFileSync(path.join(donnees, REGLAGES), JSON.stringify({ ...lireReglages(donnees), ...choisis }));
     return { ok: true };
   }
 
   async function retirer(installation, donnees, { sauvegarder }) {
     const client = dossierDuClient(installation);
     if (!client) return { ok: false, motif: "client-introuvable" };
-    const { liste, affichage, dossierPython, programme, chargeur } = chemins(client, id);
-    // La liste d'abord, pour la meme raison.
-    const presente = lire(liste);
-    if (presente !== null && partage.contient(presente, element)) {
-      const rendue = partage.retirer(presente, element);
+    const { affichage, dossierPython, programme, chargeur } = chemins(client, id);
+    // Les listes d'abord, pour la meme raison.
+    for (const { partage, element } of inscriptions) {
+      const liste = cheminDe(client, partage);
+      const presente = lire(liste);
+      const rendue = presente === null ? null : partage.retirer(presente, element);
+      if (rendue === presente) continue;
       if (estLOriginale(rendue, partage.marque)) {
         fs.rmSync(liste);
-        effacerSiVide(path.dirname(liste));
+        let dossier = path.dirname(liste);
+        while (dossier !== path.join(client, "res_mods") && effacerSiVide(dossier)) dossier = path.dirname(dossier);
       } else {
         sauvegarder(donnees, presente, partage.copie);
         ecrire(client, liste, rendue);
       }
     }
     if (lire(affichage) !== null) fs.rmSync(affichage);
-    effacerSiVide(path.dirname(affichage));
+    if (effacerSiVide(path.dirname(affichage))) effacerSiVide(path.dirname(path.dirname(affichage)));
     if (python) {
       for (const nom of ["Main.py", "Main.pyc", ...A_EFFACER]) fs.rmSync(path.join(path.dirname(programme), nom), { force: true });
       const vide = effacerSiVide(dossierPython) && effacerSiVide(path.dirname(dossierPython));
@@ -274,7 +347,14 @@ function creerMod(id) {
     return { ok: true };
   }
 
-  return { version, etat, installer, retirer, ...(reglable && { opacite: (donnees) => lireOpacite(donnees, id) }) };
+  return {
+    version,
+    etat,
+    installer,
+    retirer,
+    ...(reglable && { opacite: (donnees) => lireOpacite(donnees, id) }),
+    ...(redimensionnable && { taille: (donnees) => lireTaille(donnees, id) }),
+  };
 }
 
 /** Liste creee par nous, sans plus aucune entree ni changement : le jeu reprend la sienne. */
@@ -295,4 +375,4 @@ function effacerSiVide(dossier) {
 
 const modsDeBataille = () => Object.fromEntries(Object.keys(MODS_BATAILLE).map((id) => [id, creerMod(id)]));
 
-module.exports = { PARTAGES, ajouterAuPort, ajouterEntree, estUneOpacite, modsDeBataille, placeDuPrincipal, source, telechargerListe };
+module.exports = { PARTAGES, ajouterAuPort, ajouterEntree, estUneOpacite, estUneTaille, modsDeBataille, placeDuPrincipal, source, telechargerListe };

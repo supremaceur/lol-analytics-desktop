@@ -4,9 +4,11 @@
 //
 // Demande du proprietaire, 16 decembre 2026. Au debut d'une bataille, le jeu
 // ecrit `replays\tempArenaInfo.json` : pseudonyme, navire et camp de chacun.
-// Ici : le lire, demander au site les statistiques PUBLIQUES de ces joueurs,
-// et ecrire le resultat dans le dossier de l'application, ou notre mod
-// (`mod/pr-joueurs.py`) le relit. Rien n'est ecrit dans le dossier du jeu.
+// Ici : le lire (a defaut, la liste que notre mod depose dans son dossier :
+// replay regarde, enregistrement coupe), demander au site les statistiques
+// PUBLIQUES de ces joueurs, et ecrire le resultat dans le dossier de
+// l'application, ou notre mod (`mod/pr-joueurs.py`) le relit. Un echec y est
+// ecrit aussi : le mod le dit a l'ecran. Rien n'est ecrit dans le dossier du jeu.
 //
 // ⚠️ DONNEES DE TIERS. Seulement si le mod est pose. Les pseudonymes partent
 // dans le corps d'une requete vers Draftelyx, jamais dans une adresse ni au
@@ -16,9 +18,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { estObjet } = require("../wot/replay");
+const { dossierDuClient } = require("./res-mods");
 
 const FICHIER_PR = "wows-pr-bataille.txt";
 const NOM_LISTE = "tempArenaInfo.json";
+/** La liste de notre mod, dans `PnFMods\\DraftelyxPR` ; videe en fin de bataille. */
+const LISTE_JOUEURS = "joueurs.txt";
 const TAILLE_MAX = 256 * 1024;
 const INTERVALLE_MS = 2_000;
 const ESSAIS_MAX = 4;
@@ -39,6 +44,18 @@ function lireJoueurs(brut) {
     .slice(0, JOUEURS_MAX)
     .map((v) => ({ nom: v.name, navire: v.shipId, ennemi: v.relation === RELATION_ENNEMI }));
 }
+
+/** La liste deposee par notre mod : « pseudo;navire;1 si ennemi », puis « fin ». */
+function lireJoueursDuMod(texte) {
+  const lignes = texte.split(/\r?\n/).filter(Boolean);
+  if (lignes.pop() !== "fin") return [];
+  return lireJoueurs({
+    vehicles: lignes.map((l) => l.split(";")).map(([name, navire, ennemi]) => ({ name, shipId: Number(navire), relation: ennemi === "1" ? RELATION_ENNEMI : 1 })),
+  });
+}
+
+/** Ce que le mod dit a l'ecran quand les PR n'arrivent pas. */
+const motifDEchec = (code) => (code === "HTTP-401" || code === "HTTP-403" ? "session" : "site");
 
 const entier = (v) => (Number.isFinite(v) && v >= 0 && v < 100_000 ? Math.round(v) : -1);
 
@@ -69,20 +86,27 @@ function composer(joueurs, reponse) {
 /**
  * @param {object} p
  * @param {string} p.donnees dossier de l'application
- * @param {() => string[]} p.racines dossiers du jeu ou le mod est pose ; vide, rien n'est lu
+ * @param {() => { racine: string, version: string }[]} p.installations celles ou le mod est pose ; vide, rien n'est lu
  * @param {(joueurs: { pseudo: string, navire: number }[]) => Promise<unknown>} p.demander le site ; rejette en cas d'echec
  * @param {(message: string) => void} p.journal
  */
-function creerGuetPr({ donnees, racines, demander, journal }) {
+function creerGuetPr({ donnees, installations, demander, journal }) {
   const sortie = path.join(donnees, FICHIER_PR);
   /** Bataille en cours : son fichier, et ce qu'il en reste a faire. */
   let bataille = null;
 
-  /** Liste la plus recente parmi les installations, ou `null`. */
-  function trouver(maintenant) {
+  /** Liste la plus recente parmi les installations, ou `null`. Celle du jeu passe avant la notre. */
+  const trouver = (maintenant) => {
+    const trouvees = installations();
+    return (
+      laPlusRecente(trouvees.map(({ racine }) => path.join(racine, "replays", NOM_LISTE)), maintenant) ??
+      laPlusRecente(trouvees.map(dossierDuClient).filter(Boolean).map((client) => path.join(client, "res_mods", "PnFMods", "DraftelyxPR", LISTE_JOUEURS)), maintenant)
+    );
+  };
+
+  function laPlusRecente(chemins, maintenant) {
     let meilleure = null;
-    for (const racine of racines()) {
-      const chemin = path.join(racine, "replays", NOM_LISTE);
+    for (const chemin of chemins) {
       try {
         const infos = fs.lstatSync(chemin);
         if (!infos.isFile() || infos.size === 0 || infos.size > TAILLE_MAX || maintenant - infos.mtimeMs > AGE_MAX_MS) continue;
@@ -92,6 +116,12 @@ function creerGuetPr({ donnees, racines, demander, journal }) {
       }
     }
     return meilleure;
+  }
+
+  function deposer(texte) {
+    const temporaire = `${sortie}.tmp`;
+    fs.writeFileSync(temporaire, texte, "latin1");
+    fs.renameSync(temporaire, sortie);
   }
 
   async function regarder(maintenant = Date.now()) {
@@ -110,18 +140,18 @@ function creerGuetPr({ donnees, racines, demander, journal }) {
     courante.occupe = true;
     courante.essais += 1;
     try {
-      const joueurs = lireJoueurs(JSON.parse(fs.readFileSync(trouvee.chemin, "utf8")));
+      const brut = fs.readFileSync(trouvee.chemin, "utf8");
+      const joueurs = path.basename(trouvee.chemin) === LISTE_JOUEURS ? lireJoueursDuMod(brut) : lireJoueurs(JSON.parse(brut));
       const reponse = joueurs.length ? await demander(joueurs.map((j) => ({ pseudo: j.nom, navire: j.navire }))) : [];
       // La bataille a pu changer pendant l'attente.
       if (bataille !== courante) return;
-      const temporaire = `${sortie}.tmp`;
-      fs.writeFileSync(temporaire, composer(joueurs, reponse), "latin1");
-      fs.renameSync(temporaire, sortie);
+      deposer(joueurs.length ? composer(joueurs, reponse) : "echec;vide\nfin\n");
       courante.fini = true;
       journal(`wows: PR de ${joueurs.length} joueur(s) pret(s)`);
     } catch (erreur) {
       courante.prochain = maintenant + ENTRE_ESSAIS_MS;
       courante.fini = courante.essais >= ESSAIS_MAX;
+      if (bataille === courante) deposer(`echec;${motifDEchec(erreur?.code)}\nfin\n`);
       journal(`wows: PR des joueurs indisponible (${erreur?.code || "erreur"})`);
     } finally {
       courante.occupe = false;
@@ -131,4 +161,4 @@ function creerGuetPr({ donnees, racines, demander, journal }) {
   return { regarder };
 }
 
-module.exports = { FICHIER_PR, INTERVALLE_MS, composer, creerGuetPr, lireJoueurs };
+module.exports = { FICHIER_PR, INTERVALLE_MS, LISTE_JOUEURS, composer, creerGuetPr, lireJoueurs, lireJoueursDuMod };

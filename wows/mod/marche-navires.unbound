@@ -1,0 +1,79 @@
+# Draftelyx - marche des navires pour World of Warships, version 0.1.0
+#
+# Une pastille au-dessus de chaque navire VISIBLE, allie ou ennemi : vert, il
+# avance ; jaune, il est arrete ; rouge, il recule. Equivalent des mods
+# "Ship Movement Indicator" et "Traffic Light", a la demande du proprietaire.
+#
+# Seulement ce qui se voit deja a l'ecran : le deplacement du navire affiche,
+# compare au sens de sa proue. Ni vitesse chiffree, ni point d'avance, ni
+# position d'un navire cache. Pose dans ship_marker.unbound par l'application.
+
+# En cotes de carte par seconde : environ 2 noeuds.
+(def constant DRM_SEUIL 0.00015)
+# Au-dela, la position a saute : navire perdu puis revu.
+(def constant DRM_SAUT 0.02)
+(def constant DRM_PAS 0.7)
+(def constant DRM_TROU 3)
+
+(def element DraftelyxMarche (_markerEntity:gfx) layout=true
+	(scope
+		(macro GET_MARKER_ENTITY_COMPONENT 'mapPosition')
+		(macro GET_MARKER_ENTITY_COMPONENT 'health')
+		(macro GET_MARKER_ENTITY_COMPONENT 'relation')
+		(macro GET_MARKER_ENTITY_COMPONENT 'visibility')
+		(var timer:gfx = "$datahub.getSingleComponent(CC.timer)")
+		(var camera:gfx = "$datahub.getSingleEntity(CC.camera)")
+		(var tactique:bool = "camera.camera.isTactical" (event "camera.camera.evTacticalStateChanged"))
+		(var vivant:bool = "healthComponent && healthComponent.isAlive" (event "healthComponent.evIsAliveChanged"))
+		(var moi:bool = "relationComponent && relationComponent.value == SC.Battle.PLAYER_RELATION.SELF" (event "relationComponent.evChanged"))
+		(var visible3d:bool = "visibilityComponent && visibilityComponent.visible" (event "visibilityComponent.evChanged"))
+		(var suivi:bool = "mapPositionComponent && vivant && visible3d && !(moi)")
+
+		# Derniere mesure : instant, place, deplacement vers la proue, et si elle vaut quelque chose.
+		# Y descend vers le sud, le cap part du nord dans le sens des aiguilles.
+		(var mesure:dict = "{t: 0, x: 0, y: 0, v: 0, sure: false}" watch=false)
+		(bind mesure "!(suivi) ? {t: 0, x: 0, y: 0, v: 0, sure: false} : mesure.t > 0 && timer.currentTime >= mesure.t && timer.currentTime - mesure.t < DRM_PAS ? mesure : {t: timer.currentTime, x: mapPositionComponent.position.x, y: mapPositionComponent.position.y, v: ((mapPositionComponent.position.x - mesure.x) * sin(mapPositionComponent.yaw) - (mapPositionComponent.position.y - mesure.y) * cos(mapPositionComponent.yaw)) / max(timer.currentTime - mesure.t, DRM_PAS), sure: (mesure.t > 0 && timer.currentTime >= mesure.t && timer.currentTime - mesure.t < DRM_TROU)}" watch=false init=false (event "timer.evFrequent"))
+		(var v:number = "mesure.v" (event "timer.evFrequent"))
+		(var sure:bool = "mesure.sure && abs(mesure.v) < DRM_SAUT" (event "timer.evFrequent"))
+	)
+	(style (width = 12) (height = 12) (hitTest = false))
+	(bind visible "suivi && sure && !(tactique)")
+	(element DraftelyxPastille
+		(scope (bind _sens "v > DRM_SEUIL ? 1 : v < 0 - DRM_SEUIL ? -1 : 0"))
+	)
+)
+
+(def element DraftelyxPastille () layout=false
+	(scope
+		(var _sens:number = 0)
+	)
+	(x = 6)
+	(y = 6)
+	(sprite
+		(bind visible "_sens > 0")
+		(.graphics
+			(lineStyle 1 0x101418 1)
+			(beginFill 0x35D04F 1)
+			(drawCircle 0 0 5)
+			(endFill)
+		)
+	)
+	(sprite
+		(bind visible "_sens == 0")
+		(.graphics
+			(lineStyle 1 0x101418 1)
+			(beginFill 0xFFD21F 1)
+			(drawCircle 0 0 5)
+			(endFill)
+		)
+	)
+	(sprite
+		(bind visible "_sens < 0")
+		(.graphics
+			(lineStyle 1 0x101418 1)
+			(beginFill 0xFF3B30 1)
+			(drawCircle 0 0 5)
+			(endFill)
+		)
+	)
+)

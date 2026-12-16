@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { dossierTemporaire } = require("../../wot/tests/fabrique-replay");
-const { ajouterEntree, placeDuPrincipal, source, telechargerListe } = require("../mod-bataille");
+const { PARTAGES, ajouterEntree, estUneTaille, placeDuPrincipal, source, telechargerListe } = require("../mod-bataille");
 const { brancherWows } = require("../pont");
 const { agir, resumerMods } = require("../mods");
 
@@ -13,6 +13,8 @@ const BUILD = "13699633";
 const PYTHON = process.env.DRAFTELYX_PYTHON27 || "C:\\dev\\outils\\python27\\python.exe";
 const BARRES = "barres-equipes";
 const PANNEAUX = "panneaux-navires";
+const MARCHE = "marche-navires";
+const PR = "pr-joueurs";
 
 /** Meme forme que la liste du jeu, sans en recopier le contenu. */
 const OFFICIELLE = [
@@ -159,10 +161,10 @@ const code = (id) => fs.readFileSync(source(id, "unbound"), "utf8").replace(/#.*
 const DU_JEU = ["ShipMarkerIconSimple"];
 const FONCTIONS = [
   "min", "max", "round", "floor", "ceil", "tr", "toString", "formatFloatingPoint", "hasComponent",
-  "getSingleEntity", "getCollection", "getChildByPath", "getPrimWatcher", "getFirstWatcher", "child",
+  "getSingleEntity", "getSingleComponent", "sin", "cos", "abs", "getCollection", "getChildByPath", "getPrimWatcher", "getFirstWatcher", "child",
 ];
 
-for (const [id, prefixe] of [[BARRES, "DRB_"], [PANNEAUX, "DRP_"], ["pr-joueurs", "DRJ_"], ["stats-session", "DRS_"]]) {
+for (const [id, prefixe] of [[BARRES, "DRB_"], [PANNEAUX, "DRP_"], [PR, "DRJ_"], [MARCHE, "DRM_"], ["stats-session", "DRS_"]]) {
   test(`${id} : fichier bien forme, elements, constantes et fonctions connus`, () => {
     assert.match(fs.readFileSync(source(id, "unbound"), "utf8"), id === "stats-session" ? /^[\x00-\x7féâ]*$/ : /^[\x00-\x7f]*$/, "ASCII seulement");
     const texte = code(id);
@@ -188,6 +190,13 @@ for (const [id, prefixe] of [[BARRES, "DRB_"], [PANNEAUX, "DRP_"], ["pr-joueurs"
     }
   });
 
+  // La marche compare deux places du navire affiche, a la demande du proprietaire : jamais la cible ni une avance.
+  if (id === MARCHE) {
+    test("marche : ni cible, ni distance, ni vitesse affichee", () => {
+      assert.doesNotMatch(code(id), /CC\.target|'target'|'distance'|distanceTo|reload|cooldown|\(tf\b|isTargetLocked/i);
+    });
+    continue;
+  }
   test(`${id} : ni position, ni cap, ni rechargement d'un navire`, () => {
     assert.doesNotMatch(code(id), /position\.|yaw|reload|cooldown|\bspeed|velocity|distanceTo|CC\.target|CC\.vehicle/i);
   });
@@ -244,7 +253,7 @@ module('dataHub', getEntityCollections=lambda nom: fiches if nom == 'shipBattleI
 module('events', **dict((n, (lambda n: lambda f: abonnes.__setitem__(n, f))(n)) for n in ('onBattleShown', 'onPlayersListUpdated', 'onBattleQuit')))
 module('ui', createUiElement=lambda: 7, addDataComponentWithId=lambda i, c, d: faits['poses'].append([i, c]), updateUiElementData=lambda i, d: faits.__setitem__('donnees', d), deleteUiElement=lambda i: faits['retires'].append(i))
 module('utils', logInfo=lambda m: faits['notes'].append(m))
-exec(compile(open(sys.argv[1]).read(), 'Main.py', 'exec'), {'__name__': 'Main'})
+imp.load_source('Main', sys.argv[1])
 abonnes['onPlayersListUpdated']()
 assert not faits['poses']
 abonnes['onBattleShown']()
@@ -262,4 +271,126 @@ test("sonar et radar : portee lue par navire, une fiche illisible n'arrete rien"
   assert.deepEqual(faits.poses, [[7, "draftelyxNavires"]]);
   assert.deepEqual(faits.retires, [7]);
   assert.equal(faits.notes.length, 1);
+});
+
+test("programmes du jeu : ASCII seulement, sinon Python 2.7 refuse de les charger", () => {
+  for (const id of [PANNEAUX, PR, "stats-session", "parties-quittees"]) {
+    assert.match(fs.readFileSync(source(id, "py"), "latin1"), /^[\x00-\x7f]*$/, id);
+  }
+});
+
+test("taille des panneaux : ecrite, gardee, sans toucher a l'opacite ; hors bornes refusee", async () => {
+  const b = banc();
+  const lue = (nom) => new RegExp(`${nom} ([\\d.]+)\\)`).exec(fs.readFileSync(path.join(b.resMods, "gui", "unbound2", "draftelyx", `${PANNEAUX}.unbound`), "latin1"))[1];
+  await b.faire("installer", PANNEAUX, { opacite: 30 });
+  assert.equal(lue("DRP_TAILLE"), "1");
+  await b.faire("installer", PANNEAUX, { taille: 85 });
+  assert.deepEqual([lue("DRP_TAILLE"), lue("DRP_OPACITE")], ["0.85", "0.3"]);
+  assert.equal(b.etat(PANNEAUX), "installe");
+  await b.faire("retirer", PANNEAUX);
+  await b.faire("installer", PANNEAUX);
+  assert.equal(lue("DRP_TAILLE"), "0.85");
+  const mods = resumerMods([], b.donnees);
+  assert.equal(mods.find((m) => m.id === PANNEAUX).taille, 85);
+  assert.ok(mods.filter((m) => m.id !== PANNEAUX).every((m) => !("taille" in m)));
+  for (const t of [69, 151, 100.5, "100", null, NaN]) assert.equal(estUneTaille(t), false);
+});
+
+// ---- le marqueur au-dessus des navires ---------------------------------
+
+/** Meme forme que le fichier du jeu, sans en recopier le contenu. */
+const MARQUEUR = [
+  "(def element ShipNameItem (_markerEntity:gfx) layout=true",
+  ")",
+  "(def layout WorldShipMarker (_markerEntity:gfx)",
+  "\t(block",
+  '\t\t(element ShipNameItem "_markerEntity"',
+  '\t\t\t(bind visible "a")',
+  "\t\t)",
+  "\t)",
+  '\t(element PlayerNameItem "_markerEntity"',
+  '\t\t(bind visible "b")',
+  "\t)",
+  ")",
+  "",
+].join("\r\n");
+
+test("marqueur : PR et marche ensemble, dans tous les ordres, rendu a l'octet pres", () => {
+  const { ajouter, retirer, contient, estValide } = PARTAGES.marqueur;
+  const [P, M] = ["DraftelyxPRValeur", "DraftelyxMarche"];
+  const deux = ajouter(ajouter(MARQUEUR, P), M);
+  assert.equal(ajouter(ajouter(MARQUEUR, M), P), deux);
+  assert.equal(ajouter(ajouter(deux, P), M), deux);
+  assert.ok(deux.indexOf(M) < deux.indexOf(P) && deux.indexOf(P) < deux.indexOf("DraftelyxPRNavire"));
+  assert.ok(contient(deux, P) && contient(deux, M) && !contient(MARQUEUR, P));
+  assert.equal(retirer(retirer(deux, P), M), MARQUEUR);
+  assert.equal(retirer(retirer(deux, M), P), MARQUEUR);
+  assert.equal(retirer(deux, M), ajouter(MARQUEUR, P));
+  for (const texte of ["", MARQUEUR + MARQUEUR, MARQUEUR.replace("PlayerNameItem", "Autre"), MARQUEUR.replace("WorldShipMarker", "X")]) assert.equal(estValide(texte), false);
+});
+
+test("PR et marche : poses sur le marqueur officiel, puis le dossier redevient vide", async () => {
+  const b = banc();
+  const telecharger = async (_v, _f, partage) => (partage === PARTAGES.marqueur ? MARQUEUR : OFFICIELLE);
+  for (const id of [PR, MARCHE]) {
+    assert.deepEqual(await b.faire("installer", id, { telecharger }), { ok: true });
+    assert.equal(b.etat(id), "installe");
+  }
+  await b.faire("retirer", PR);
+  assert.equal(b.etat(MARCHE), "installe");
+  await b.faire("retirer", MARCHE);
+  assert.deepEqual(fs.readdirSync(path.join(b.resMods, "gui")), []);
+  // Un marqueur inattendu : rien n'est ecrit, pas meme dans l'autre liste.
+  const c = banc();
+  const refus = await c.faire("installer", PR, { telecharger: async (_v, _f, p) => (p === PARTAGES.marqueur ? "x" : OFFICIELLE) });
+  assert.deepEqual(refus, { ok: false, motif: "liste-inattendue" });
+  assert.deepEqual(fs.readdirSync(c.resMods), []);
+});
+
+test("PR de la 1.2.37 : a remettre, et l'ancienne entree ne reste pas en double", async () => {
+  const b = banc();
+  fs.mkdirSync(path.dirname(b.liste));
+  fs.writeFileSync(b.liste, ajouterEntree(OFFICIELLE, "DraftelyxPR"), "latin1");
+  assert.equal(b.etat(PR), "a-remettre");
+  await b.faire("installer", PR, { telecharger: async () => MARQUEUR });
+  assert.equal(b.etat(PR), "installe");
+  assert.equal(fs.readFileSync(b.liste, "latin1").match(/name="DraftelyxPR"/g).length, 1);
+});
+
+/** Rejoue la formule du fichier, image par image ; rend 1, 0, -1 ou null (pastille cachee). */
+function marche(images) {
+  const texte = code(MARCHE);
+  const c = Object.fromEntries([...texte.matchAll(/\(def constant (\w+) ([\d.]+)\)/g)].map(([, n, v]) => [n, Number(v)]));
+  const formule = (motif) => motif.exec(texte)[1];
+  const calcul = (expression, noms) => new Function(...noms, ...Object.keys(c), "sin", "cos", "abs", "max", `return ${expression}`);
+  const suivante = calcul(formule(/\(bind mesure "([^"]+)"/), ["mesure", "suivi", "timer", "mapPositionComponent"]);
+  const sure = calcul(formule(/\(var sure:bool = "([^"]+)"/), ["mesure"]);
+  const sens = calcul(formule(/\(bind _sens "([^"]+)"/), ["v"]);
+  const outils = [...Object.values(c), Math.sin, Math.cos, Math.abs, Math.max];
+  let mesure = { t: 0, x: 0, y: 0, v: 0, sure: false };
+  for (const { t, x, y, yaw, vu = true } of images) mesure = suivante(mesure, vu, { currentTime: t }, { position: { x, y }, yaw }, ...outils);
+  return sure(mesure, ...outils) ? sens(mesure.v, ...outils) : null;
+}
+
+test("marche : avance, recule, arrete, a tous les caps ; cache tant que la mesure n'est pas sure", () => {
+  // Carte de 42 km ; 1 noeud affiche vaut environ 2,7 m/s dans le jeu.
+  const trajet = (noeuds, cap, duree = 3) =>
+    Array.from({ length: duree * 10 + 1 }, (_, i) => {
+      const d = (noeuds * 2.7 * i) / 10 / 42_000;
+      const yaw = (cap * Math.PI) / 180;
+      return { t: 100 + i / 10, x: 0.3 + d * Math.sin(yaw), y: 0.4 - d * Math.cos(yaw), yaw };
+    });
+  for (const cap of [0, 45, 90, 180, 270, -135]) {
+    assert.equal(marche(trajet(30, cap)), 1);
+    assert.equal(marche(trajet(-10, cap)), -1);
+    assert.equal(marche(trajet(0, cap)), 0);
+    assert.equal(marche(trajet(0.5, cap)), 0);
+  }
+  assert.equal(marche(trajet(30, 0, 0)), null);
+  const perdu = trajet(30, 0);
+  assert.equal(marche([...perdu, { ...perdu[0], t: 104, vu: false }]), null);
+  // Revu ailleurs apres un trou : la premiere mesure ne compte pas.
+  assert.equal(marche([...perdu, { t: 120, x: 0.9, y: 0.1, yaw: 0 }]), null);
+  // Replay recule dans le temps : on repart de zero.
+  assert.equal(marche([...perdu, { t: 50, x: 0.3, y: 0.4, yaw: 0 }]), null);
 });

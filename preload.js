@@ -208,8 +208,8 @@ contextBridge.exposeInMainWorld("rift", {
     ouvrirArchive: () => ipcRenderer.invoke("rift:wows-ouvrir-archive"),
     /** Reticule Draftelyx (1.2.34) : jeu ferme, dans `res_mods` seulement. */
     mods: {
-      /** `opacite` (1.2.35) : 0 a 100, pour un mod qui se regle ; absente, la derniere choisie. */
-      installer: (id, opacite) => ipcRenderer.invoke("rift:wows-mods", { action: "installer", id, opacite }),
+      /** `opacite` (1.2.35) : 0 a 100 ; `taille` (1.2.38) : 70 a 150. Pour un mod qui se regle ; absentes, les dernieres choisies. */
+      installer: (id, opacite, taille) => ipcRenderer.invoke("rift:wows-mods", { action: "installer", id, opacite, taille }),
       retirer: (id) => ipcRenderer.invoke("rift:wows-mods", { action: "retirer", id }),
     },
     /** Depuis la 1.2.36 : tous les mods du jeu, ranges a cote puis remis. `action` : "retirer" ou "remettre". */

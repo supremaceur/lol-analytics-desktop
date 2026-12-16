@@ -39,11 +39,16 @@ validation du propriétaire entre chacune.
   à partir de la liste officielle de la même version. Il pose aussi les stats de
   session (`PnFMods/DraftelyxSession/`, une ligne dans
   `gui/unbound2/pc/carousel.unbound`) et les PR des joueurs
-  (`PnFMods/DraftelyxPR/`). `wows/tous-mods.js`, à la
+  (`PnFMods/DraftelyxPR/`), affichés au-dessus des navires, et la pastille de marche :
+  tous deux par des lignes dans `gui/unbound2/pc/battle/markers/ship_marker.unbound`.
+  **Tout fichier `.py` en ASCII** : Python 2.7 refuse le reste, et le mod ne démarre
+  pas (PR de la 1.2.37). `wows/tous-mods.js`, à la
   demande du propriétaire (16 déc. 2026), retire **tous** les mods, ceux des autres
   compris : il renomme `res_mods` en `res_mods-draftelyx-<date>` à côté, et le
   remet. **Jamais d'effacement des fichiers d'un autre.** Rien ailleurs, jeu fermé. **Ne jamais y lire la cible
-  ni sa vitesse** : ce serait une aide à la visée. Étude :
+  ni calculer une avance** : ce serait une aide à la visée. Seule exception, décidée par
+  le propriétaire le 16 déc. 2026 (équivalent d'un mod connu d'Aslain) : la pastille
+  avance / arrêté / recule des navires visibles, sans vitesse chiffrée. Étude :
   `docs/memoire/jeux/wargaming/ETUDE-RETICULE-WOWS.md` du dépôt du site.
 - **Ni changement de version, ni installeur, ni publication** sans
   autorisation explicite : `npm run release` publie sur GitHub et

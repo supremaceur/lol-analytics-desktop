@@ -24,7 +24,7 @@ const { creerLecteurDesBatailles } = require("./batailles");
 const { installationsWows } = require("./installation");
 const { FICHIER_REGLAGES, canaux, demarrageWindows, lancerGuetteur } = require("./lancement");
 const { creerLecteurDesFins, joindreLesFins } = require("./mod-resultats");
-const { agir, agirSurTous, estUnMod, estUneOpacite, resumerMods } = require("./mods");
+const { agir, agirSurTous, estUnMod, estUneOpacite, estUneTaille, resumerMods } = require("./mods");
 const { INTERVALLE_MS: INTERVALLE_PR_MS, creerGuetPr } = require("./pr-joueurs");
 const { creerSite } = require("./site");
 const { ACTIONS_TOUS, resumerTous } = require("./tous-mods");
@@ -79,15 +79,15 @@ function brancherWows({
   let derniere = null;
   const site = urlCible && aller ? creerSite({ urlCible, aller }) : null;
   /** Installations ou le mod des PR est pose ; relues a chaque pose, sinon toutes les 30 s. */
-  let avecPr = { le: -Infinity, racines: [] };
-  function racinesAvecPr() {
+  let avecPr = { le: -Infinity, posees: [] };
+  function installationsAvecPr() {
     if (Date.now() - avecPr.le > MEMOIRE_PR_MS) {
       const posee = (i) => resumerMods([i], donnees).some(({ id, etats }) => id === "pr-joueurs" && etats[0] === "installe");
-      avecPr = { le: Date.now(), racines: installations().filter(posee).map(({ racine }) => racine) };
+      avecPr = { le: Date.now(), posees: installations().filter(posee) };
     }
-    return avecPr.racines;
+    return avecPr.posees;
   }
-  const guetPr = site && creerGuetPr({ donnees, racines: racinesAvecPr, demander: site.prDesJoueurs, journal });
+  const guetPr = site && creerGuetPr({ donnees, installations: installationsAvecPr, demander: site.prDesJoueurs, journal });
   /** Minuterie de la prochaine ouverture ; `null` au repos. */
   let ouvertures = null;
 
@@ -221,9 +221,10 @@ function brancherWows({
     if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
     const action = demande?.action;
     if (!["installer", "retirer"].includes(action) || !estUnMod(demande.id)) return { ok: false, motif: "valeur-invalide" };
-    const { opacite } = demande;
+    const { opacite, taille } = demande;
     if (opacite !== undefined && !estUneOpacite(opacite)) return { ok: false, motif: "valeur-invalide" };
-    return seul(() => agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert, opacite, navires: site?.navires }));
+    if (taille !== undefined && !estUneTaille(taille)) return { ok: false, motif: "valeur-invalide" };
+    return seul(() => agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert, opacite, taille, navires: site?.navires }));
   });
 
   /** Retire ou remet TOUS les mods, ceux des autres compris : ranges a cote, jamais effaces. */

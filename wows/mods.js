@@ -17,13 +17,13 @@ const path = require("node:path");
 
 const { DELAI_TASKLIST_MS, TASKLIST, executer } = require("../wot/agent");
 const { ARGUMENTS_TASKLIST, analyserProcessus } = require("./agent");
-const { estUneOpacite, modsDeBataille } = require("./mod-bataille");
+const { estUneOpacite, estUneTaille, modsDeBataille } = require("./mod-bataille");
 const resultats = require("./mod-resultats");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 const { ACTIONS_TOUS } = require("./tous-mods");
 
 const ID = "reglette";
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const SOURCE = path.join(__dirname, "mod", "reglette.unbound");
 const DOSSIER_SAUVEGARDES = "wows-mods-sauvegardes";
 const SAUVEGARDES_MAX = 10;
@@ -165,14 +165,14 @@ const MODS = {
 const estUnMod = (id) => typeof id === "string" && Object.hasOwn(MODS, id);
 
 /** Applique une action a toutes les installations trouvees. */
-async function agir({ id, action, installations, donnees, journal, ouvert = jeuOuvert, telecharger, opacite, navires }) {
+async function agir({ id, action, installations, donnees, journal, ouvert = jeuOuvert, telecharger, opacite, taille, navires }) {
   if (installations.length === 0) return { ok: false, motif: "client-introuvable" };
   if (await ouvert()) return { ok: false, motif: "jeu-ouvert" };
   const faire = MODS[id][action];
   for (const installation of installations) {
     let resultat;
     try {
-      resultat = await faire(installation, donnees, { sauvegarder, telecharger, opacite, navires });
+      resultat = await faire(installation, donnees, { sauvegarder, telecharger, opacite, taille, navires });
     } catch (erreur) {
       journal(`wows: mod ${id}, ${action} impossible (${erreur?.code || "erreur"})`);
       resultat = { ok: false, motif: "ecriture-impossible" };
@@ -206,13 +206,14 @@ async function agirSurTous({ action, installations, journal, ouvert = jeuOuvert 
   return faits > 0 ? { ok: true } : { ok: false, motif: "rien-a-remettre" };
 }
 
-/** `opacite` : seulement pour un mod qui se regle. */
+/** `opacite` et `taille` : seulement pour un mod qui se regle. */
 const resumerMods = (installations, donnees) =>
-  Object.entries(MODS).map(([id, { version, etat, opacite }]) => ({
+  Object.entries(MODS).map(([id, { version, etat, opacite, taille }]) => ({
     id,
     version,
     etats: installations.map(etat),
     ...(opacite && { opacite: opacite(donnees) }),
+    ...(taille && { taille: taille(donnees) }),
   }));
 
-module.exports = { ID, SOURCE, VERSION, agir, agirSurTous, ajouterEntree, estUnMod, estUneOpacite, etatDuMod, installer, listeDOrigine, resumerMods, retirer, retirerEntree };
+module.exports = { ID, SOURCE, VERSION, agir, agirSurTous, ajouterEntree, estUnMod, estUneOpacite, estUneTaille, etatDuMod, installer, listeDOrigine, resumerMods, retirer, retirerEntree };

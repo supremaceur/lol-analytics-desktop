@@ -1,12 +1,12 @@
 # DRAFTELYX - World of Warships : PR des joueurs de la bataille.
-# Version 0.1.0
+# Version 0.2.0
 #
-# Complete pr-joueurs.unbound. L'application Draftelyx lit la liste des
-# joueurs que le jeu ecrit au debut de la bataille, demande leurs statistiques
-# PUBLIQUES au site, puis ecrit le resultat dans FICHIER. Ce mod le relit et
-# le donne a l'affichage : ni position, ni etat, ni conseil de tir.
-#
-# Rien n'est ecrit ni envoye d'ici. Interface officielle des mods
+# Complete pr-joueurs.unbound. Au debut de la bataille, ce mod ecrit dans son
+# dossier la liste des joueurs (pseudo, navire, camp), effacee a la fin.
+# L'application Draftelyx la lit si le jeu n'a pas ecrit la sienne (replay
+# regarde, enregistrement coupe), demande les statistiques PUBLIQUES au site,
+# puis ecrit le resultat dans FICHIER. Ce mod le relit et le donne a
+# l'affichage : ni position, ni etat, ni conseil de tir. Rien n'est envoye d'ici. Interface officielle des mods
 # (wgmods/Mods-API-Documentation), Python 2.7.
 
 API_VERSION = 'API_v1.0'
@@ -15,7 +15,19 @@ MOD_NAME = 'DraftelyxPR'
 # Remplace a l'installation : fichier de l'application, hors du dossier du jeu.
 FICHIER = u''
 COMPOSANT = 'draftelyxPR'
+# constants : SELF 0, ALLY 1, ENEMY 2.
+RELATION_ENNEMI = 2
 INTERVALLE = 2.0
+LISTE = 'joueurs.txt'
+# Passages sans reponse avant de le dire a l'ecran.
+PATIENCE = 12
+ECHECS = {
+    'session': 'Draftelyx PR : connectez-vous dans l\'application Draftelyx',
+    'site': 'Draftelyx PR : le site ne repond pas',
+    'vide': 'Draftelyx PR : aucun joueur a chercher dans cette bataille',
+}
+MUETTE = 'Draftelyx PR : rien recu, ouvrez l\'application Draftelyx'
+REFUSEE = 'Draftelyx PR : lecture refusee par le jeu'
 
 
 def noter(message):
@@ -38,8 +50,8 @@ def lire_fichier(chemin):
 
 def valeurs(texte):
     """
-    « allies;1432 », « ennemis;1510 », puis « pseudo;PR;PR sur ce navire;rang de cible ».
-    -1 : inconnu ; la derniere ligne est « fin ». Vide tant qu'elle manque.
+    "allies;1432", "ennemis;1510", puis "pseudo;PR;PR sur ce navire;rang de cible".
+    -1 : inconnu ; la derniere ligne est "fin". Vide tant qu'elle manque.
     """
     lignes = [l.strip().split(';') for l in texte.split('\n') if l.strip()]
     if not lignes or lignes[-1] != ['fin']:
@@ -47,6 +59,8 @@ def valeurs(texte):
     sortie = {}
     for l in lignes[:-1]:
         try:
+            if l[0] == 'echec':
+                return {'etat': ECHECS.get(l[1], ECHECS['site']), 'souci': True}
             if len(l) == 2:
                 sortie['equipe_' + l[0]] = int(l[1])
             else:
@@ -55,7 +69,28 @@ def valeurs(texte):
                 sortie['cible_' + l[0]] = int(l[3])
         except (ValueError, IndexError):
             pass
+    if sortie:
+        moyennes = [sortie.get('equipe_' + n, -1) for n in ('allies', 'ennemis')]
+        sortie['etat'] = 'Draftelyx PR : allies %s / ennemis %s' % tuple([m < 0 and '-' or str(m) for m in moyennes])
+        sortie['souci'] = False
     return sortie
+
+
+def liste_des_joueurs():
+    # Une ligne par joueur, "pseudo;navire;1 si ennemi", puis "fin". Vide tant que rien n'est lisible.
+    CC = constants.UiComponents
+    lignes = []
+    for entite in dataHub.getEntityCollections('avatar'):
+        try:
+            avatar = entite[CC.avatar]
+            if avatar.isBot:
+                continue
+            relation = entite[CC.relation].value
+            nom = avatar.pureName or avatar.name
+            lignes.append('%s;%d;%d' % (str(nom), int(avatar.ship.ref.ship.id), relation >= RELATION_ENNEMI and 1 or 0))
+        except Exception as erreur:
+            noter('joueur illisible : %r' % (erreur,))
+    return lignes and '\n'.join(sorted(lignes) + ['fin', '']) or ''
 
 
 class Joueurs(object):
@@ -63,7 +98,8 @@ class Joueurs(object):
         self.element = None
         self.minuterie = None
         self.dernier = None
-        self.panneaux = False
+        self.passages = 0
+        self.liste = ''
         events.onBattleShown(self.commencer)
         events.onBattleQuit(self.finir)
 
@@ -71,24 +107,49 @@ class Joueurs(object):
         self.finir()
         try:
             self.element = ui.createUiElement()
-            # Nos panneaux lateraux sont-ils poses ? Les valeurs se rangent alors contre eux.
-            self.panneaux = lire_fichier(utils.getModDir() + '/../DraftelyxNavires/Main.py') != ''
-            ui.addDataComponentWithId(self.element, COMPOSANT, {'panneaux': self.panneaux})
+            ui.addDataComponentWithId(self.element, COMPOSANT, {'etat': '', 'souci': False})
             self.minuterie = callbacks.callback(INTERVALLE, self.relire)
         except Exception as erreur:
             noter('PR non affiches : %r' % (erreur,))
 
+    def deposer(self):
+        """La liste des joueurs, pour l'application ; completee si des joueurs arrivent."""
+        try:
+            texte = liste_des_joueurs()
+            if len(texte) > len(self.liste):
+                fichier = open(utils.getModDir() + '/' + LISTE, 'w')
+                try:
+                    fichier.write(texte)
+                finally:
+                    fichier.close()
+                self.liste = texte
+        except Exception as erreur:
+            noter('liste des joueurs non ecrite : %r' % (erreur,))
+
+    def dire(self, message):
+        ui.updateUiElementData(self.element, {'etat': message, 'souci': True})
+
     def relire(self, *args):
         if self.element is None:
             return
+        self.passages += 1
+        if self.passages <= PATIENCE:
+            self.deposer()
         try:
-            texte = lire_fichier(FICHIER)
+            try:
+                texte = lire_fichier(FICHIER)
+            except Exception as erreur:
+                if self.passages == 1:
+                    noter('lecture refusee : %r' % (erreur,))
+                    self.dire(REFUSEE)
+                return
+            if self.dernier is None and not texte and self.passages == PATIENCE:
+                self.dire(MUETTE)
             if texte == self.dernier:
                 return
             lues = valeurs(texte)
             if lues:
                 self.dernier = texte
-                lues['panneaux'] = self.panneaux
                 ui.updateUiElementData(self.element, lues)
         except Exception as erreur:
             noter('PR illisibles : %r' % (erreur,))
@@ -97,6 +158,14 @@ class Joueurs(object):
         minuterie, self.minuterie = self.minuterie, None
         element, self.element = self.element, None
         self.dernier = None
+        self.passages = 0
+        if self.liste:
+            self.liste = ''
+            try:
+                # Effacer n'est pas permis ici : la liste est videe.
+                open(utils.getModDir() + '/' + LISTE, 'w').close()
+            except Exception as erreur:
+                noter('liste des joueurs non videe : %r' % (erreur,))
         try:
             if minuterie is not None:
                 callbacks.cancel(minuterie)
@@ -107,6 +176,8 @@ class Joueurs(object):
 
 
 import callbacks
+import constants
+import dataHub
 import events
 import ui
 import utils
