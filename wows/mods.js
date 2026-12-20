@@ -17,7 +17,8 @@ const path = require("node:path");
 
 const { DELAI_TASKLIST_MS, TASKLIST, executer } = require("../wot/agent");
 const { ARGUMENTS_TASKLIST, analyserProcessus } = require("./agent");
-const { estUneOpacite, estUneTaille, modsDeBataille } = require("./mod-bataille");
+const { VERSIONS_DE_BATAILLE, estUneOpacite, estUneTaille, modsDeBataille } = require("./mod-bataille");
+const { texte, versionDe } = require("./mods-distants");
 const resultats = require("./mod-resultats");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 const { ACTIONS_TOUS } = require("./tous-mods");
@@ -96,7 +97,7 @@ function etatDuMod(installation) {
     const fichier = lire(notre);
     const inscrit = contientEntree(lire(liste) ?? "");
     if (fichier === null && !inscrit) return "absent";
-    return inscrit && fichier === fs.readFileSync(SOURCE, "latin1") ? "installe" : "a-remettre";
+    return inscrit && fichier === texte(ID, "unbound") ? "installe" : "a-remettre";
   } catch {
     return "a-remettre";
   }
@@ -120,7 +121,7 @@ function installer(installation, donnees) {
   if (suivante === null) return { ok: false, motif: "liste-inattendue" };
   if (presente !== null && presente !== suivante) sauvegarder(donnees, presente);
   // Le reticule d'abord : la liste ne doit jamais nommer un fichier absent.
-  ecrire(client, notre, fs.readFileSync(SOURCE, "latin1"));
+  ecrire(client, notre, texte(ID, "unbound"));
   if (presente !== suivante) ecrire(client, liste, suivante);
   return { ok: true };
 }
@@ -157,9 +158,25 @@ async function jeuOuvert() {
   }
 }
 
+/** Versions livrees avec l'application ; `version` rend celle des fichiers poses (`mods-distants.js`). */
+const VERSIONS_EMBARQUEES = { [ID]: VERSION, [resultats.ID]: resultats.VERSION, ...VERSIONS_DE_BATAILLE };
 const MODS = {
-  [ID]: { version: VERSION, etat: etatDuMod, installer, retirer },
-  [resultats.ID]: { version: resultats.VERSION, etat: resultats.etat, installer: resultats.installer, retirer: resultats.retirer },
+  [ID]: {
+    get version() {
+      return versionDe(ID, VERSION);
+    },
+    etat: etatDuMod,
+    installer,
+    retirer,
+  },
+  [resultats.ID]: {
+    get version() {
+      return versionDe(resultats.ID, resultats.VERSION);
+    },
+    etat: resultats.etat,
+    installer: resultats.installer,
+    retirer: resultats.retirer,
+  },
   ...modsDeBataille(),
 };
 const estUnMod = (id) => typeof id === "string" && Object.hasOwn(MODS, id);
@@ -208,12 +225,12 @@ async function agirSurTous({ action, installations, journal, ouvert = jeuOuvert 
 
 /** `opacite` et `taille` : seulement pour un mod qui se regle. */
 const resumerMods = (installations, donnees) =>
-  Object.entries(MODS).map(([id, { version, etat, opacite, taille }]) => ({
+  Object.entries(MODS).map(([id, { etat, opacite, taille }]) => ({
     id,
-    version,
+    version: MODS[id].version,
     etats: installations.map(etat),
     ...(opacite && { opacite: opacite(donnees) }),
     ...(taille && { taille: taille(donnees) }),
   }));
 
-module.exports = { ID, SOURCE, VERSION, agir, agirSurTous, ajouterEntree, estUnMod, estUneOpacite, estUneTaille, etatDuMod, installer, listeDOrigine, resumerMods, retirer, retirerEntree };
+module.exports = { ID, SOURCE, VERSION, VERSIONS_EMBARQUEES, agir, agirSurTous, ajouterEntree, estUnMod, estUneOpacite, estUneTaille, etatDuMod, installer, listeDOrigine, resumerMods, retirer, retirerEntree };

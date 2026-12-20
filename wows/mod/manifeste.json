@@ -1,0 +1,62 @@
+{
+  "reglette": {
+    "version": "0.2.1",
+    "appMin": "1.2.47",
+    "fichiers": {
+      "unbound": "e3d6ecbd1bea312f581b71f1d6a5f1fd266be61d611fb28f6c1653201fce1a3d"
+    }
+  },
+  "parties-quittees": {
+    "version": "0.1.0",
+    "appMin": "1.2.47",
+    "fichiers": {
+      "py": "487c22b9baeab70c91ef92d9e698bf726911da2392849e4e7b423f555e40eca6"
+    }
+  },
+  "barres-equipes": {
+    "version": "0.1.0",
+    "appMin": "1.2.47",
+    "fichiers": {
+      "unbound": "f7522a77872e43adf68bf44c554b3119381a10c841ee92ecd2fd817777f5e0b7"
+    }
+  },
+  "marche-navires": {
+    "version": "0.1.0",
+    "appMin": "1.2.47",
+    "fichiers": {
+      "unbound": "92705e051642c9ef25aea0762dfb694b985c75cbb5a23b40b1fda284b47d6742"
+    }
+  },
+  "panneaux-navires": {
+    "version": "0.2.2",
+    "appMin": "1.2.47",
+    "fichiers": {
+      "unbound": "85a9ce3818f6e98dcea59503ad3ce47e1d1ba2379e422b4dfbba8356ca14ee07",
+      "py": "c6a51553bf3cf91be04dd159d9eb9ccbb44590960d3414a32a785479e0811e02"
+    }
+  },
+  "pr-joueurs": {
+    "version": "0.3.0",
+    "appMin": "1.2.47",
+    "fichiers": {
+      "unbound": "e2af1e3e6579dc17904aca355cc73de0df36a863ffb94416ec7f84b3e4a26554",
+      "py": "e068361fc066a10f261c3e532378f73352b336e5f8de9794664d28f0e34a0c60"
+    }
+  },
+  "stats-session": {
+    "version": "0.1.2",
+    "appMin": "1.2.47",
+    "fichiers": {
+      "unbound": "512edd717514629f8dcb3fc5a7d65128f00541552f628a4749a6422e37b6ec19",
+      "py": "01b72c8df1280f47f44986aa7e5173f7f982ba088d2cfdf860d0005a53c62138"
+    }
+  },
+  "garage-hd": {
+    "version": "0.1.4",
+    "appMin": "1.2.47",
+    "fichiers": {
+      "unbound": "865df48256ef224a058396a7f820e231d80d447e0df2c9394ee7454229cc7cdd",
+      "py": "8667adf5896d5e69aaf7573cb3deabf9608f889c450325a1f093a031a65fc751"
+    }
+  }
+}

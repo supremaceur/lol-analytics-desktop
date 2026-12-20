@@ -27,7 +27,8 @@ const { installationsWows } = require("./installation");
 const { FICHIER_REGLAGES, canaux, demarrageWindows, lancerGuetteur } = require("./lancement");
 const { creerLecteurDesFins, joindreLesFins } = require("./mod-resultats");
 const { INTERVALLE_MS: INTERVALLE_BATAILLE_MS, creerGuetBataille } = require("./matchmaking");
-const { agir, agirSurTous, estUnMod, estUneOpacite, estUneTaille, resumerMods } = require("./mods");
+const { VERSIONS_EMBARQUEES, agir, agirSurTous, estUnMod, estUneOpacite, estUneTaille, resumerMods } = require("./mods");
+const { charger: chargerMods, mettreAJour: mettreAJourMods } = require("./mods-distants");
 const { INTERVALLE_MS: INTERVALLE_PR_MS, creerGuetPr } = require("./pr-joueurs");
 const { creerSite } = require("./site");
 const { ACTIONS_TOUS, resumerTous } = require("./tous-mods");
@@ -56,11 +57,15 @@ const OUVERTURES_PAR_ENVOI = 10;
  * @param {(page: string) => void} [contexte.ouvrirPage] affiche une page du site dans la fenetre
  * @param {string} [contexte.urlCible] adresse du site ; absente, rien ne lui est demande
  * @param {typeof fetch} [contexte.aller] `fetch` de la session de l'application
+ * @param {typeof fetch} [contexte.allerMods] `fetch` nu, pour les mods publies ; absent, seuls les mods livres servent
  * @param {() => { racine: string, version: string }[]} [contexte.installations] remplacable en test
  * @param {typeof lancerGuetteur} [contexte.guetter] remplacable en test
  * @param {() => Promise<boolean>} [contexte.jeuOuvert] remplacable en test
  * @returns {{ observer: () => void, regarderBataille: () => void, arreter: () => void }}
  */
+const INTERVALLE_MODS_MS = 30 * 60_000;
+const ENTRE_DEUX_MODS_MS = 60_000;
+
 function brancherWows({
   app,
   ipcMain,
@@ -71,6 +76,7 @@ function brancherWows({
   ouvrirPage,
   urlCible,
   aller,
+  allerMods,
   installations = () => installationsWows(),
   guetter = lancerGuetteur,
   jeuOuvert,
@@ -85,6 +91,20 @@ function brancherWows({
   /** Derniere photographie envoyee ou rendue ; `null` avant la premiere. */
   let derniere = null;
   const site = urlCible && aller ? creerSite({ urlCible, aller }) : null;
+  /** Mods plus recents que ceux livres, recus du depot de l'application (`mods-distants.js`). */
+  const versions = { versionApp: app.getVersion?.() ?? "0.0.0", embarquees: VERSIONS_EMBARQUEES };
+  let modsVusLe = -Infinity;
+  try {
+    chargerMods(donnees, versions);
+  } catch (erreur) {
+    journal(`wows: mods recus illisibles (${erreur?.code || "erreur"})`);
+  }
+  /** Au plus une lecture du manifeste par minute ; ne leve jamais. */
+  async function rafraichirMods() {
+    if (!allerMods || Date.now() - modsVusLe < ENTRE_DEUX_MODS_MS) return;
+    modsVusLe = Date.now();
+    await mettreAJourMods(donnees, { ...versions, aller: allerMods, journal });
+  }
   /** Installations ou le mod des PR est pose ; relues a chaque pose, sinon toutes les 30 s. */
   let avecPr = { le: -Infinity, posees: [] };
   function installationsAvecPr() {
@@ -269,7 +289,11 @@ function brancherWows({
     const { opacite, taille } = demande;
     if (opacite !== undefined && !estUneOpacite(opacite)) return { ok: false, motif: "valeur-invalide" };
     if (taille !== undefined && !estUneTaille(taille)) return { ok: false, motif: "valeur-invalide" };
-    return seul(() => agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert, opacite, taille, navires: site?.navires, garage: site?.garage }));
+    return seul(async () => {
+      // Poser prend la derniere version publiee, si le reseau repond.
+      if (action === "installer") await rafraichirMods();
+      return agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert, opacite, taille, navires: site?.navires, garage: site?.garage });
+    });
   });
 
   /** Retire ou remet TOUS les mods, ceux des autres compris : ranges a cote, jamais effaces. */
@@ -306,6 +330,9 @@ function brancherWows({
     }
   }, INTERVALLE_BATAILLE_MS);
   minuterieBataille.unref?.();
+  void rafraichirMods();
+  const minuterieMods = setInterval(() => void rafraichirMods(), INTERVALLE_MODS_MS);
+  minuterieMods.unref?.();
   return {
     observer,
     regarderBataille,
@@ -313,6 +340,7 @@ function brancherWows({
       clearInterval(minuterie);
       clearInterval(minuteriePr);
       clearInterval(minuterieBataille);
+      clearInterval(minuterieMods);
       clearTimeout(ouvertures);
       presence.close();
     },

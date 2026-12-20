@@ -54,6 +54,12 @@ validation du propriétaire entre chacune.
   mais change aussi six textes de `carousel.unbound` (carte, hauteur, grande vue imposee, une ou deux rangees : 0.1.2). Panneaux 0.2.2 : taille 120 par defaut, drapeau `taille-choisie` ; `garage-images.js` télécharge les images
   des navires chez `wows-gloss-icons.wgcdn.co` **seulement**, sans cookie.
   **Jamais d'effacement des fichiers d'un autre.** Rien ailleurs, jeu fermé.
+  **Mods mis à jour sans installeur** (`mods-distants.js`, 1.2.47, demande du 20 déc. 2026) : l'application
+  lit `wows/mod/manifeste.json` sur la branche `main` de CE dépôt et télécharge un mod plus récent que le sien
+  (une adresse, empreinte SHA-256, `appMin`). ⚠️ Donc : après tout changement dans `wows/mod/`, monter la
+  version du mod puis `node outils/manifeste-mods.js` (un essai échoue sinon) ; **pousser `main` publie les
+  mods** à toutes les applications en 30 min, c'est une publication : accord du propriétaire. Relever `appMin`
+  à la main si le mod a besoin d'un changement de code de l'application.
   Une seule écriture jeu ouvert : le texte `PnFMods/DraftelyxPR/pr-bataille.txt`, à nous
   (le jeu ne voit aucun fichier hors de son dossier). **Ne jamais y lire la cible
   ni calculer une avance** : ce serait une aide à la visée. Seule exception, décidée par

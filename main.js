@@ -455,6 +455,8 @@ app.whenReady().then(() => {
     },
     urlCible: TARGET_URL,
     aller: (adresse, options) => session.defaultSession.fetch(adresse, options),
+    // Mods publies dans le depot de l'application : sans la session, donc sans cookie.
+    allerMods: (adresse, options) => fetch(adresse, options),
   });
 
   // ============================================================

@@ -21,6 +21,7 @@ const path = require("node:path");
 
 const { estObjet } = require("../wot/replay");
 const { empreinte } = require("./batailles");
+const { texte } = require("./mods-distants");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 
 const ID = "parties-quittees";
@@ -48,7 +49,7 @@ function etat(installation) {
     const { programme, chargeur } = chemins(client);
     const present = lire(programme);
     if (present === null) return "absent";
-    return present === lire(SOURCE) && lire(chargeur) !== null ? "installe" : "a-remettre";
+    return present === texte(ID, "py") && lire(chargeur) !== null ? "installe" : "a-remettre";
   } catch {
     return "a-remettre";
   }
@@ -58,7 +59,7 @@ function installer(installation) {
   const client = dossierDuClient(installation);
   if (!client) return { ok: false, motif: "client-introuvable" };
   const { programme, chargeur } = chemins(client);
-  ecrire(client, programme, lire(SOURCE));
+  ecrire(client, programme, texte(ID, "py"));
   if (lire(chargeur) === null) ecrire(client, chargeur, "");
   return { ok: true };
 }

@@ -20,6 +20,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { texte, versionDe } = require("./mods-distants");
 const { FICHIER_PR, LISTE_JOUEURS, SANS_PR } = require("./pr-joueurs");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 
@@ -306,8 +307,8 @@ function creerMod(id) {
       if (present === null && !inscrits.includes(true)) return "absent";
       const aJour =
         !inscrits.includes(false) &&
-        sansReglages(present) === sansReglages(lire(source(id, "unbound"))) &&
-        (!python || (lire(programme) === lire(source(id, "py")) && lire(chargeur) !== null));
+        sansReglages(present) === sansReglages(texte(id, "unbound")) &&
+        (!python || (lire(programme) === texte(id, "py") && lire(chargeur) !== null));
       return aJour ? "installe" : "a-remettre";
     } catch {
       return "a-remettre";
@@ -346,9 +347,9 @@ function creerMod(id) {
     }
     for (const { presente, copie } of listes) if (presente !== null) sauvegarder(donnees, presente, copie);
     // Les fichiers d'abord : la liste ne doit jamais nommer un affichage absent.
-    ecrire(client, affichage, avecTaille(avecOpacite(lire(source(id, "unbound")), opacite), taille));
+    ecrire(client, affichage, avecTaille(avecOpacite(texte(id, "unbound"), opacite), taille));
     if (python) {
-      ecrire(client, programme, lire(source(id, "py")));
+      ecrire(client, programme, texte(id, "py"));
       if (id === "pr-joueurs") ecrire(client, path.join(dossierPython, FICHIER_PR), SANS_PR);
       // Les images avant la table : elle ne doit nommer que des images presentes.
       for (const { nom, contenu } of visuels) ecrire(client, path.join(images, nom), contenu);
@@ -392,7 +393,10 @@ function creerMod(id) {
   }
 
   return {
-    version,
+    /** Celle des fichiers poses : recus (`mods-distants.js`), sinon livres. */
+    get version() {
+      return versionDe(id, version);
+    },
     etat,
     installer,
     retirer,
@@ -429,6 +433,8 @@ function effacerSiVide(dossier) {
   }
 }
 
+/** Versions livrees avec l'application, par mod. */
+const VERSIONS_DE_BATAILLE = Object.fromEntries(Object.entries(MODS_BATAILLE).map(([id, { version }]) => [id, version]));
 const modsDeBataille = () => Object.fromEntries(Object.keys(MODS_BATAILLE).map((id) => [id, creerMod(id)]));
 
-module.exports = { HAUTEUR_GARAGE, PARTAGES, ajouterAuPort, ajouterEntree, estUneOpacite, estUneTaille, modsDeBataille, placeDuPrincipal, source, telechargerListe };
+module.exports = { HAUTEUR_GARAGE, PARTAGES, VERSIONS_DE_BATAILLE, ajouterAuPort, ajouterEntree, estUneOpacite, estUneTaille, modsDeBataille, placeDuPrincipal, source, telechargerListe };
