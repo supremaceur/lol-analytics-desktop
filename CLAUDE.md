@@ -50,6 +50,9 @@ validation du propriétaire entre chacune.
   remet. `wows/matchmaking.js` (20 déc. 2026) lit `replays/tempArenaInfo.json` et rend les joueurs
   de la bataille à la page Matchmaking, qu'il ouvre : réglage éteint par défaut, lecture
   seule, **seuls pseudonymes de tiers rendus à la page**, jamais au journal.
+  Garage HD (`garage-hd`, 20 déc. 2026, jamais vu en jeu) : cartes du port, pose comme la session
+  mais change aussi deux textes de `carousel.unbound` ; `garage-images.js` télécharge les images
+  des navires chez `wows-gloss-icons.wgcdn.co` **seulement**, sans cookie.
   **Jamais d'effacement des fichiers d'un autre.** Rien ailleurs, jeu fermé.
   Une seule écriture jeu ouvert : le texte `PnFMods/DraftelyxPR/pr-bataille.txt`, à nous
   (le jeu ne voit aucun fichier hors de son dossier). **Ne jamais y lire la cible

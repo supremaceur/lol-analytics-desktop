@@ -331,3 +331,176 @@ abonnes['onBattleQuit'](); abonnes['minuterie']()
   assert.ok(notes.some((n) => /PR transmis a l'affichage au passage \d+ : \d+ valeurs/.test(n)));
   assert.equal(fs.readFileSync(path.join(dossier, "joueurs.txt"), "utf8"), "");
 });
+
+// ---- Garage HD : cartes du port ----------------------------------------
+
+const { HAUTEUR_GARAGE } = require("../mod-bataille");
+const { HOTE, adresseAcceptee, telechargerImages } = require("../garage-images");
+const { composerGarage, lireGarage } = require("../site");
+
+const GARAGE = "garage-hd";
+/** Les deux textes du jeu que le Garage HD remplace, dans un carrousel de meme forme. */
+const CARROUSEL_COMPLET = [
+  '(def constant CAROUSEL_SLOT_DEFAULT_HEIGHT "126")',
+  "",
+  "(def element ShipCarousel () layout=true",
+  "\t(block",
+  "\t)",
+  ")",
+  "",
+  "(def element CarouselItem ()",
+  "\t(bind renderer \"_isSmallCarouselView ? 'ShipCarouselSmallSlot' : 'ShipCarouselDefaultSlot'\")",
+  ")",
+  "",
+].join("\r\n");
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from([0, 255, 128, 233])]);
+const TABLE_GARAGE = "t;1797700000\n10;20;10;1200000;20;210000;50000;1;0.5;1\n";
+const fourni = async () => ({ table: TABLE_GARAGE, images: [{ nom: "10.png", contenu: PNG.toString("latin1") }, { nom: "..\\x.png", contenu: "x" }] });
+
+test("garage : carte et hauteur changees dans le carrousel, images posees, puis tout est rendu", async () => {
+  const b = banc();
+  const telecharger = async () => CARROUSEL_COMPLET;
+  assert.deepEqual(await b.faire("installer", GARAGE, { telecharger, garage: fourni }), { ok: true });
+  assert.equal(b.etat(GARAGE), "installe");
+  const texte = fs.readFileSync(b.port, "latin1");
+  assert.ok(texte.includes(`CAROUSEL_SLOT_DEFAULT_HEIGHT "${HAUTEUR_GARAGE}"`) && texte.includes("'ShipCarouselSmallSlot' : 'DraftelyxGarageCarte'"));
+  assert.ok(!texte.includes("ShipCarouselDefaultSlot") && texte.includes("renderer='DraftelyxGarage')"));
+  const images = path.join(b.resMods, "gui", "unbound2", "draftelyx", "navires");
+  assert.deepEqual(fs.readdirSync(images), ["10.png"]);
+  assert.ok(fs.readFileSync(path.join(images, "10.png")).equals(PNG));
+  const dossier = path.join(b.resMods, "PnFMods", "DraftelyxGarage");
+  assert.equal(fs.readFileSync(path.join(dossier, "garage.txt"), "latin1"), TABLE_GARAGE);
+  // La session s'ajoute et se retire sans defaire le garage.
+  await b.faire("installer", SESSION, { telecharger });
+  await b.faire("retirer", SESSION);
+  assert.equal(b.etat(GARAGE), "installe");
+  // Reposer sans reponse du site : la table et les batailles ajoutees restent.
+  fs.writeFileSync(path.join(dossier, "ajouts.txt"), "x");
+  assert.deepEqual(await b.faire("installer", GARAGE, { telecharger, garage: async () => null }), { ok: true });
+  assert.ok(fs.existsSync(path.join(dossier, "ajouts.txt")));
+  await b.faire("retirer", GARAGE);
+  assert.equal(b.etat(GARAGE), "absent");
+  for (const nom of ["PnFMods", "PnFModsLoader.py", path.join("gui", "unbound2", "pc"), path.join("gui", "unbound2", "draftelyx")]) {
+    assert.ok(!fs.existsSync(path.join(b.resMods, nom)), nom);
+  }
+});
+
+test("garage : carrousel d'un autre mod rendu a l'octet pres ; sans les textes du jeu ou sans le site, rien n'est ecrit", async () => {
+  const b = banc();
+  assert.deepEqual(await b.faire("installer", GARAGE, { telecharger: async () => CARROUSEL_COMPLET, garage: async () => null }), { ok: false, motif: "site-injoignable" });
+  assert.deepEqual(fs.readdirSync(b.resMods), []);
+  fs.mkdirSync(path.dirname(b.port), { recursive: true });
+  const autre = `# mod d'un autre\xe9\r\n${CARROUSEL_COMPLET}`;
+  fs.writeFileSync(b.port, autre, "latin1");
+  await b.faire("installer", GARAGE, { garage: fourni, telecharger: async () => assert.fail("rien a telecharger") });
+  assert.equal(b.etat(GARAGE), "installe");
+  await b.faire("retirer", GARAGE);
+  assert.equal(fs.readFileSync(b.port, "latin1"), autre);
+  // Un carrousel deja change par un autre mod : hauteur ou carte differentes, on refuse.
+  for (const contenu of [CARROUSEL_COMPLET.replace('"126"', '"180"'), CARROUSEL_COMPLET.replace("ShipCarouselDefaultSlot", "AutreCarte"), CARROUSEL]) {
+    fs.writeFileSync(b.port, contenu, "latin1");
+    assert.deepEqual(await b.faire("installer", GARAGE, { garage: fourni }), { ok: false, motif: "liste-inattendue" });
+    assert.equal(fs.readFileSync(b.port, "latin1"), contenu);
+    assert.ok(!fs.existsSync(path.join(b.resMods, "PnFMods")));
+  }
+});
+
+test("garage : la hauteur de la case est celle de la carte, et la carte garde la signature de celle du jeu", () => {
+  const texte = fs.readFileSync(source(GARAGE, "unbound"), "utf8");
+  const constante = (nom) => Number(new RegExp(`\\(def constant ${nom} (\\d+)\\)`).exec(texte)[1]);
+  assert.equal(constante("DRG_ZONE") + constante("DRG_STATS"), HAUTEUR_GARAGE);
+  assert.match(texte, /\(def element DraftelyxGarageCarte \(_shipEntityId:number, _rollOver:bool, _mouseDown:bool, _isSelected:bool="false"\) layout=true/);
+  assert.match(texte, /\(def element DraftelyxGarage \(\) layout=true/);
+  assert.match(texte, /^[\x00-\x7féâ]*$/);
+  let profondeur = 0;
+  for (const c of texte.replace(/#.*$/gm, "").replace(/"[^"]*"|'[^']*'/g, "")) {
+    profondeur += c === "(" ? 1 : c === ")" ? -1 : 0;
+    assert.ok(profondeur >= 0);
+  }
+  assert.equal(profondeur, 0);
+  // Ni pseudonyme, ni autre joueur : seulement les chiffres du poste.
+  assert.doesNotMatch(texte, /CC\.avatar|playerName|accountName/);
+});
+
+test("garage : table du site relue, images d'un seul hote, sans cookie", async () => {
+  const brut = [
+    [10, 20, 10, 1_200_000, 20, 210_000, 50_000, 1, 0.5, `https://${HOTE}/icons/vehicle/medium/a.png`],
+    [11, 4, 2, 240_000, 4, 90_000, 0, 0, 0, null],
+    [12, 0, 0, 0, 0, 0, 0, 0, 0, null],
+    [13, 5, 2, -1, 0, 0, 0, 0, 0, null],
+    ["x"],
+  ];
+  assert.deepEqual(lireGarage(brut).map(({ id }) => id), [10, 11]);
+  assert.equal(lireGarage([]), null);
+  assert.equal(lireGarage(null), null);
+  assert.equal(composerGarage(lireGarage(brut), new Set([10]), 1797700000), "t;1797700000\n10;20;10;1200000;20;210000;50000;1;0.5;1\n11;4;2;240000;4;90000;0;0;0;0\n");
+  for (const refusee of [`http://${HOTE}/a.png`, "https://exemple.fr/a.png", `https://${HOTE}.exemple.fr/a.png`, `https://u@${HOTE}/a.png`, `https://${HOTE}/a.png?x=1`, `https://${HOTE}/a.jpg`, null, 4]) {
+    assert.equal(adresseAcceptee(refusee), null, String(refusee));
+  }
+  const vus = [];
+  const aller = async (url, options) => {
+    vus.push([url, options]);
+    if (url.endsWith("/b.png")) return { ok: true, arrayBuffer: async () => Buffer.from("<html>") };
+    if (url.endsWith("/c.png")) throw new Error("coupure");
+    return { ok: true, arrayBuffer: async () => PNG };
+  };
+  const demandes = ["a", "b", "c"].map((n, i) => ({ id: i + 1, adresse: `https://${HOTE}/${n}.png` }));
+  const obtenues = await telechargerImages([...demandes, { id: 9, adresse: "https://exemple.fr/a.png" }], aller);
+  assert.deepEqual(obtenues, [{ id: 1, contenu: PNG.toString("latin1") }]);
+  assert.equal(vus.length, 3);
+  assert.ok(vus.every(([, o]) => o.credentials === "omit" && o.redirect === "error"));
+
+  const reponses = { "api/wows/garage": { data: brut } };
+  const site = creerSite({
+    urlCible: "https://draftelyx.fr/",
+    aller: async (url) => ({ ok: true, json: async () => reponses[url.replace("https://draftelyx.fr/", "")] }),
+    allerImage: aller,
+    maintenant: () => 1797700000_000,
+  });
+  const { table, images } = await site.garage();
+  assert.equal(table.split("\n")[0], "t;1797700000");
+  assert.deepEqual(images.map(({ nom }) => nom), ["10.png"]);
+  assert.equal(await creerSite({ urlCible: "https://draftelyx.fr/", aller: async () => ({ ok: true, json: async () => ({ data: null }) }) }).garage(), null);
+});
+
+test("garage : cumuls de la table, batailles aleatoires ajoutees, PR", { skip: sansPython }, () => {
+  const dossier = dossierTemporaire("dfx-wows-garage-");
+  // Navire 10 : 20 batailles, pile les valeurs attendues ; 11 : 4 batailles, sans PR ; 12 : sans reference.
+  fs.writeFileSync(path.join(dossier, "garage.txt"), "t;1797460000\n10;20;10;1000000;20;150000;50000;1;0.5;1\n11;4;2;240000;4;90000;50000;1;0.5;0\n12;30;15;900000;15;80000;0;0;0;1\nillisible\n");
+  fs.writeFileSync(path.join(dossier, "ajouts.txt"), "1797000000;10;1;999999;9\n");
+  const suite = `
+import calendar
+base = calendar.timegm(horloge['utc'].timetuple())
+def bataille_jouee(minutes, genre, navire=10, degats=50000, destr=1, gagne=True, replay=False):
+    horloge['utc'] = datetime.datetime.utcfromtimestamp(base + minutes * 60)
+    bataille['infos'] = O(isReplayPlaying=replay, battleType=genre)
+    abonnes['onBattleShown'](); abonnes['onBattleStart'](); abonnes['onBattleQuit']()
+    r = {'me': {'exp': 1000, 'damage': degats, 'ships_killed': destr, 'vehicle_type_id': navire, 'team_id': 1}, 'common': {'start_dt': base + minutes * 60 + 30, 'winner_team_id': gagne and 1 or 0}}
+    abonnes['onBattleStatsReceived'](r); abonnes['onBattleStatsReceived'](r)
+abonnes['onSFMEvent']('window.show', {'windowName': 'Dock'})
+avant = dict(faits['donnees'])
+bataille_jouee(0, 'RandomBattle', degats=260000, destr=3)
+bataille_jouee(20, 'RandomBattle', navire=11, gagne=False, degats=0, destr=0)
+bataille_jouee(40, 'RandomBattle', navire=77, degats=40000)
+bataille_jouee(60, 'CooperativeBattle', degats=999999)
+bataille_jouee(80, 'RandomBattle', replay=True, degats=999999)
+faits['avant'] = avant
+charger()
+abonnes['onSFMEvent']('window.show', {'windowName': 'Dock'})
+faits['relu'] = dict(faits['donnees'])
+`;
+  const { donnees: d, avant, relu, notes } = jouer(GARAGE, dossier, suite);
+  // La table seule : l'ajout plus ancien que la table est ecarte.
+  assert.deepEqual([avant.b10, avant.v10, avant.d10, avant.f10, avant.r10, avant.p10, avant.q10, avant.i10], ["20", "50 %", "50 000", "1.00", "150 000", 1150, "1 150", 1]);
+  assert.deepEqual([avant.b11, avant.p11, avant.i11], ["4", undefined, undefined]);
+  assert.deepEqual([avant.b12, avant.p12, avant.i12], ["30", undefined, 1]);
+  // Apres les batailles : 21 sur le 10, record battu ; le 11 atteint 5 batailles et gagne un PR ; le 77 apparait.
+  assert.deepEqual([d.b10, d.v10, d.d10, d.f10, d.r10], ["21", "52 %", "60 000", "1.10", "260 000"]);
+  assert.ok(d.p10 > 1150);
+  assert.deepEqual([d.b11, d.v11, typeof d.p11], ["5", "40 %", "number"]);
+  assert.deepEqual([d.b77, d.d77, d.p77, d.i77], ["1", "40 000", undefined, undefined]);
+  // Relance du jeu : les ajouts sont relus dans ajouts.txt.
+  assert.deepEqual(relu, d);
+  assert.equal(fs.readFileSync(path.join(dossier, "ajouts.txt"), "utf8").trim().split("\n").length, 3);
+  assert.ok(notes.some((n) => n.includes("mod garage pret : 3 navire(s)")));
+});

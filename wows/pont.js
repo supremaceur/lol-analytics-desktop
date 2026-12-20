@@ -269,7 +269,7 @@ function brancherWows({
     const { opacite, taille } = demande;
     if (opacite !== undefined && !estUneOpacite(opacite)) return { ok: false, motif: "valeur-invalide" };
     if (taille !== undefined && !estUneTaille(taille)) return { ok: false, motif: "valeur-invalide" };
-    return seul(() => agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert, opacite, taille, navires: site?.navires }));
+    return seul(() => agir({ id: demande.id, action, installations: installations(), donnees, journal, ouvert: jeuOuvert, opacite, taille, navires: site?.navires, garage: site?.garage }));
   });
 
   /** Retire ou remet TOUS les mods, ceux des autres compris : ranges a cote, jamais effaces. */

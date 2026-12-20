@@ -25,7 +25,7 @@ const { dossierDuClient, ecrire, lire } = require("./res-mods");
 
 /**
  * `partages` : ou le mod s'inscrit, et sous quel nom. `reglable` : opacite du fond. `redimensionnable` : taille.
- * `donnees` : fichier que l'application depose a cote du programme.
+ * `donnees` : fichier que l'application depose a cote du programme ; `fournisseur` : qui le compose (`navires` sinon).
  */
 const MODS_BATAILLE = {
   "barres-equipes": { version: "0.1.0", partages: { bataille: "DraftelyxBarres" }, python: null, reglable: false },
@@ -33,6 +33,8 @@ const MODS_BATAILLE = {
   "panneaux-navires": { version: "0.2.1", partages: { bataille: "DraftelyxPanneaux" }, python: "DraftelyxNavires", reglable: true, redimensionnable: true },
   "pr-joueurs": { version: "0.3.0", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
   "stats-session": { version: "0.1.2", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
+  // Demande du 20 decembre 2026 : cartes du port plus hautes, image et chiffres du navire, charbon et acier.
+  "garage-hd": { version: "0.1.0", partages: { port: "DraftelyxGarage" }, python: "DraftelyxGarage", reglable: false, donnees: "garage.txt", fournisseur: "garage" },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
 
@@ -88,9 +90,29 @@ function finDuCarrousel(texte) {
 }
 
 const ligneDuPort = (element) => `\t(controller $Instance renderer='${element}')\n`;
-const retirerDuPort = (texte, element) => texte.split(ligneDuPort(element)).join("");
+/**
+ * Le Garage HD change aussi la carte des navires : le nom de celle du jeu
+ * devient le notre, et la hauteur d'une case passe de 126 a 206 (image + chiffres).
+ * Chaque texte du jeu doit s'y trouver une seule fois, sinon on refuse.
+ */
+const GARAGE = "DraftelyxGarage";
+const HAUTEUR_GARAGE = 206;
+const ECHANGES_GARAGE = [
+  [`'ShipCarouselSmallSlot' : 'ShipCarouselDefaultSlot'"`, `'ShipCarouselSmallSlot' : 'DraftelyxGarageCarte'"`],
+  ['(def constant CAROUSEL_SLOT_DEFAULT_HEIGHT "126")', `(def constant CAROUSEL_SLOT_DEFAULT_HEIGHT "${HAUTEUR_GARAGE}")`],
+];
+function retirerDuPort(texte, element) {
+  const nu = texte.split(ligneDuPort(element)).join("");
+  return element === GARAGE ? ECHANGES_GARAGE.reduce((t, [jeu, notre]) => t.split(notre).join(jeu), nu) : nu;
+}
 function ajouterAuPort(texte, element) {
-  const nu = retirerDuPort(texte, element);
+  let nu = retirerDuPort(texte, element);
+  if (element === GARAGE) {
+    for (const [jeu, notre] of ECHANGES_GARAGE) {
+      if (nu.split(jeu).length !== 2) return null;
+      nu = nu.replace(jeu, () => notre);
+    }
+  }
   const fin = finDuCarrousel(nu);
   // La parenthese doit etre seule en tete de ligne : l'entree tient alors sur la sienne.
   return fin > 0 && nu[fin - 1] === "\n" ? nu.slice(0, fin) + ligneDuPort(element) + nu.slice(fin) : null;
@@ -167,7 +189,7 @@ const PARTAGES = {
     estValide: (texte) => ajouterAuPort(texte, "x") !== null,
     ajouter: ajouterAuPort,
     retirer: retirerDuPort,
-    contient: (texte, element) => texte.includes(ligneDuPort(element)),
+    contient: (texte, element) => texte.includes(ligneDuPort(element)) && (element !== GARAGE || ECHANGES_GARAGE.every(([, notre]) => texte.includes(notre))),
     marquer: (texte) => `# draftelyx:origine ${sha1(texte)}\n${texte}`,
     marque: /^# draftelyx:origine ([0-9a-f]{40})\n/,
   },
@@ -236,7 +258,9 @@ async function telechargerListe(version, aller = fetch, { chemin, estValide } = 
 }
 
 /** Ce que nos mods gardent a cote de leur programme. */
-const A_EFFACER = ["navires.txt", "batailles.txt", LISTE_JOUEURS, FICHIER_PR];
+const A_EFFACER = ["navires.txt", "batailles.txt", "garage.txt", "ajouts.txt", LISTE_JOUEURS, FICHIER_PR];
+/** Images des navires du Garage HD : `<numero>.png`, dans un dossier a nous. */
+const IMAGE_NAVIRE = /^\d{1,12}\.png$/;
 
 function chemins(client, id) {
   const resMods = path.join(client, "res_mods");
@@ -244,6 +268,7 @@ function chemins(client, id) {
   const dossierPython = python && path.join(resMods, "PnFMods", python);
   return {
     affichage: path.join(resMods, "gui", "unbound2", "draftelyx", `${id}.unbound`),
+    images: path.join(resMods, "gui", "unbound2", "draftelyx", "navires"),
     dossierPython,
     programme: dossierPython && path.join(dossierPython, "Main.py"),
     chargeur: path.join(resMods, "PnFModsLoader.py"),
@@ -251,7 +276,7 @@ function chemins(client, id) {
 }
 
 function creerMod(id) {
-  const { version, partages, python, reglable, redimensionnable, donnees: fichierDeDonnees } = MODS_BATAILLE[id];
+  const { version, partages, python, reglable, redimensionnable, donnees: fichierDeDonnees, fournisseur = "navires" } = MODS_BATAILLE[id];
   const inscriptions = Object.entries(partages).map(([nom, element]) => ({ partage: PARTAGES[nom], element }));
   const cheminDe = (client, partage) => path.join(client, "res_mods", ...partage.chemin.split("/"));
 
@@ -274,14 +299,19 @@ function creerMod(id) {
     }
   }
 
-  async function installer(installation, donnees, { sauvegarder, telecharger = telechargerListe, opacite = lireOpacite(donnees, id), taille = lireTaille(donnees, id), navires }) {
+  async function installer(installation, donnees, { sauvegarder, telecharger = telechargerListe, opacite = lireOpacite(donnees, id), taille = lireTaille(donnees, id), navires, garage }) {
     const client = dossierDuClient(installation);
     if (!client) return { ok: false, motif: "client-introuvable" };
-    const { affichage, dossierPython, programme, chargeur } = chemins(client, id);
+    const { affichage, images, dossierPython, programme, chargeur } = chemins(client, id);
     const depot = fichierDeDonnees && path.join(dossierPython, fichierDeDonnees);
     let table = null;
+    /** Images du Garage HD : `[{ nom, contenu }]`, octets en `latin1`. */
+    let visuels = [];
     if (depot) {
-      table = navires ? await navires() : null;
+      const fournir = { navires, garage }[fournisseur];
+      const fourni = fournir ? await fournir() : null;
+      table = typeof fourni === "string" ? fourni : (fourni?.table ?? null);
+      visuels = (fourni?.images ?? []).filter(({ nom, contenu }) => IMAGE_NAVIRE.test(nom) && typeof contenu === "string");
       if (table === null && lire(depot) === null) return { ok: false, motif: "site-injoignable" };
     }
     // Tout est calcule avant la premiere ecriture : un refus ne laisse rien a moitie.
@@ -305,6 +335,8 @@ function creerMod(id) {
     if (python) {
       ecrire(client, programme, lire(source(id, "py")));
       if (id === "pr-joueurs") ecrire(client, path.join(dossierPython, FICHIER_PR), SANS_PR);
+      // Les images avant la table : elle ne doit nommer que des images presentes.
+      for (const { nom, contenu } of visuels) ecrire(client, path.join(images, nom), contenu);
       if (table !== null) ecrire(client, depot, table);
       if (lire(chargeur) === null) ecrire(client, chargeur, "");
     }
@@ -317,7 +349,7 @@ function creerMod(id) {
   async function retirer(installation, donnees, { sauvegarder }) {
     const client = dossierDuClient(installation);
     if (!client) return { ok: false, motif: "client-introuvable" };
-    const { affichage, dossierPython, programme, chargeur } = chemins(client, id);
+    const { affichage, images, dossierPython, programme, chargeur } = chemins(client, id);
     // Les listes d'abord, pour la meme raison.
     for (const { partage, element } of inscriptions) {
       const liste = cheminDe(client, partage);
@@ -334,6 +366,7 @@ function creerMod(id) {
       }
     }
     if (lire(affichage) !== null) fs.rmSync(affichage);
+    if (fournisseur === "garage") effacerImages(images);
     if (effacerSiVide(path.dirname(affichage))) effacerSiVide(path.dirname(path.dirname(affichage)));
     if (python) {
       for (const nom of ["Main.py", "Main.pyc", ...A_EFFACER]) fs.rmSync(path.join(path.dirname(programme), nom), { force: true });
@@ -360,6 +393,18 @@ function estLOriginale(liste, motif) {
   return marque !== null && sha1(liste.replace(marque[0], "")) === marque[1];
 }
 
+/** Nos images seules : un fichier d'un autre nom reste, et le dossier avec lui. */
+function effacerImages(dossier) {
+  let noms;
+  try {
+    noms = fs.readdirSync(dossier);
+  } catch {
+    return;
+  }
+  for (const nom of noms) if (IMAGE_NAVIRE.test(nom)) fs.rmSync(path.join(dossier, nom), { force: true });
+  effacerSiVide(dossier);
+}
+
 function effacerSiVide(dossier) {
   try {
     fs.rmdirSync(dossier);
@@ -371,4 +416,4 @@ function effacerSiVide(dossier) {
 
 const modsDeBataille = () => Object.fromEntries(Object.keys(MODS_BATAILLE).map((id) => [id, creerMod(id)]));
 
-module.exports = { PARTAGES, ajouterAuPort, ajouterEntree, estUneOpacite, estUneTaille, modsDeBataille, placeDuPrincipal, source, telechargerListe };
+module.exports = { HAUTEUR_GARAGE, PARTAGES, ajouterAuPort, ajouterEntree, estUneOpacite, estUneTaille, modsDeBataille, placeDuPrincipal, source, telechargerListe };

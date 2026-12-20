@@ -1,0 +1,363 @@
+# Draftelyx - Garage HD : cartes des navires du port, World of Warships, version 0.1.0
+#
+# La carte du carrousel est plus haute : en haut l'image du navire que
+# l'application a posee (sinon celle du jeu), dessous mes chiffres en
+# batailles aleatoires sur ce navire. Charbon et acier s'affichent en haut
+# a droite de l'ecran. Les valeurs viennent de garage-hd.py.
+#
+# L'application inscrit la carte dans carousel.unbound : elle y remplace le
+# nom de la carte du jeu par DraftelyxGarageCarte et y porte la hauteur
+# CAROUSEL_SLOT_DEFAULT_HEIGHT a DRG_ZONE + DRG_STATS. La petite vue du
+# carrousel n'est pas touchee.
+
+# Hauteur de la zone de l'image, celle de la carte du jeu.
+(def constant DRG_ZONE 126)
+# Hauteur du bloc des chiffres, sous l'image.
+(def constant DRG_STATS 80)
+(def constant DRG_LIGNE 17)
+# Distance du haut de l'ecran au bandeau du charbon et de l'acier.
+(def constant DRG_RESSOURCES_HAUT 52)
+
+# ---- charbon et acier, en haut a droite --------------------------------
+
+(def element DraftelyxGarage () layout=true
+	(scope
+		(macro STAGE_SIZE)
+		(macro USER_PREF_DATA)
+		(var entrainementGuetteur:gfx = "$datahub.getFirstWatcher(CC.trainingRoomWindowState)")
+		(var entrainement:gfx = "entrainementGuetteur ? entrainementGuetteur.entity : null" (event "entrainementGuetteur.event"))
+		(var defilement:gfx = "$datahub.getSingleEntity(CC.shipsCarouselScrolling)")
+		(var etatDefilement:gfx = "defilement ? defilement.shipsCarouselScrolling : null")
+		(var rangees:number = "etatDefilement ? etatDefilement.rowsCount : 1" (event "etatDefilement.evRowsCountChanged"))
+		(var petiteVue:bool = "userPrefs.isSmallCarouselView == null ? false : userPrefs.isSmallCarouselView")
+		# Le carrousel est colle au bas de l'ecran : on remonte de sa propre position.
+		(var hauteurCarrousel:number = "(petiteVue ? rangees * CAROUSEL_SLOT_SMALL_HEIGHT : CAROUSEL_SLOT_DEFAULT_HEIGHT) + 6")
+	)
+	(bind visible "!entrainement")
+	(style
+		(position = "absolute")
+		(right = 16)
+		(bind top "DRG_RESSOURCES_HAUT - stageHeight + hauteurCarrousel - 6")
+		(height = 30)
+	)
+
+	(block
+		(class $FullsizeAbsolute)
+		(style (backgroundColor = 0xFF000000) (alpha = 0.45) (hitTest = false))
+	)
+	(hblock
+		(style (height = 30) (paddingLeft = 10) (paddingRight = 4) (align = "middle"))
+		(block
+			(style (marginRight = 12))
+			(element AccountResource _currencyId="'coal'")
+		)
+		(element AccountResource _currencyId="'steel'")
+	)
+)
+
+# ---- carte d'un navire -------------------------------------------------
+
+# Meme signature que la carte du jeu, ShipCarouselDefaultSlot, dont le haut est repris.
+(def element DraftelyxGarageCarte (_shipEntityId:number, _rollOver:bool, _mouseDown:bool, _isSelected:bool="false") layout=true
+	(scope
+		(macro FEATURES "13")
+		(var trainingRoomWatcher:gfx = "$datahub.getFirstWatcher(CC.trainingRoomWindowState)")
+		(var trainingRoomEntity:gfx = "trainingRoomWatcher ? trainingRoomWatcher.entity : null" (event "trainingRoomWatcher.event"))
+		(var formationType:str = "!!trainingRoomEntity ? 'TRAINING_ROOM' : 'DIVISION'")
+
+		(var shipEntity:gfx = "$datahub.getPrimaryEntity(CC.ship, _shipEntityId)")
+		(var shipInfo:gfx = "shipEntity ? shipEntity.ship : null")
+		(var ownShipInfo:gfx = "shipEntity && shipEntity.hasComponent(CC.ownShip) ? shipEntity.ownShip : null" (event "shipEntity.evAdded") (event "shipEntity.evRemoved"))
+
+		(macro PULL_RARITY "shipEntity" "'rarity'")
+
+		(var crewId:number = "ownShipInfo ? ownShipInfo.crewId : null" (event "ownShipInfo.evCrewChanged"))
+		(var isPrimary:bool = "ownShipInfo ? ownShipInfo.isPrimary : false" (event "ownShipInfo.evIsPrimaryChanged"))
+		(var costTotal:number = "ownShipInfo ? ownShipInfo.costTotal : null" (event "ownShipInfo.evUpdateDockState"))
+		(var rentUntil:number = "ownShipInfo ? ownShipInfo.timeRent : 0" (event "ownShipInfo.evUpdateDockState"))
+		(var expMultiply:number = "ownShipInfo ? ownShipInfo.expMultiply : false" (event "ownShipInfo.evExpMultiplyChanged"))
+
+		(var upgradableShipInfo:gfx = "shipEntity ? shipEntity.upgradableShipInfo : null" (event "shipEntity.upgradableShipInfo.evUpdate"))
+
+		(var isNeedRepair:bool = "ownShipInfo ? ownShipInfo.isNeedRepair : false" (event "ownShipInfo.evUpdateDockState"))
+		(var isNeedShell:bool = "ownShipInfo ? ownShipInfo.isNeedShell : false" (event "ownShipInfo.evUpdateDockState"))
+		(var isLocked:bool = "ownShipInfo ? ownShipInfo.isLocked : false" (event "ownShipInfo.evUpdateLock"))
+		(var isInFormation:bool = "ownShipInfo ? ownShipInfo.isInFormation : false" (event "ownShipInfo.evUpdateLock"))
+
+		(var pathPreview:str = "shipInfo ? 'url:' + shipInfo.pathPreview : ''" (event "shipInfo.evCurrentSkinChanged") (event "shipInfo.evUpdate"))
+		(var flagName:str = "shipInfo ? shipInfo.flagName : ''" (event "shipInfo.evUpdate"))
+
+		(var fullName:str = "shipInfo ? shipInfo.fullName : null" (event "shipInfo.evUpdate"))
+		(var shipName:str = "shipInfo ? toUpper(tr(shipInfo.nameIDS)) : ''" (event "shipInfo.evUpdate"))
+		(var isShipNameGolden:bool = "shipInfo ? shipInfo.isFarming || shipInfo.uiSpecial : false")
+		(var isBonusTagsVisible:bool = "shipInfo ? shipInfo.bonusTags.length > 0 || expMultiply > 1 : false" (event "shipInfo.evBonusTagsChanged"))
+
+		(var shipType:str = "shipInfo ? shipInfo.subtype : ''" (event "shipInfo.evUpdate"))
+		(var isSpecial:bool = "shipInfo ? shipInfo.uiSpecial : false" (event "shipInfo.evUpdate"))
+		(var isFarming:bool = "shipInfo ? shipInfo.isFarming : false" (event "shipInfo.evUpdate"))
+		(var isElite:bool = "shipInfo ? upgradableShipInfo.isElite : false" (event "upgradableShipInfo.evUpdate"))
+		(var isTempBranch:bool = "shipInfo ? shipInfo.isTempBranch : false" (event "shipInfo.evUpdate"))
+
+		(var selectedBattleTypes:gfx = "$datahub.getCollection(CC.battleType).getChildByPath('selected')")
+		(var selectedBattleTypesArray:array = "selectedBattleTypes ? selectedBattleTypes.items : []")
+		(var selectedBattleType:str = "selectedBattleTypesArray.length > 0 ? selectedBattleTypesArray[0].battleType.type : ''")
+
+		(var isNeedService:bool = "isNeedRepair || isNeedShell")
+		(var isDockButtonVisible:bool = "ownShipInfo && isNeedService")
+		(var isShipHasRestrictions:bool = "isNeedRepair || isNeedShell || isLocked || (crewId == 0 && feature_13 != 'locked')")
+
+		(var shipCarouselSlotStatusData:dict = "isNeedService &&
+												!_rollOver && !_mouseDown		? { status: toUpper(tr('IDS_NEED_SERVICE')), isPositive: false, small: true} :
+												isInFormation					? { status: toUpper(tr('IDS_READY_TO_BATTLE_IN_' + toUpper(formationType))), isPositive: true, small: true } :
+												isLocked						? { status: toUpper(tr('IDS_IN_BATTLE')), isPositive: false, small: true} :
+												crewId == 0	&&
+												feature_13 != 'locked' &&
+												!isNeedService					? { status: toUpper(tr('IDS_NO_CREW')), isPositive: false, small: true}
+																				: null ")
+
+		# Nos valeurs : une entree par navire joue, cle = numero du navire.
+		(var guetteur:gfx = "$datahub.getPrimWatcher(CC.mods_DataComponent, 'draftelyxGarage')")
+		(var entite:gfx = "guetteur.entity" (event "guetteur.event"))
+		(var donnees:gfx = "entite ? entite.mods_DataComponent : null")
+		(var toutes:dict = "donnees ? donnees.data : {}" (event "donnees.evDataChanged"))
+		(var cle:str = "toString(_shipEntityId)")
+		(var connu:bool = "('b' + cle) in toutes")
+		(var aNous:bool = "('i' + cle) in toutes")
+		(var pr:number = "('p' + cle) in toutes ? toutes['p' + cle] : -1")
+		(var visuel:str = "aNous ? 'url:../unbound2/draftelyx/navires/' + cle + '.png' : pathPreview")
+
+		(var largeur:number = "_isSelected ? CAROUSEL_SELECTED_ITEM_WIDTH : CAROUSEL_ITEM_WIDTH")
+		(var zone:number = "_isSelected ? DRG_ZONE : DRG_ZONE - 6")
+	)
+	(style (bind width "largeur") (bind height "zone + DRG_STATS"))
+
+	(mc thumb_hl_red
+		(class $FullsizeAbsolute)
+		(style (hitTest = "false") (alpha = "1.2"))
+		(bind visible "!!(isNeedRepair || isNeedShell)")
+	)
+
+	# ---- haut : image, rang, nom ----
+	(block
+		(style (position = "absolute") (left = 0) (top = 0) (bind width "largeur") (bind height "zone"))
+
+		(block
+			(style (position = "absolute") (left = "2px") (top = "2px") (bind width "largeur - 8") (bind height "zone - 2") (hitTest = "false"))
+			(bind alpha "isShipHasRestrictions ? 0.3 : 0.5")
+			(element NationFlagsBig
+				_width =		"'100%'"
+				_height =		"'100%'"
+				_shipCountry =	"flagName"
+			)
+		)
+
+		(block
+			(bind alpha "isShipHasRestrictions ? 0.4 : 1")
+			(style
+				(position = "absolute")
+				(left = 0)
+				(top = 0)
+				(bind width "largeur")
+				(bind height "zone")
+				(backgroundSize = "fill")
+				(bind backgroundImage "visuel")
+				(hitTest = "false")
+			)
+		)
+
+		(block
+			(bind visible "isPrimary")
+			(style (position = "absolute") (right = "-1px") (top = "-1px"))
+			(block
+				(style
+					(width = "41px")
+					(height = "46px")
+					(backgroundImage = "'url:../service_kit/icons/icon_primary_ribbon.png'")
+				)
+			)
+		)
+
+		(block
+			(style (position = "absolute") (right = "3px") (top = "7px"))
+			(controller $Instance renderer='RentTimer'
+				(bind enabled "rentUntil > 0 || isTempBranch")
+				(args
+					_rentUntil = "rentUntil"
+					_isTempBranch = "isTempBranch"
+				)
+			)
+		)
+
+		(block
+			(class $FullsizeAbsolute)
+			(element ShipSlotNameBackPanel _isSelected = "_isSelected" _rollOver = "_rollOver")
+		)
+
+		(element RarityPattern _rarity="rarity"
+			(bind alpha "isShipHasRestrictions ? 0.4 : 1")
+		)
+
+		(block
+			(bind alpha "isShipHasRestrictions ? 0.3 : 1")
+			(style (paddingLeft = "8px") (paddingTop = "4px") (paddingRight = "8px") (paddingBottom = "4px"))
+			(class $Fullsize)
+
+			(block
+				(class $Fullsize)
+
+				(hblock
+					(style (align = "middle") (marginTop = "5") (hitTest = "false"))
+					(block
+						(style (marginTop = -8px) (marginBottom = -10px) (marginLeft = -4px))
+						(element ShipIcon
+							_shipType = "shipType"
+							_isSpecial = "isSpecial"
+							_isFarming = "isFarming"
+							_isElite = "isElite"
+						)
+					)
+					(block
+						(style
+							(bind marginLeft "shipInfo && shipInfo.levelIcon.length == 0 ? 4px : 0px")
+						)
+						(element ShipLevelNM
+							_levelIcon =		"shipInfo.levelIcon"
+							_alpha =			"TA"
+							_colorTransform =	"isShipNameGolden ? COLOR_TRANSFORM_WHITE_TO_YELLOW : {}"
+							_levelRome =		"shipInfo.levelRome"
+							_fontClass =		"'$TextDefaultBold13NM'"
+							_textColor =		"isShipNameGolden ? SC.Ui_styles.SERVICE_COLORS.YELLOW : SC.Ui_styles.SERVICE_COLORS.WHITE"
+						)
+					)
+				)
+
+				(block
+					(style (position = "absolute") (bottom = "-2px") (right = "0") (hitTest = "false"))
+					(tf
+						(style
+							(width = "128px")
+							(letterSpacing = "0")
+							(textAlign = "right")
+							(elideMode = true)
+							(bind textColor "isShipNameGolden ? SC.Ui_styles.SERVICE_COLORS.YELLOW : SC.Ui_styles.SERVICE_COLORS.WHITE")
+						)
+						(class $TextDefaultBold)
+						(bind text "shipName")
+					)
+				)
+
+				(block
+					(style (position = "absolute") (bottom = "2px"))
+					(controller $Instance renderer='ShipBonusTags'
+						(bind enabled "isBonusTagsVisible")
+						(args
+							_shipEntityId = "shipEntity.id"
+						)
+					)
+				)
+			)
+		)
+
+		(block
+			(class $FullsizeAbsolute)
+			(style (hitTest = "false") (align = "center|middle"))
+			(block
+				(controller $Instance renderer='ShipCarouselSlotStatus'
+					(bind enabled "shipCarouselSlotStatusData != null")
+					(args
+						_status =		"shipCarouselSlotStatusData.status"
+						_small =		"shipCarouselSlotStatusData.small"
+						_isPositive =	"shipCarouselSlotStatusData.isPositive"
+					)
+				)
+			)
+		)
+		(block
+			(class $FullsizeAbsolute)
+			(controller $Instance renderer = 'ServiceUnfreezeButtons'
+				(bind enabled "isDockButtonVisible")
+				(args
+					_ownShipId =			"ownShipInfo.id"
+					_selectedBattleType =	"selectedBattleType"
+					_costTotal =			"costTotal"
+					_rollOver = 			"_rollOver"
+				)
+			)
+		)
+	)
+
+	# ---- bas : mes chiffres sur ce navire ----
+	(block
+		(style (position = "absolute") (left = 0) (bind top "zone") (width = "CAROUSEL_ITEM_WIDTH") (height = "DRG_STATS") (hitTest = false))
+		(bind alpha "isShipHasRestrictions ? 0.6 : 1")
+
+		(block
+			(class $FullsizeAbsolute)
+			(style (backgroundColor = 0xFF000000) (alpha = 0.55))
+		)
+
+		(controller $Instance renderer='DraftelyxGarageChiffres'
+			(bind enabled "connu")
+			(args _toutes = "toutes" _cle = "cle" _pr = "pr")
+			(bindcall recreate (bind trigger "toutes"))
+		)
+		(block
+			(bind visible "!connu")
+			(style (position = "absolute") (left = 0) (top = "DRG_LIGNE * 1.5 + 5") (width = "CAROUSEL_ITEM_WIDTH") (height = "DRG_LIGNE"))
+			(element DraftelyxGarageTexte _x="0" _largeur="CAROUSEL_ITEM_WIDTH" _cote="'center'" _couleur="0x7F8E9B"
+				(scope (bind _valeur "'Pas encore de bataille aléatoire'"))
+			)
+		)
+	)
+)
+
+# Quatre lignes : libelle a gauche, valeur a droite, sur deux colonnes.
+# Largeur fixe, celle de la carte non choisie : 204.
+(def constant DRG_DEMI 92)
+(def constant DRG_DROITE 106)
+(def constant DRG_PLEINE 192)
+
+(def element DraftelyxGarageChiffres (_toutes:dict, _cle:str, _pr:number) layout=true
+	(style (position = "absolute") (left = 0) (top = 5) (width = "CAROUSEL_ITEM_WIDTH") (height = "DRG_STATS - 8") (hitTest = false))
+
+	(element DraftelyxGarageCase _x="6" _y="0" _largeur="DRG_DEMI" _libelle="'Batailles'" (scope (bind _valeur "_toutes['b' + _cle]")))
+	(element DraftelyxGarageCase _x="DRG_DROITE" _y="0" _largeur="DRG_DEMI" _libelle="'PR'" (scope (bind _valeur "_pr < 0 ? '-' : _toutes['q' + _cle]") (bind _pr "_pr")))
+	(element DraftelyxGarageCase _x="6" _y="DRG_LIGNE" _largeur="DRG_DEMI" _libelle="'Victoires'" (scope (bind _valeur "_toutes['v' + _cle]")))
+	(element DraftelyxGarageCase _x="DRG_DROITE" _y="DRG_LIGNE" _largeur="DRG_DEMI" _libelle="'Destr.'" (scope (bind _valeur "_toutes['f' + _cle]")))
+	(element DraftelyxGarageCase _x="6" _y="DRG_LIGNE * 2" _largeur="DRG_PLEINE" _libelle="'Dégâts moyens'" (scope (bind _valeur "_toutes['d' + _cle]")))
+	(element DraftelyxGarageCase _x="6" _y="DRG_LIGNE * 3" _largeur="DRG_PLEINE" _libelle="'Record de dégâts'" (scope (bind _valeur "_toutes['r' + _cle]")))
+)
+
+(def element DraftelyxGarageCase (_x:number, _y:number, _largeur:number, _libelle:str) layout=true
+	(scope
+		(var _valeur:str = '')
+		(var _pr:number = -1)
+	)
+	(style (position = "absolute") (left = "_x") (top = "_y") (width = "_largeur") (height = "DRG_LIGNE") (hitTest = false))
+	(element DraftelyxGarageTexte _x="0" _largeur="_largeur" _cote="'left'" _couleur="0x9AA8B4" (scope (bind _valeur "_libelle")))
+	(element DraftelyxGarageTexte _x="0" _largeur="_largeur" _cote="'right'" _couleur="0xFFFFFF" (scope (bind _valeur "_valeur") (bind _pr "_pr")))
+)
+
+# Un texte d'une ligne ; _pr, s'il est connu, donne la couleur de son palier.
+(def element DraftelyxGarageTexte (_x:number, _largeur:number, _cote:str, _couleur:number) layout=true
+	(scope
+		(var _valeur:str = '')
+		(var _pr:number = -1)
+	)
+	(style (position = "absolute") (left = "_x") (top = 0) (width = "_largeur") (height = "DRG_LIGNE") (hitTest = false))
+	(tf
+		(class $FontEnableReadability)
+		(style
+			(position = "absolute")
+			(left = 0)
+			(top = 0)
+			(width = "_largeur")
+			(multiline = false)
+			(fontFamily = '$WWSDefaultFont')
+			(fontSize = 12)
+			(bind textColor "_pr < 0 ? _couleur : _pr < 750 ? 0xFF5A4D : _pr < 1100 ? 0xFE8F3C : _pr < 1350 ? 0xFFC71F : _pr < 1550 ? 0x5FCB2E : _pr < 1750 ? 0x3FB85A : _pr < 2100 ? 0x22CFBC : _pr < 2450 ? 0xDB6CF6 : 0xC05BE8")
+			(textAlign = "_cote")
+		)
+		(bind text "_valeur")
+	)
+)

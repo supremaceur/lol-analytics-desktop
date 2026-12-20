@@ -272,7 +272,7 @@ test("sonar et radar : portee lue par navire, une fiche illisible n'arrete rien"
 });
 
 test("programmes du jeu : ASCII seulement, sinon Python 2.7 refuse de les charger", () => {
-  for (const id of [PANNEAUX, PR, "stats-session", "parties-quittees"]) {
+  for (const id of [PANNEAUX, PR, "stats-session", "garage-hd", "parties-quittees"]) {
     assert.match(fs.readFileSync(source(id, "py"), "latin1"), /^[\x00-\x7f]*$/, id);
   }
 });

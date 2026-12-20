@@ -165,14 +165,14 @@ const MODS = {
 const estUnMod = (id) => typeof id === "string" && Object.hasOwn(MODS, id);
 
 /** Applique une action a toutes les installations trouvees. */
-async function agir({ id, action, installations, donnees, journal, ouvert = jeuOuvert, telecharger, opacite, taille, navires }) {
+async function agir({ id, action, installations, donnees, journal, ouvert = jeuOuvert, telecharger, opacite, taille, navires, garage }) {
   if (installations.length === 0) return { ok: false, motif: "client-introuvable" };
   if (await ouvert()) return { ok: false, motif: "jeu-ouvert" };
   const faire = MODS[id][action];
   for (const installation of installations) {
     let resultat;
     try {
-      resultat = await faire(installation, donnees, { sauvegarder, telecharger, opacite, taille, navires });
+      resultat = await faire(installation, donnees, { sauvegarder, telecharger, opacite, taille, navires, garage });
     } catch (erreur) {
       journal(`wows: mod ${id}, ${action} impossible (${erreur?.code || "erreur"})`);
       resultat = { ok: false, motif: "ecriture-impossible" };

@@ -19,7 +19,7 @@ const RANGEMENT = /^res_mods-draftelyx-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-\d
 const ENTREES_MAX = 5000;
 /** Listes partagees : elles ne disent « autre mod » que sans notre entree. */
 const PARTAGEES = new Set(["gui/crosshairs.xml", "gui/battle_elements.xml", "gui/unbound2/pc/carousel.unbound"]);
-const A_NOUS = ["gui/unbound2/draftelyx/", ...["Resultats", "Navires", "PR", "Session"].map((nom) => `PnFMods/Draftelyx${nom}/`)];
+const A_NOUS = ["gui/unbound2/draftelyx/", ...["Resultats", "Navires", "PR", "Session", "Garage"].map((nom) => `PnFMods/Draftelyx${nom}/`)];
 
 function estAutre(dossier, relatif) {
   if (A_NOUS.some((debut) => relatif.startsWith(debut))) return false;
