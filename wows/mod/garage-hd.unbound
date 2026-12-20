@@ -1,4 +1,4 @@
-# Draftelyx - Garage HD : cartes des navires du port, World of Warships, version 0.1.2
+# Draftelyx - Garage HD : cartes des navires du port, World of Warships, version 0.1.3
 #
 # La carte du carrousel est plus haute : en haut l'image du navire que
 # l'application a posee (sinon celle du jeu), dessous mes chiffres en
@@ -16,8 +16,9 @@
 (def constant DRG_STATS 80)
 (def constant DRG_LIGNE 17)
 # Charbon et acier : sur la ligne des doublons, a leur gauche. Releve en jeu le 20 dec. 2026.
-(def constant DRG_RESSOURCES_HAUT 44)
-(def constant DRG_RESSOURCES_DROITE 460)
+# Recale le 20 dec. 2026 sur une capture : 15 px plus bas, 110 px plus a droite.
+(def constant DRG_RESSOURCES_HAUT 59)
+(def constant DRG_RESSOURCES_DROITE 350)
 
 # ---- charbon et acier, en haut a droite --------------------------------
 
@@ -44,7 +45,7 @@
 	(hblock
 		(style (height = 30) (align = "middle"))
 		(block
-			(style (marginRight = 12))
+			(style (marginRight = 24))
 			(element AccountResource _currencyId="'coal'")
 		)
 		(element AccountResource _currencyId="'steel'")

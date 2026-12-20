@@ -34,7 +34,7 @@ const MODS_BATAILLE = {
   "pr-joueurs": { version: "0.3.0", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
   "stats-session": { version: "0.1.2", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
   // Demande du 20 decembre 2026 : cartes du port plus hautes, image et chiffres du navire, charbon et acier.
-  "garage-hd": { version: "0.1.2", partages: { port: "DraftelyxGarage" }, python: "DraftelyxGarage", reglable: false, donnees: "garage.txt", fournisseur: "garage" },
+  "garage-hd": { version: "0.1.3", partages: { port: "DraftelyxGarage" }, python: "DraftelyxGarage", reglable: false, donnees: "garage.txt", fournisseur: "garage" },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
 
