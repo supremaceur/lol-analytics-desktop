@@ -1,0 +1,168 @@
+# Draftelyx - recap des degats de la bataille, World of Warships, version 0.1.0
+#
+# A gauche, sous la liste des allies : deux colonnes. Degats infliges, par
+# navire touche ; degats encaisses, par navire auteur. Du plus gros au plus
+# petit, avec le total en tete. Un clic sur le titre plie ou deplie.
+#
+# Les valeurs viennent de recap-degats.py, qui additionne les degats que le jeu
+# annonce. Le total officiel du jeu est rappele s'il depasse la somme des lignes
+# (degats sur un navire que le joueur ne voyait pas).
+
+(def constant DRD_FOND 0.6)
+(def constant DRD_COLONNE 264)
+(def constant DRD_LIGNE 16)
+(def constant DRD_TITRE 20)
+(def constant DRD_NAVIRE 116)
+(def constant DRD_JOUEUR 80)
+
+(def element DraftelyxDegats () layout=true
+	(scope
+		(macro STAGE_SIZE)
+		(event evDraftelyxDegatsBascule)
+		(var guetteur:gfx = "$datahub.getPrimWatcher(CC.mods_DataComponent, 'draftelyxDegats')")
+		(var entite:gfx = "guetteur.entity" (event "guetteur.event"))
+		(var donnees:gfx = "entite ? entite.mods_DataComponent : null")
+		(var toutes:dict = "donnees ? donnees.data : {}" (event "donnees.evDataChanged"))
+		(var infliges:number = "'in' in toutes ? toutes['in'] : 0")
+		(var encaisses:number = "'en' in toutes ? toutes['en'] : 0")
+		(var totalInfliges:str = "'it' in toutes ? toutes['it'] : '0'")
+		(var totalEncaisses:str = "'et' in toutes ? toutes['et'] : '0'")
+		(var sommeInfliges:number = "'iv' in toutes ? toutes['iv'] : 0")
+		(var partiel:number = "'partiel' in toutes ? toutes['partiel'] : 0")
+		(var etat:str = "'etat' in toutes ? toutes['etat'] : ''")
+
+		# Total officiel du jeu : sert a dire ce que les lignes n'expliquent pas.
+		(var battleDataEntity:gfx = "$datahub.getSingleEntity(CC.battleData)")
+		(var battleDamage:gfx = "battleDataEntity.battleDamage" (event "battleDataEntity.evAdded"))
+		(var officiel:number = "battleDamage ? battleDamage.enemy : 0" (event "battleDamage.evChanged"))
+		(var horsListe:number = "officiel - sommeInfliges")
+
+		(var plie:bool = false)
+		(bind plie "!plie" watch=false init=false (event "evDraftelyxDegatsBascule"))
+		(var lignes:number = "plie ? 0 : max(1, max(infliges, encaisses))")
+		(var pied:bool = "!(plie) && (partiel == 1 || etat != '' || horsListe > 500)")
+		(var hauteur:number = "DRD_TITRE + lignes * DRD_LIGNE + (pied ? DRD_LIGNE : 0) + 4")
+	)
+	(style
+		(position = "absolute")
+		(bind width "stageWidth")
+		(bind height "stageHeight")
+	)
+
+	(block
+		(bind visible "donnees")
+		(style
+			(position = "absolute")
+			(left = 4)
+			(bind top "round(stageHeight * 0.47)")
+			(width = "DRD_COLONNE * 2")
+			(bind height "hauteur")
+		)
+
+		(block
+			(style
+				(position = "absolute")
+				(left = 0)
+				(top = 0)
+				(width = "DRD_COLONNE * 2")
+				(bind height "hauteur")
+				(alpha = "DRD_FOND")
+				(backgroundColor = 0xFF000000)
+				(hitTest = false)
+			)
+		)
+
+		# Titres : le total de chaque colonne a une place fixe.
+		(element DraftelyxDegatsTexte _x="6" _y="2" _largeur="150" _couleur="0x4CE8AA" _brut="true" (scope (bind _valeur "'Dégâts infligés'")))
+		(element DraftelyxDegatsTexte _x="DRD_NAVIRE + DRD_JOUEUR + 8" _y="2" _largeur="58" _couleur="0x4CE8AA" _brut="true" (scope (bind _valeur "totalInfliges")))
+		(element DraftelyxDegatsTexte _x="DRD_COLONNE + 6" _y="2" _largeur="150" _couleur="0xFF7A5C" _brut="true" (scope (bind _valeur "'Dégâts encaissés'")))
+		(element DraftelyxDegatsTexte _x="DRD_COLONNE + DRD_NAVIRE + DRD_JOUEUR + 8" _y="2" _largeur="58" _couleur="0xFF7A5C" _brut="true" (scope (bind _valeur "totalEncaisses")))
+
+		(controller $Repeat renderer='DraftelyxDegatsLigne'
+			(bind count "donnees && !(plie) ? infliges : 0")
+			(args _donnees = "donnees" _prefixe = "'i'" _gauche = "0")
+		)
+		(controller $Repeat renderer='DraftelyxDegatsLigne'
+			(bind count "donnees && !(plie) ? encaisses : 0")
+			(args _donnees = "donnees" _prefixe = "'e'" _gauche = "DRD_COLONNE")
+		)
+
+		# Colonne vide : le dire, plutot que laisser un blanc.
+		(block
+			(bind visible "!(plie) && infliges == 0")
+			(style (position = "absolute") (left = 6) (top = "DRD_TITRE + 2") (width = "DRD_COLONNE - 12") (height = "DRD_LIGNE") (hitTest = false))
+			(element DraftelyxDegatsTexte _x="0" _y="0" _largeur="DRD_COLONNE - 12" _couleur="0x7F8E9B" _brut="true" (scope (bind _valeur "'Aucun pour l\'instant'")))
+		)
+		(block
+			(bind visible "!(plie) && encaisses == 0")
+			(style (position = "absolute") (left = "DRD_COLONNE + 6") (top = "DRD_TITRE + 2") (width = "DRD_COLONNE - 12") (height = "DRD_LIGNE") (hitTest = false))
+			(element DraftelyxDegatsTexte _x="0" _y="0" _largeur="DRD_COLONNE - 12" _couleur="0x7F8E9B" _brut="true" (scope (bind _valeur "'Aucun pour l\'instant'")))
+		)
+
+		# Pied : une panne, un compte partiel, ou ce que les lignes n'expliquent pas.
+		(block
+			(bind visible "pied")
+			(style (position = "absolute") (left = 6) (bind top "DRD_TITRE + lignes * DRD_LIGNE + 2") (width = "DRD_COLONNE * 2 - 12") (height = "DRD_LIGNE") (hitTest = false))
+			(element DraftelyxDegatsTexte _x="0" _y="0" _largeur="DRD_COLONNE * 2 - 12" _couleur="0xFFCC66" _brut="true" (scope (bind _valeur "etat != '' ? 'Draftelyx : ' + etat : partiel == 1 ? 'Obus et torpilles seulement : incendies et voies d\'eau non comptés' : 'Hors liste (navire non vu) : ' + toString(round(horsListe)) + ' sur ' + toString(round(officiel)) + ' au total du jeu'")))
+		)
+
+		# Le titre se clique : plier ou deplier.
+		(block
+			(style
+				(position = "absolute")
+				(left = 0)
+				(top = 0)
+				(width = "DRD_COLONNE * 2")
+				(height = "DRD_TITRE")
+				(hitTest = true)
+				(backgroundColor = 0x01000000)
+			)
+			(dispatch evDraftelyxDegatsBascule on='click')
+		)
+	)
+)
+
+# Une ligne : navire, joueur, degats. $index : son rang, le plus gros d'abord.
+(def element DraftelyxDegatsLigne (_donnees:gfx, _prefixe:str, _gauche:number) layout=true
+	(scope
+		(var toutes:dict = "_donnees.data" (event "_donnees.evDataChanged"))
+		(var cle:str = "_prefixe + toString($index)")
+		(var connue:bool = "(cle + 'd') in toutes")
+	)
+	(style
+		(position = "absolute")
+		(left = "_gauche")
+		(top = "DRD_TITRE + $index * DRD_LIGNE + 2")
+		(width = "DRD_COLONNE")
+		(height = "DRD_LIGNE")
+		(hitTest = false)
+	)
+	(bind visible "connue")
+	(element DraftelyxDegatsTexte _x="6" _y="0" _largeur="DRD_NAVIRE" _couleur="0xFFFFFF" _brut="false" (scope (bind _valeur "connue ? toutes[cle + 's'] : ''")))
+	(element DraftelyxDegatsTexte _x="DRD_NAVIRE + 8" _y="0" _largeur="DRD_JOUEUR - 2" _couleur="0xA8B4BE" _brut="true" (scope (bind _valeur "connue ? toutes[cle + 'j'] : ''")))
+	(element DraftelyxDegatsTexte _x="DRD_NAVIRE + DRD_JOUEUR + 8" _y="0" _largeur="58" _couleur="0xFFFFFF" _brut="true" (scope (bind _valeur "connue ? toutes[cle + 'd'] : ''")))
+)
+
+# Un texte d'une ligne, a une place fixe : en jeu, l'alignement a droite n'est pas suivi.
+# _brut : pseudo ou nombre, que le jeu ne doit pas chercher a traduire.
+(def element DraftelyxDegatsTexte (_x:number, _y:number, _largeur:number, _couleur:number, _brut:bool) layout=true
+	(scope
+		(var _valeur:str = '')
+	)
+	(style (position = "absolute") (left = "_x") (top = "_y") (width = "_largeur") (height = "DRD_LIGNE") (hitTest = false))
+	(tf
+		(class $FontEnableReadability)
+		(style
+			(position = "absolute")
+			(left = 0)
+			(top = 0)
+			(width = "_largeur")
+			(multiline = false)
+			(fontFamily = '$WWSDefaultFont')
+			(fontSize = 12)
+			(bind textColor "_couleur")
+			(bind noTranslate "_brut")
+		)
+		(bind text "_valeur")
+	)
+)

@@ -58,5 +58,13 @@
       "unbound": "865df48256ef224a058396a7f820e231d80d447e0df2c9394ee7454229cc7cdd",
       "py": "8667adf5896d5e69aaf7573cb3deabf9608f889c450325a1f093a031a65fc751"
     }
+  },
+  "recap-degats": {
+    "version": "0.1.0",
+    "appMin": "1.2.48",
+    "fichiers": {
+      "unbound": "fe41c1335002c330c689e185dd6e570bc4fca478e562a8d9209b5e80599f02bd",
+      "py": "106e5f8b6e30cce1c45babd5bfb2b6fb73e4f59d55bf8e74d9472136b6ca81c9"
+    }
   }
 }

@@ -54,6 +54,10 @@ validation du propriétaire entre chacune.
   mais change aussi six textes de `carousel.unbound` (carte, hauteur, grande vue imposee, une ou deux rangees : 0.1.2). Panneaux 0.2.2 : taille 120 par defaut, drapeau `taille-choisie` ; `garage-images.js` télécharge les images
   des navires chez `wows-gloss-icons.wgcdn.co` **seulement**, sans cookie.
   **Jamais d'effacement des fichiers d'un autre.** Rien ailleurs, jeu fermé.
+  Récap des dégâts (`recap-degats`, 20 déc. 2026, jamais vu en jeu) : `PnFMods/DraftelyxDegats/` additionne
+  `events.onReceiveDamagesOnShip` (secours : `onReceiveShellInfo`) pour le navire du joueur seul ; la forme
+  exacte de ces annonces n'est PAS documentée, le programme accepte dictionnaire, objet ou couple et recopie
+  les trois premières dans `python.log` : les lire avant de corriger.
   **Mods mis à jour sans installeur** (`mods-distants.js`, 1.2.47, demande du 20 déc. 2026) : l'application
   lit `wows/mod/manifeste.json` sur la branche `main` de CE dépôt et télécharge un mod plus récent que le sien
   (une adresse, empreinte SHA-256, `appMin`). ⚠️ Donc : après tout changement dans `wows/mod/`, monter la

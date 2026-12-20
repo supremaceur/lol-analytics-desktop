@@ -36,6 +36,8 @@ const MODS_BATAILLE = {
   "stats-session": { version: "0.1.2", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
   // Demande du 20 decembre 2026 : cartes du port plus hautes, image et chiffres du navire, charbon et acier.
   "garage-hd": { version: "0.1.4", partages: { port: "DraftelyxGarage" }, python: "DraftelyxGarage", reglable: false, donnees: "garage.txt", fournisseur: "garage" },
+  // Demande du 20 decembre 2026 : degats infliges et encaisses pendant la bataille, par navire.
+  "recap-degats": { version: "0.1.0", partages: { bataille: "DraftelyxDegats" }, python: "DraftelyxDegats", reglable: false },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
 
@@ -43,8 +45,8 @@ const SDK = "https://raw.githubusercontent.com/wgmods/ModSDK/HEAD";
 const DELAI_MS = 15_000;
 const COMMENTAIRE = /<!--[\s\S]*?-->/g;
 
-/** Seuls les panneaux ont un bouton : sans `hitTest`, aucun clic n'arrive (1.2.38). */
-const A_LA_SOURIS = ["DraftelyxPanneaux"];
+/** Affichages qui ont un bouton : sans `hitTest`, aucun clic n'arrive (1.2.38). */
+const A_LA_SOURIS = ["DraftelyxPanneaux", "DraftelyxDegats"];
 const entree = (element) =>
   `\n\t\t<element name="${element}" class="lesta.unbound2.UbElement" elementName="${element}">` +
   `<properties hitTest = "${A_LA_SOURIS.includes(element)}"/></element>`;
