@@ -1,4 +1,4 @@
-# Draftelyx - Garage HD : cartes des navires du port, World of Warships, version 0.1.0
+# Draftelyx - Garage HD : cartes des navires du port, World of Warships, version 0.1.1
 #
 # La carte du carrousel est plus haute : en haut l'image du navire que
 # l'application a posee (sinon celle du jeu), dessous mes chiffres en
@@ -16,7 +16,7 @@
 (def constant DRG_STATS 80)
 (def constant DRG_LIGNE 17)
 # Distance du haut de l'ecran au bandeau du charbon et de l'acier.
-(def constant DRG_RESSOURCES_HAUT 52)
+(def constant DRG_RESSOURCES_HAUT 96)
 
 # ---- charbon et acier, en haut a droite --------------------------------
 
@@ -26,12 +26,8 @@
 		(macro USER_PREF_DATA)
 		(var entrainementGuetteur:gfx = "$datahub.getFirstWatcher(CC.trainingRoomWindowState)")
 		(var entrainement:gfx = "entrainementGuetteur ? entrainementGuetteur.entity : null" (event "entrainementGuetteur.event"))
-		(var defilement:gfx = "$datahub.getSingleEntity(CC.shipsCarouselScrolling)")
-		(var etatDefilement:gfx = "defilement ? defilement.shipsCarouselScrolling : null")
-		(var rangees:number = "etatDefilement ? etatDefilement.rowsCount : 1" (event "etatDefilement.evRowsCountChanged"))
-		(var petiteVue:bool = "userPrefs.isSmallCarouselView == null ? false : userPrefs.isSmallCarouselView")
 		# Le carrousel est colle au bas de l'ecran : on remonte de sa propre position.
-		(var hauteurCarrousel:number = "(petiteVue ? rangees * CAROUSEL_SLOT_SMALL_HEIGHT : CAROUSEL_SLOT_DEFAULT_HEIGHT) + 6")
+		(var hauteurCarrousel:number = "CAROUSEL_SLOT_DEFAULT_HEIGHT + 6")
 	)
 	(bind visible "!entrainement")
 	(style

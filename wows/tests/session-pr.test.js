@@ -344,6 +344,11 @@ const CARROUSEL_COMPLET = [
   '(def constant CAROUSEL_SLOT_DEFAULT_HEIGHT "126")',
   "",
   "(def element ShipCarousel () layout=true",
+  '\t(var carouselHeight:number = "isSmallCarouselView\t? (rowsCount * CAROUSEL_SLOT_SMALL_HEIGHT) + 6',
+  '\t\t: (CAROUSEL_SLOT_DEFAULT_HEIGHT) + 6")',
+  '\t(bind itemHeight "isSmallCarouselView ? CAROUSEL_SLOT_SMALL_HEIGHT : CAROUSEL_SLOT_DEFAULT_HEIGHT")',
+  '\t(args _isSmallCarouselView =\t"isSmallCarouselView")',
+  '\t(args _isSmallCarouselView = "isSmallCarouselView")',
   "\t(block",
   "\t)",
   ")",
@@ -365,6 +370,8 @@ test("garage : carte et hauteur changees dans le carrousel, images posees, puis 
   const texte = fs.readFileSync(b.port, "latin1");
   assert.ok(texte.includes(`CAROUSEL_SLOT_DEFAULT_HEIGHT "${HAUTEUR_GARAGE}"`) && texte.includes("'ShipCarouselSmallSlot' : 'DraftelyxGarageCarte'"));
   assert.ok(!texte.includes("ShipCarouselDefaultSlot") && texte.includes("renderer='DraftelyxGarage')"));
+  // La vue compacte du jeu ne s'applique plus au carrousel.
+  assert.ok(!/"isSmallCarouselView/.test(texte) && texte.includes('_isSmallCarouselView = "false"'));
   const images = path.join(b.resMods, "gui", "unbound2", "draftelyx", "navires");
   assert.deepEqual(fs.readdirSync(images), ["10.png"]);
   assert.ok(fs.readFileSync(path.join(images, "10.png")).equals(PNG));

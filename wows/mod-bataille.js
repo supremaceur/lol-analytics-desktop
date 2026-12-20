@@ -34,7 +34,7 @@ const MODS_BATAILLE = {
   "pr-joueurs": { version: "0.3.0", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
   "stats-session": { version: "0.1.2", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
   // Demande du 20 decembre 2026 : cartes du port plus hautes, image et chiffres du navire, charbon et acier.
-  "garage-hd": { version: "0.1.0", partages: { port: "DraftelyxGarage" }, python: "DraftelyxGarage", reglable: false, donnees: "garage.txt", fournisseur: "garage" },
+  "garage-hd": { version: "0.1.1", partages: { port: "DraftelyxGarage" }, python: "DraftelyxGarage", reglable: false, donnees: "garage.txt", fournisseur: "garage" },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
 
@@ -100,6 +100,11 @@ const HAUTEUR_GARAGE = 206;
 const ECHANGES_GARAGE = [
   [`'ShipCarouselSmallSlot' : 'ShipCarouselDefaultSlot'"`, `'ShipCarouselSmallSlot' : 'DraftelyxGarageCarte'"`],
   ['(def constant CAROUSEL_SLOT_DEFAULT_HEIGHT "126")', `(def constant CAROUSEL_SLOT_DEFAULT_HEIGHT "${HAUTEUR_GARAGE}")`],
+  // Vue compacte du jeu (deux rangees de petites cartes) : le carrousel passe en grande vue.
+  ['(bind itemHeight "isSmallCarouselView ? CAROUSEL_SLOT_SMALL_HEIGHT : CAROUSEL_SLOT_DEFAULT_HEIGHT")', '(bind itemHeight "false ? CAROUSEL_SLOT_SMALL_HEIGHT : CAROUSEL_SLOT_DEFAULT_HEIGHT")'],
+  ['_isSmallCarouselView =\t"isSmallCarouselView"', '_isSmallCarouselView =\t"false"'],
+  ['_isSmallCarouselView = "isSmallCarouselView"', '_isSmallCarouselView = "false"'],
+  ['(var carouselHeight:number = "isSmallCarouselView\t? (rowsCount', '(var carouselHeight:number = "false\t? (rowsCount'],
 ];
 function retirerDuPort(texte, element) {
   const nu = texte.split(ligneDuPort(element)).join("");
