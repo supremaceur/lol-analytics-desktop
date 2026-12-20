@@ -281,7 +281,15 @@ test("taille des panneaux : ecrite, gardee, sans toucher a l'opacite ; hors born
   const b = banc();
   const lue = (nom) => new RegExp(`${nom} ([\\d.]+)\\)`).exec(fs.readFileSync(path.join(b.resMods, "gui", "unbound2", "draftelyx", `${PANNEAUX}.unbound`), "latin1"))[1];
   await b.faire("installer", PANNEAUX, { opacite: 30 });
-  assert.equal(lue("DRP_TAILLE"), "1");
+  // 120 % tant que rien n'est choisi ; un 100 note par une ancienne pose n'est pas un choix.
+  assert.equal(lue("DRP_TAILLE"), "1.2");
+  assert.equal(b.etat(PANNEAUX), "installe");
+  const reglages = path.join(b.donnees, fs.readdirSync(b.donnees).find((n) => n.endsWith(".json")));
+  const { "taille-choisie": _choisie, ...anciens } = JSON.parse(fs.readFileSync(reglages, "utf8"));
+  fs.writeFileSync(reglages, JSON.stringify({ ...anciens, "taille-panneaux-navires": 100 }));
+  assert.equal(resumerMods([], b.donnees).find((m) => m.id === PANNEAUX).taille, 120);
+  await b.faire("installer", PANNEAUX, { taille: 100 });
+  assert.equal(resumerMods([], b.donnees).find((m) => m.id === PANNEAUX).taille, 100);
   await b.faire("installer", PANNEAUX, { taille: 85 });
   assert.deepEqual([lue("DRP_TAILLE"), lue("DRP_OPACITE")], ["0.85", "0.3"]);
   assert.equal(b.etat(PANNEAUX), "installe");

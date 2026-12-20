@@ -370,8 +370,16 @@ test("garage : carte et hauteur changees dans le carrousel, images posees, puis 
   const texte = fs.readFileSync(b.port, "latin1");
   assert.ok(texte.includes(`CAROUSEL_SLOT_DEFAULT_HEIGHT "${HAUTEUR_GARAGE}"`) && texte.includes("'ShipCarouselSmallSlot' : 'DraftelyxGarageCarte'"));
   assert.ok(!texte.includes("ShipCarouselDefaultSlot") && texte.includes("renderer='DraftelyxGarage')"));
-  // La vue compacte du jeu ne s'applique plus au carrousel.
+  // La vue compacte du jeu ne s'applique plus au carrousel ; la hauteur suit le nombre de rangees.
   assert.ok(!/"isSmallCarouselView/.test(texte) && texte.includes('_isSmallCarouselView = "false"'));
+  assert.ok(texte.includes('"true\t? (rowsCount * CAROUSEL_SLOT_DEFAULT_HEIGHT) + 6'));
+  // Un carrousel pose par la version 0.1.1 est repris, puis rendu a l'identique.
+  const origine = texte.split("\n").slice(0, 1).join("\n");
+  fs.writeFileSync(b.port, texte.replace('"true\t? (rowsCount * CAROUSEL_SLOT_DEFAULT_HEIGHT) + 6', '"false\t? (rowsCount * CAROUSEL_SLOT_SMALL_HEIGHT) + 6'), "latin1");
+  assert.equal(b.etat(GARAGE), "a-remettre");
+  assert.deepEqual(await b.faire("installer", GARAGE, { telecharger, garage: fourni }), { ok: true });
+  assert.equal(fs.readFileSync(b.port, "latin1"), texte);
+  assert.ok(origine.startsWith("# draftelyx:origine"));
   const images = path.join(b.resMods, "gui", "unbound2", "draftelyx", "navires");
   assert.deepEqual(fs.readdirSync(images), ["10.png"]);
   assert.ok(fs.readFileSync(path.join(images, "10.png")).equals(PNG));

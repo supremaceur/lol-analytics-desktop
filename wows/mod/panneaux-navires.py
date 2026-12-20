@@ -1,5 +1,5 @@
 # DRAFTELYX - World of Warships : portees du sonar et du radar de chaque navire.
-# Version 0.2.1
+# Version 0.2.2
 #
 # Complete panneaux-navires.unbound : au debut de la bataille, relit dans les
 # fiches de navire du jeu (celles de son infobulle) la portee du sonar et du

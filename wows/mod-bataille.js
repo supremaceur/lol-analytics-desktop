@@ -30,11 +30,11 @@ const { dossierDuClient, ecrire, lire } = require("./res-mods");
 const MODS_BATAILLE = {
   "barres-equipes": { version: "0.1.0", partages: { bataille: "DraftelyxBarres" }, python: null, reglable: false },
   "marche-navires": { version: "0.1.0", partages: { marqueur: "DraftelyxMarche" }, python: null, reglable: false },
-  "panneaux-navires": { version: "0.2.1", partages: { bataille: "DraftelyxPanneaux" }, python: "DraftelyxNavires", reglable: true, redimensionnable: true },
+  "panneaux-navires": { version: "0.2.2", partages: { bataille: "DraftelyxPanneaux" }, python: "DraftelyxNavires", reglable: true, redimensionnable: true },
   "pr-joueurs": { version: "0.3.0", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
   "stats-session": { version: "0.1.2", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
   // Demande du 20 decembre 2026 : cartes du port plus hautes, image et chiffres du navire, charbon et acier.
-  "garage-hd": { version: "0.1.1", partages: { port: "DraftelyxGarage" }, python: "DraftelyxGarage", reglable: false, donnees: "garage.txt", fournisseur: "garage" },
+  "garage-hd": { version: "0.1.2", partages: { port: "DraftelyxGarage" }, python: "DraftelyxGarage", reglable: false, donnees: "garage.txt", fournisseur: "garage" },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
 
@@ -104,11 +104,14 @@ const ECHANGES_GARAGE = [
   ['(bind itemHeight "isSmallCarouselView ? CAROUSEL_SLOT_SMALL_HEIGHT : CAROUSEL_SLOT_DEFAULT_HEIGHT")', '(bind itemHeight "false ? CAROUSEL_SLOT_SMALL_HEIGHT : CAROUSEL_SLOT_DEFAULT_HEIGHT")'],
   ['_isSmallCarouselView =\t"isSmallCarouselView"', '_isSmallCarouselView =\t"false"'],
   ['_isSmallCarouselView = "isSmallCarouselView"', '_isSmallCarouselView = "false"'],
-  ['(var carouselHeight:number = "isSmallCarouselView\t? (rowsCount', '(var carouselHeight:number = "false\t? (rowsCount'],
+  // Une ou deux rangees, selon le reglage du jeu : la hauteur suit, avec nos grandes cartes.
+  ['(var carouselHeight:number = "isSmallCarouselView\t? (rowsCount * CAROUSEL_SLOT_SMALL_HEIGHT) + 6', '(var carouselHeight:number = "true\t? (rowsCount * CAROUSEL_SLOT_DEFAULT_HEIGHT) + 6'],
 ];
+/** Textes poses par une version precedente du mod, a rendre au jeu avant de reposer. */
+const ANCIENS_GARAGE = [['(var carouselHeight:number = "isSmallCarouselView\t? (rowsCount', '(var carouselHeight:number = "false\t? (rowsCount']];
 function retirerDuPort(texte, element) {
   const nu = texte.split(ligneDuPort(element)).join("");
-  return element === GARAGE ? ECHANGES_GARAGE.reduce((t, [jeu, notre]) => t.split(notre).join(jeu), nu) : nu;
+  return element === GARAGE ? [...ANCIENS_GARAGE, ...ECHANGES_GARAGE].reduce((t, [jeu, notre]) => t.split(notre).join(jeu), nu) : nu;
 }
 function ajouterAuPort(texte, element) {
   let nu = retirerDuPort(texte, element);
@@ -215,7 +218,12 @@ const PARTAGES = {
 const REGLAGES = "wows-mods-reglages.json";
 const OPACITE_DEFAUT = 60;
 const LIGNE_OPACITE = /(\(def constant DR[PJS]_OPACITE )[\d.]+\)/;
-const TAILLE_DEFAUT = 100;
+// 120 depuis le 20 dec. 2026, a la demande du proprietaire : 100 etait trop petit.
+const TAILLE_DEFAUT = 120;
+/** Taille ecrite dans notre fichier source : sert a comparer le fichier pose au notre. */
+const TAILLE_SOURCE = 100;
+/** Avant ce drapeau, chaque pose notait 100 sans que personne l'ait choisi. */
+const TAILLE_CHOISIE = "taille-choisie";
 const TAILLES = { min: 70, max: 150 };
 const LIGNE_TAILLE = /(\(def constant DRP_TAILLE )[\d.]+\)/;
 const estUneOpacite = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
@@ -239,14 +247,16 @@ function lireOpacite(donnees, id) {
 
 const cleTaille = (id) => `taille-${id}`;
 function lireTaille(donnees, id) {
-  const taille = lireReglages(donnees)[cleTaille(id)];
-  return estUneTaille(taille) ? taille : TAILLE_DEFAUT;
+  const reglages = lireReglages(donnees);
+  const taille = reglages[cleTaille(id)];
+  if (!estUneTaille(taille)) return TAILLE_DEFAUT;
+  return taille === TAILLE_SOURCE && reglages[TAILLE_CHOISIE] !== true ? TAILLE_DEFAUT : taille;
 }
 
 const avecTaille = (texte, taille) => texte.replace(LIGNE_TAILLE, (_, debut) => `${debut}${taille / 100})`);
 const avecOpacite = (texte, opacite) => texte.replace(LIGNE_OPACITE, (_, debut) => `${debut}${opacite / 100})`);
 /** Ni l'opacite ni la taille ne sont des ecarts : sans elles, le fichier pose doit etre le notre. */
-const sansReglages = (texte) => texte && avecTaille(avecOpacite(texte, OPACITE_DEFAUT), TAILLE_DEFAUT);
+const sansReglages = (texte) => texte && avecTaille(avecOpacite(texte, OPACITE_DEFAUT), TAILLE_SOURCE);
 
 /** Fichier partage officiel de la version installee, ou `null`. */
 async function telechargerListe(version, aller = fetch, { chemin, estValide } = PARTAGES.bataille) {
@@ -346,7 +356,7 @@ function creerMod(id) {
       if (lire(chargeur) === null) ecrire(client, chargeur, "");
     }
     for (const { liste, suivante } of listes) ecrire(client, liste, suivante);
-    const choisis = { ...(reglable && { [cleOpacite(id)]: opacite }), ...(redimensionnable && { [cleTaille(id)]: taille }) };
+    const choisis = { ...(reglable && { [cleOpacite(id)]: opacite }), ...(redimensionnable && { [cleTaille(id)]: taille, [TAILLE_CHOISIE]: true }) };
     if (Object.keys(choisis).length > 0) fs.writeFileSync(path.join(donnees, REGLAGES), JSON.stringify({ ...lireReglages(donnees), ...choisis }));
     return { ok: true };
   }

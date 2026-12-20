@@ -1,4 +1,4 @@
-# Draftelyx - Garage HD : cartes des navires du port, World of Warships, version 0.1.1
+# Draftelyx - Garage HD : cartes des navires du port, World of Warships, version 0.1.2
 #
 # La carte du carrousel est plus haute : en haut l'image du navire que
 # l'application a posee (sinon celle du jeu), dessous mes chiffres en
@@ -15,8 +15,9 @@
 # Hauteur du bloc des chiffres, sous l'image.
 (def constant DRG_STATS 80)
 (def constant DRG_LIGNE 17)
-# Distance du haut de l'ecran au bandeau du charbon et de l'acier.
-(def constant DRG_RESSOURCES_HAUT 96)
+# Charbon et acier : sur la ligne des doublons, a leur gauche. Releve en jeu le 20 dec. 2026.
+(def constant DRG_RESSOURCES_HAUT 44)
+(def constant DRG_RESSOURCES_DROITE 460)
 
 # ---- charbon et acier, en haut a droite --------------------------------
 
@@ -27,22 +28,21 @@
 		(var entrainementGuetteur:gfx = "$datahub.getFirstWatcher(CC.trainingRoomWindowState)")
 		(var entrainement:gfx = "entrainementGuetteur ? entrainementGuetteur.entity : null" (event "entrainementGuetteur.event"))
 		# Le carrousel est colle au bas de l'ecran : on remonte de sa propre position.
-		(var hauteurCarrousel:number = "CAROUSEL_SLOT_DEFAULT_HEIGHT + 6")
+		(var defilement:gfx = "$datahub.getSingleEntity(CC.shipsCarouselScrolling)")
+		(var etatDefilement:gfx = "defilement ? defilement.shipsCarouselScrolling : null")
+		(var rangees:number = "etatDefilement ? etatDefilement.rowsCount : 1" (event "etatDefilement.evRowsCountChanged"))
+		(var hauteurCarrousel:number = "rangees * CAROUSEL_SLOT_DEFAULT_HEIGHT + 6")
 	)
 	(bind visible "!entrainement")
 	(style
 		(position = "absolute")
-		(right = 16)
+		(right = "DRG_RESSOURCES_DROITE")
 		(bind top "DRG_RESSOURCES_HAUT - stageHeight + hauteurCarrousel - 6")
 		(height = 30)
 	)
 
-	(block
-		(class $FullsizeAbsolute)
-		(style (backgroundColor = 0xFF000000) (alpha = 0.45) (hitTest = false))
-	)
 	(hblock
-		(style (height = 30) (paddingLeft = 10) (paddingRight = 4) (align = "middle"))
+		(style (height = 30) (align = "middle"))
 		(block
 			(style (marginRight = 12))
 			(element AccountResource _currencyId="'coal'")
@@ -316,22 +316,23 @@
 (def element DraftelyxGarageChiffres (_toutes:dict, _cle:str, _pr:number) layout=true
 	(style (position = "absolute") (left = 0) (top = 5) (width = "CAROUSEL_ITEM_WIDTH") (height = "DRG_STATS - 8") (hitTest = false))
 
-	(element DraftelyxGarageCase _x="6" _y="0" _largeur="DRG_DEMI" _libelle="'Batailles'" (scope (bind _valeur "_toutes['b' + _cle]")))
-	(element DraftelyxGarageCase _x="DRG_DROITE" _y="0" _largeur="DRG_DEMI" _libelle="'PR'" (scope (bind _valeur "_pr < 0 ? '-' : _toutes['q' + _cle]") (bind _pr "_pr")))
-	(element DraftelyxGarageCase _x="6" _y="DRG_LIGNE" _largeur="DRG_DEMI" _libelle="'Victoires'" (scope (bind _valeur "_toutes['v' + _cle]")))
-	(element DraftelyxGarageCase _x="DRG_DROITE" _y="DRG_LIGNE" _largeur="DRG_DEMI" _libelle="'Destr.'" (scope (bind _valeur "_toutes['f' + _cle]")))
-	(element DraftelyxGarageCase _x="6" _y="DRG_LIGNE * 2" _largeur="DRG_PLEINE" _libelle="'Dégâts moyens'" (scope (bind _valeur "_toutes['d' + _cle]")))
-	(element DraftelyxGarageCase _x="6" _y="DRG_LIGNE * 3" _largeur="DRG_PLEINE" _libelle="'Record de dégâts'" (scope (bind _valeur "_toutes['r' + _cle]")))
+	(element DraftelyxGarageCase _x="6" _y="0" _largeur="DRG_DEMI" _decalage="54" _libelle="'Batailles'" (scope (bind _valeur "_toutes['b' + _cle]")))
+	(element DraftelyxGarageCase _x="DRG_DROITE" _y="0" _largeur="DRG_DEMI" _decalage="40" _libelle="'PR'" (scope (bind _valeur "_pr < 0 ? '-' : _toutes['q' + _cle]") (bind _pr "_pr")))
+	(element DraftelyxGarageCase _x="6" _y="DRG_LIGNE" _largeur="DRG_DEMI" _decalage="54" _libelle="'Victoires'" (scope (bind _valeur "_toutes['v' + _cle]")))
+	(element DraftelyxGarageCase _x="DRG_DROITE" _y="DRG_LIGNE" _largeur="DRG_DEMI" _decalage="40" _libelle="'Destr.'" (scope (bind _valeur "_toutes['f' + _cle]")))
+	(element DraftelyxGarageCase _x="6" _y="DRG_LIGNE * 2" _largeur="DRG_PLEINE" _decalage="112" _libelle="'Dégâts moyens'" (scope (bind _valeur "_toutes['d' + _cle]")))
+	(element DraftelyxGarageCase _x="6" _y="DRG_LIGNE * 3" _largeur="DRG_PLEINE" _decalage="112" _libelle="'Record de dégâts'" (scope (bind _valeur "_toutes['r' + _cle]")))
 )
 
-(def element DraftelyxGarageCase (_x:number, _y:number, _largeur:number, _libelle:str) layout=true
+# Le libelle a gauche, la valeur a une place fixe : en jeu, l'alignement a droite n'est pas suivi.
+(def element DraftelyxGarageCase (_x:number, _y:number, _largeur:number, _decalage:number, _libelle:str) layout=true
 	(scope
 		(var _valeur:str = '')
 		(var _pr:number = -1)
 	)
 	(style (position = "absolute") (left = "_x") (top = "_y") (width = "_largeur") (height = "DRG_LIGNE") (hitTest = false))
-	(element DraftelyxGarageTexte _x="0" _largeur="_largeur" _cote="'left'" _couleur="0x9AA8B4" (scope (bind _valeur "_libelle")))
-	(element DraftelyxGarageTexte _x="0" _largeur="_largeur" _cote="'right'" _couleur="0xFFFFFF" (scope (bind _valeur "_valeur") (bind _pr "_pr")))
+	(element DraftelyxGarageTexte _x="0" _largeur="_decalage" _cote="'left'" _couleur="0x9AA8B4" (scope (bind _valeur "_libelle")))
+	(element DraftelyxGarageTexte _x="_decalage" _largeur="_largeur - _decalage" _cote="'left'" _couleur="0xFFFFFF" (scope (bind _valeur "_valeur") (bind _pr "_pr")))
 )
 
 # Un texte d'une ligne ; _pr, s'il est connu, donne la couleur de son palier.

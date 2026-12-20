@@ -1,4 +1,4 @@
-# Draftelyx - panneaux lateraux des navires pour World of Warships, version 0.2.1
+# Draftelyx - panneaux lateraux des navires pour World of Warships, version 0.2.2
 #
 # Allies a gauche, ennemis a droite : joueur, navire, niveau, classe, vie, puis
 # detection (mer, air), vitesse, portees des canons et des torpilles, sonar, radar.
@@ -248,10 +248,12 @@
 	(block
 		(style
 			(position = "absolute")
-			(left = "_miroir ? DRP_LARGEUR - 153 : 126")
-			(top = -4)
+			(left = "_miroir ? DRP_LARGEUR - 149 : 130")
+			(top = 0)
 			(width = 27)
 			(height = 27)
+			(scaleX = 0.7)
+			(scaleY = 0.7)
 		)
 		(element ShipMarkerIconSimple _markerEntity = "_joueur")
 	)

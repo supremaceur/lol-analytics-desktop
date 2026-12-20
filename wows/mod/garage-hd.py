@@ -1,5 +1,5 @@
 # DRAFTELYX - World of Warships : Garage HD, mes chiffres sur chaque navire du port.
-# Version 0.1.1
+# Version 0.1.2
 #
 # L'application Draftelyx pose garage.txt avec le mod : mes cumuls en
 # batailles aleatoires, navire par navire, et les valeurs attendues du PR.
