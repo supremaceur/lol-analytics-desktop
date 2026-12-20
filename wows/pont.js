@@ -6,12 +6,14 @@
 // et l'application regarde le dossier du jeu elle-meme, tant qu'elle
 // tourne. Le guetteur (`agent.js`) ne sert qu'a l'ouvrir avec le jeu.
 //
-// ⚠️ TROIS REGLAGES, TOUS ETEINTS PAR DEFAUT : lire les batailles, garder
-// une copie des replays, s'ouvrir avec le jeu. Sans l'un des deux
+// ⚠️ QUATRE REGLAGES, TOUS ETEINTS PAR DEFAUT : lire les batailles, garder
+// une copie des replays, s'ouvrir avec le jeu, suivre la bataille en cours
+// (page Matchmaking, `matchmaking.js`). Sans l'un des deux
 // premiers, le dossier des replays n'est meme pas liste.
 //
 // ⚠️ Chaque appel de la page est verifie : emetteur, puis contenu. Elle
-// ne recoit ni chemin, ni pseudonyme.
+// ne recoit ni chemin, ni pseudonyme — sauf ceux de la bataille en cours,
+// pour la page Matchmaking, reglage allume (20 decembre 2026).
 
 const fs = require("node:fs");
 const net = require("node:net");
@@ -24,12 +26,15 @@ const { creerLecteurDesBatailles } = require("./batailles");
 const { installationsWows } = require("./installation");
 const { FICHIER_REGLAGES, canaux, demarrageWindows, lancerGuetteur } = require("./lancement");
 const { creerLecteurDesFins, joindreLesFins } = require("./mod-resultats");
+const { INTERVALLE_MS: INTERVALLE_BATAILLE_MS, creerGuetBataille } = require("./matchmaking");
 const { agir, agirSurTous, estUnMod, estUneOpacite, estUneTaille, resumerMods } = require("./mods");
 const { INTERVALLE_MS: INTERVALLE_PR_MS, creerGuetPr } = require("./pr-joueurs");
 const { creerSite } = require("./site");
 const { ACTIONS_TOUS, resumerTous } = require("./tous-mods");
 
-const REGLAGES = ["batailles", "archive", "ouvrirAvecLeJeu"];
+const REGLAGES = ["batailles", "archive", "ouvrirAvecLeJeu", "matchmaking"];
+/** Page ouverte a chaque debut de bataille. */
+const PAGE_MATCHMAKING = "wows/matchmaking";
 /** Ceux que `modifierReglages` accepte ; `batailles` garde son propre appel. */
 const MODIFIABLES = ["archive", "ouvrirAvecLeJeu"];
 const INTERVALLE_MS = 10_000;
@@ -48,12 +53,13 @@ const OUVERTURES_PAR_ENVOI = 10;
  * @param {() => import('electron').BrowserWindow | null} contexte.fenetre
  * @param {(hote: string) => boolean} contexte.estHoteAutorise
  * @param {(chemin: string) => Promise<string>} [contexte.ouvrirDossier] `shell.openPath`
+ * @param {(page: string) => void} [contexte.ouvrirPage] affiche une page du site dans la fenetre
  * @param {string} [contexte.urlCible] adresse du site ; absente, rien ne lui est demande
  * @param {typeof fetch} [contexte.aller] `fetch` de la session de l'application
  * @param {() => { racine: string, version: string }[]} [contexte.installations] remplacable en test
  * @param {typeof lancerGuetteur} [contexte.guetter] remplacable en test
  * @param {() => Promise<boolean>} [contexte.jeuOuvert] remplacable en test
- * @returns {{ observer: () => void, arreter: () => void }}
+ * @returns {{ observer: () => void, regarderBataille: () => void, arreter: () => void }}
  */
 function brancherWows({
   app,
@@ -62,6 +68,7 @@ function brancherWows({
   fenetre,
   estHoteAutorise,
   ouvrirDossier,
+  ouvrirPage,
   urlCible,
   aller,
   installations = () => installationsWows(),
@@ -74,7 +81,7 @@ function brancherWows({
   const lecteur = creerLecteurDesBatailles();
   const lecteurDesFins = creerLecteurDesFins();
   const archive = creerArchive({ dossier: dossierArchive, journal });
-  let reglages = { batailles: false, archive: false, ouvrirAvecLeJeu: false };
+  let reglages = { batailles: false, archive: false, ouvrirAvecLeJeu: false, matchmaking: false };
   /** Derniere photographie envoyee ou rendue ; `null` avant la premiere. */
   let derniere = null;
   const site = urlCible && aller ? creerSite({ urlCible, aller }) : null;
@@ -88,6 +95,9 @@ function brancherWows({
     return avecPr.posees;
   }
   const guetPr = site && creerGuetPr({ donnees, installations: installationsAvecPr, demander: site.prDesJoueurs, journal });
+  const guetBataille = creerGuetBataille({ installations });
+  /** Cle de la derniere bataille annoncee a la page ; `null` hors bataille. */
+  let annoncee = null;
   /** Minuterie de la prochaine ouverture ; `null` au repos. */
   let ouvertures = null;
 
@@ -104,7 +114,8 @@ function brancherWows({
     const lire = reglages.batailles || reglages.archive;
     const batailles = lire ? lecteur.lire(trouvees.map(({ racine }) => racine), Date.now()) : [];
     const instantane = {
-      reglages: { ...reglages },
+      // Sans `matchmaking` : il a son propre etat (`etatBataille`), et la photographie garde sa forme.
+      reglages: { batailles: reglages.batailles, archive: reglages.archive, ouvrirAvecLeJeu: reglages.ouvrirAvecLeJeu },
       installations: trouvees.map(({ version }) => ({ version })),
       batailles: reglages.batailles ? joindreLesFins(batailles, lecteurDesFins.lire(trouvees)) : [],
       archive: archive.resume(),
@@ -169,6 +180,7 @@ function brancherWows({
     reglages = suivants;
     journal(`wows: reglages ${JSON.stringify(modification)}`);
     if ("ouvrirAvecLeJeu" in modification) appliquerOuverture();
+    if ("matchmaking" in modification) guetBataille.oublier();
     return { ok: true, instantane: photographier() };
   }
 
@@ -195,6 +207,39 @@ function brancherWows({
     const champs = modification && typeof modification === "object" ? Object.entries(modification) : [];
     const valide = champs.length > 0 && champs.every(([nom, v]) => MODIFIABLES.includes(nom) && typeof v === "boolean");
     return valide ? enregistrer(Object.fromEntries(champs)) : { ok: false, motif: "valeur-invalide" };
+  });
+
+  /** Ce que la page Matchmaking recoit : le reglage, et la bataille s'il est allume. */
+  const etatBataille = () => ({ active: reglages.matchmaking, bataille: reglages.matchmaking ? guetBataille.regarder() : null });
+
+  /** Nouvelle bataille : la page s'ouvre, une fois ; fin de bataille : la page est prevenue. */
+  function regarderBataille() {
+    if (!reglages.matchmaking) return void (annoncee = null);
+    const etat = etatBataille();
+    const cle = etat.bataille?.cle ?? null;
+    if (cle === annoncee) return;
+    annoncee = cle;
+    const cible = fenetre();
+    if (cible && !cible.isDestroyed() && !cible.webContents.isDestroyed()) cible.webContents.send("rift:wows-bataille-changement", etat);
+    if (!cle) return;
+    // Jamais de pseudonyme au journal.
+    journal(`wows: bataille detectee, ${etat.bataille.joueurs.length} joueur(s)`);
+    ouvrirPage?.(PAGE_MATCHMAKING);
+  }
+
+  ipcMain.handle("rift:wows-bataille", (evenement) => {
+    if (!autorise(evenement)) return null;
+    relireReglage();
+    return etatBataille();
+  });
+
+  ipcMain.handle("rift:wows-bataille-activer", (evenement, valeur) => {
+    if (!autorise(evenement) || typeof valeur !== "boolean") return null;
+    if (!enregistrer({ matchmaking: valeur }).ok) return null;
+    const etat = etatBataille();
+    // Deja sur la page : la bataille en cours s'affiche sans la rouvrir.
+    annoncee = etat.bataille?.cle ?? null;
+    return etat;
   });
 
   /** Ouvre NOTRE dossier de copies ; la page n'en donne ni n'en recoit le chemin. */
@@ -253,11 +298,21 @@ function brancherWows({
       guetPr.regarder().catch((erreur) => journal(`wows: PR des joueurs, lecture impossible (${erreur?.code || "erreur"})`));
     }, INTERVALLE_PR_MS);
   minuteriePr?.unref?.();
+  const minuterieBataille = setInterval(() => {
+    try {
+      regarderBataille();
+    } catch (erreur) {
+      journal(`wows: bataille en cours, lecture impossible (${erreur?.code || "erreur"})`);
+    }
+  }, INTERVALLE_BATAILLE_MS);
+  minuterieBataille.unref?.();
   return {
     observer,
+    regarderBataille,
     arreter: () => {
       clearInterval(minuterie);
       clearInterval(minuteriePr);
+      clearInterval(minuterieBataille);
       clearTimeout(ouvertures);
       presence.close();
     },

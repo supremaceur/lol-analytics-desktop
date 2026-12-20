@@ -215,6 +215,21 @@ contextBridge.exposeInMainWorld("rift", {
     /** Depuis la 1.2.36 : tous les mods du jeu, ranges a cote puis remis. `action` : "retirer" ou "remettre". */
     tousLesMods: (action) => ipcRenderer.invoke("rift:wows-tous-les-mods", action),
     /**
+     * Depuis la 1.2.41 : joueurs de la bataille en cours, pour la page
+     * Matchmaking. ⚠️ SEUL endroit ou des pseudonymes sont rendus ; eteint
+     * par defaut. Etat : `{ active, bataille: { cle, joueurs } | null }`.
+     */
+    bataille: {
+      obtenir: () => ipcRenderer.invoke("rift:wows-bataille"),
+      /** @param {boolean} active lit la liste du jeu et ouvre la page a chaque bataille */
+      activer: (active) => ipcRenderer.invoke("rift:wows-bataille-activer", active),
+      onChangement(cb) {
+        const handler = (_evt, etat) => cb(etat);
+        ipcRenderer.on("rift:wows-bataille-changement", handler);
+        return () => ipcRenderer.removeListener("rift:wows-bataille-changement", handler);
+      },
+    },
+    /**
      * S'abonne aux changements. Rend une fonction de desabonnement.
      * @param {(instantane: object) => void} cb
      */

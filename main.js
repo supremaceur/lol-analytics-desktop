@@ -445,6 +445,14 @@ app.whenReady().then(() => {
     fenetre: () => mainWindow,
     estHoteAutorise,
     ouvrirDossier: (chemin) => shell.openPath(chemin),
+    // Page Matchmaking a chaque bataille : la fenetre change de page la ou
+    // elle est, sans passer devant le jeu ni sortir de la barre des taches.
+    ouvrirPage(page) {
+      const contenu = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
+      const adresse = `${TARGET_URL}${page}`;
+      if (!contenu || contenu.getURL().split(/[?#]/)[0].replace(/\/$/, "") === adresse) return;
+      contenu.loadURL(adresse).catch(() => {});
+    },
     urlCible: TARGET_URL,
     aller: (adresse, options) => session.defaultSession.fetch(adresse, options),
   });
