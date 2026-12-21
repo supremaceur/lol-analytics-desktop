@@ -143,9 +143,9 @@ function reglette({ largeur = 1920, angleDegres = 4, km = 15 } = {}) {
   const formule = (nom) => new RegExp(`\\(var ${nom}:\\w+ = "([^"]+)"`).exec(CODE)[1];
   const valeurs = {
     ...CONSTANTES, demiLargeur: largeur / 2, angle: (angleDegres * Math.PI) / 180, aimAssist: { distance: km },
-    tan: Math.tan, round: Math.round, floor: Math.floor, min: Math.min, radToGrad: (r) => (r * 180) / Math.PI,
+    tan: Math.tan, round: Math.round, floor: Math.floor, min: Math.min, max: Math.max, radToGrad: (r) => (r * 180) / Math.PI,
   };
-  for (const nom of ["distance", "distanceConnue", "pasReel", "pasDuJeu", "pas", "longueur", "dernier"]) {
+  for (const nom of ["distance", "distanceConnue", "pasReel", "pasDuJeu", "pas", "longueur", "dernier", "flottaison"]) {
     valeurs[nom] = new Function(...Object.keys(valeurs), `return ${formule(nom)}`)(...Object.values(valeurs));
   }
   return valeurs;
@@ -175,6 +175,16 @@ test("distance inconnue : reglette du jeu, jamais une valeur infinie", () => {
   }
 });
 
+test("repere de flottaison : 6 m au-dessus du centre, borne entre 5 et 40 pixels", () => {
+  const proche = reglette({ km: 6, angleDegres: 3 });
+  const metres = (proche.flottaison / (proche.demiLargeur / Math.tan(proche.angle / 2))) * 6000;
+  assert.ok(proche.flottaison > 5 && proche.flottaison < 40, String(proche.flottaison));
+  assert.ok(Math.abs(metres - 6) < 0.5, String(metres));
+  assert.equal(reglette({ km: 20, angleDegres: 40 }).flottaison, 5);
+  assert.equal(reglette({ km: 0.6, angleDegres: 3 }).flottaison, 40);
+  assert.equal(reglette({ km: 0 }).flottaison, 5);
+});
+
 test("le fichier est bien forme : parentheses, guillemets, elements et fonctions connus", () => {
   assert.match(TEXTE, /^[\x00-\x7f]*$/, "ASCII seulement");
   let profondeur = 0;
@@ -189,7 +199,7 @@ test("le fichier est bien forme : parentheses, guillemets, elements et fonctions
   assert.equal(new Set(definis).size, definis.length);
   for (const [, nom] of CODE.matchAll(/\(element (\w+)|renderer='(\w+)'/g)) if (nom) assert.ok(definis.includes(nom), nom);
   for (const [, nom] of CODE.matchAll(/\b(DRX_\w+)/g)) assert.ok(nom in CONSTANTES, nom);
-  const connues = ["tan", "round", "floor", "min", "radToGrad", "formatFloatingPoint", "getSingleEntity"];
+  const connues = ["tan", "round", "floor", "min", "max", "radToGrad", "formatFloatingPoint", "getSingleEntity"];
   for (const [, texte] of CODE.matchAll(/"([^"]*)"/g)) {
     for (const [, nom] of texte.matchAll(/([A-Za-z]\w*)\(/g)) assert.ok(connues.includes(nom), nom);
   }

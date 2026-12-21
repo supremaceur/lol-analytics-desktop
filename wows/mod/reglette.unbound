@@ -1,4 +1,4 @@
-# Draftelyx - reticule a reglette pour World of Warships, version 0.2.1
+# Draftelyx - reticule a reglette pour World of Warships, version 0.2.2
 #
 # Un trait = le deplacement en 1 seconde d'un navire a 30 noeuds, a la
 # distance visee et au zoom en cours. Donc : temps de vol 8 s = 8 traits.
@@ -6,6 +6,12 @@
 # Seules donnees lues : distance et temps de vol au point vise, deja
 # affiches par le jeu, et l'angle de la camera. Jamais la cible, sa
 # vitesse ni un point de visee calcule : ce serait une aide a la visee.
+#
+# Repere de flottaison (0.2.2) : deux petits traits cyan au-dessus du centre.
+# Les poser sur la ligne de flottaison du navire : le centre, ou partent les
+# obus, se trouve alors DRX_FLOTTAISON metres plus bas, sous l'eau. C'est une
+# forme fixe mise a l'echelle de la distance, comme les traits : rien n'est lu
+# du navire vise. Borne entre 5 et 40 pixels pour rester lisible.
 
 (def constant DRX_NOEUDS 30)
 (def constant DRX_METRES_PAR_NOEUD 2.6)
@@ -14,6 +20,9 @@
 (def constant DRX_DISTANCE_MIN 0.5)
 (def constant DRX_PAS_MIN 9)
 (def constant DRX_PAS_CHIFFRES 34)
+(def constant DRX_FLOTTAISON 6)
+(def constant DRX_FLOTTAISON_MIN 5)
+(def constant DRX_FLOTTAISON_MAX 40)
 
 (def element DraftelyxReglette (_crosshairId:number = 0) layout=true
 	(scope
@@ -51,6 +60,7 @@
 
 		(var longueur:number = "demiLargeur - DRX_MARGE")
 		(var dernier:number = "pas > 0 ? floor(longueur / pas) : 0")
+		(var flottaison:number = "distanceConnue ? min(max(round(pasReel * DRX_FLOTTAISON / (DRX_NOEUDS * DRX_METRES_PAR_NOEUD)), DRX_FLOTTAISON_MIN), DRX_FLOTTAISON_MAX) : DRX_FLOTTAISON_MIN")
 	)
 
 	(sprite
@@ -67,6 +77,20 @@
 				(beginFill 0x36d6e8 1)
 				(drawRect -1 6 2 14)
 				(drawRect -1 -20 2 14)
+				(endFill)
+			)
+		)
+
+		(sprite
+			(bind y "-flottaison")
+			(.graphics
+				(beginFill 0x000000 0.35)
+				(drawRect -47 -2 34 4)
+				(drawRect 13 -2 34 4)
+				(endFill)
+				(beginFill 0x36d6e8 1)
+				(drawRect -46 -1 32 2)
+				(drawRect 14 -1 32 2)
 				(endFill)
 			)
 		)

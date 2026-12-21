@@ -1,9 +1,9 @@
 {
   "reglette": {
-    "version": "0.2.1",
+    "version": "0.2.2",
     "appMin": "1.2.47",
     "fichiers": {
-      "unbound": "e3d6ecbd1bea312f581b71f1d6a5f1fd266be61d611fb28f6c1653201fce1a3d"
+      "unbound": "ea8f9c509da70ba0ef35edce700ba474782a69d37278a09365a435d22ef9e37e"
     }
   },
   "parties-quittees": {
