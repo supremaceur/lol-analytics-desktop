@@ -201,11 +201,18 @@ contextBridge.exposeInMainWorld("rift", {
     lireBatailles: (active) => ipcRenderer.invoke("rift:wows-lire-batailles", active),
     /**
      * Archive des replays et ouverture avec le jeu (1.2.33).
-     * @param {{ archive?: boolean, ouvrirAvecLeJeu?: boolean }} modification
+     * @param {{ archive?: boolean, ouvrirAvecLeJeu?: boolean, detailEnFin?: boolean }} modification (`detailEnFin` : 1.2.51)
      */
     modifierReglages: (modification) => ipcRenderer.invoke("rift:wows-modifier-reglages", modification),
     /** Ouvre le dossier des copies dans l'explorateur de Windows. */
     ouvrirArchive: () => ipcRenderer.invoke("rift:wows-ouvrir-archive"),
+    /**
+     * Depuis la 1.2.51 : les deux equipes d'une bataille, relues dans son replay.
+     * ⚠️ Pseudonymes de tiers, pour l'affichage seulement. `{ etat: "lu", version, taille,
+     * gagnante, joueurs }`, `{ etat: "absent" | "sans-resultats" }`, ou `null` si refuse.
+     * @param {string} id identifiant de la bataille
+     */
+    equipes: (id) => ipcRenderer.invoke("rift:wows-equipes", id),
     /** Reticule Draftelyx (1.2.34) : jeu ferme, dans `res_mods` seulement. */
     mods: {
       /** `opacite` (1.2.35) : 0 a 100 ; `taille` (1.2.38) : 70 a 150. Pour un mod qui se regle ; absentes, les dernieres choisies. */

@@ -190,6 +190,45 @@ function tousLesJoueurs(brut) {
   return joueurs.length > 0 && joueurs.length <= 64 && joueurs.every((j) => j.valeurs.length === taille) ? { taille, arene, debut: entier(commun[2]), joueurs } : null;
 }
 
+/** Pseudonyme ou sigle de clan tel que le serveur l'ecrit ; rien d'autre ne passe. */
+const court = (v, max) => (typeof v === "string" && v.length <= max && /^[\w\-.: ]*$/.test(v) ? v : "");
+const NOM = 1;
+const CLAN = 3;
+const GAGNANTE = 3;
+
+/**
+ * Les deux equipes d'une bataille, pour l'ecran « Resultat des equipes » de la page
+ * Batailles : pseudonyme, clan et liste de nombres de chaque joueur. ⚠️ PSEUDONYMES DE
+ * TIERS : rendus a la page sur sa demande, lecture des batailles allumee, pour etre
+ * affiches ; jamais au journal, jamais gardes, jamais envoyes par l'application.
+ * @returns {{ taille: number, gagnante: number | null, joueurs: { nom: string, clan: string, moi: boolean, valeurs: (number | null)[] }[] } | null}
+ */
+function equipesDe(brut) {
+  if (!estObjet(brut) || !estObjet(brut.playersPublicInfo)) return null;
+  const moi = String(brut.accountDBID);
+  const taille = brut.playersPublicInfo[moi]?.length;
+  if (!Number.isInteger(taille) || taille < 8 || taille > VALEURS_MAX) return null;
+  const nombre = (v) => (typeof v === "boolean" ? Number(v) : typeof v === "number" && Number.isFinite(v) && Math.abs(v) < NOMBRE_MAX ? v : null);
+  const joueurs = [];
+  // Les robots ont un numero negatif : ils jouent, ils sont du tableau.
+  for (const [id, ligne] of Object.entries(brut.playersPublicInfo)) {
+    if (!/^-?\d{1,12}$/.test(id) || !Array.isArray(ligne) || ligne.length !== taille) continue;
+    // Le numero de compte, en tete de ligne, reste ici.
+    joueurs.push({ nom: court(ligne[NOM], 40), clan: court(ligne[CLAN], 8), moi: id === moi, valeurs: ligne.map((v, i) => (i === 0 ? null : nombre(v))) });
+  }
+  if (joueurs.length > 64) return null;
+  const gagnante = Array.isArray(brut.commonList) ? brut.commonList[GAGNANTE] : null;
+  return { taille, gagnante: Number.isInteger(gagnante) ? gagnante : null, joueurs };
+}
+
+/** `null` si le replay n'a pas ses resultats. */
+function lireEquipes(chemin) {
+  return essayer(() => {
+    if (fs.statSync(chemin).size > FICHIER_MAX) return null;
+    return equipesDe(chercherPaquet(ouvrirFlux(fs.readFileSync(chemin))));
+  });
+}
+
 /** `null` si le replay n'a pas (encore) ses resultats. */
 function lireTousLesJoueurs(chemin) {
   return essayer(() => {
@@ -198,4 +237,4 @@ function lireTousLesJoueurs(chemin) {
   });
 }
 
-module.exports = { CLE, PAQUET_RESULTATS, SIGNATURE, lireReplay, lireTousLesJoueurs, reduire, tousLesJoueurs };
+module.exports = { CLE, PAQUET_RESULTATS, SIGNATURE, equipesDe, lireEquipes, lireReplay, lireTousLesJoueurs, reduire, tousLesJoueurs };

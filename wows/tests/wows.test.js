@@ -194,7 +194,7 @@ test("eteint par defaut : le jeu est annonce, aucune bataille n'est lue", (t) =>
   poserReplay(racine);
   const p = brancher(t, racine);
   assert.deepEqual(p.obtenir(), {
-    reglages: { batailles: false, archive: false, ouvrirAvecLeJeu: false },
+    reglages: { batailles: false, archive: false, ouvrirAvecLeJeu: false, detailEnFin: false },
     installations: [{ version: "15.11.0.0.1" }],
     batailles: [],
     archive: { nombre: 0, octets: 0 },

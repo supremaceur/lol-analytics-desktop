@@ -6,7 +6,8 @@
 // et l'application regarde le dossier du jeu elle-meme, tant qu'elle
 // tourne. Le guetteur (`agent.js`) ne sert qu'a l'ouvrir avec le jeu.
 //
-// ⚠️ QUATRE REGLAGES, TOUS ETEINTS PAR DEFAUT : lire les batailles, garder
+// ⚠️ CINQ REGLAGES, TOUS ETEINTS PAR DEFAUT (le cinquieme : ouvrir le resultat
+// des equipes a la fin de chaque bataille) : lire les batailles, garder
 // une copie des replays, s'ouvrir avec le jeu, suivre la bataille en cours
 // (page Matchmaking, `matchmaking.js`). Sans l'un des deux
 // premiers, le dossier des replays n'est meme pas liste.
@@ -23,6 +24,7 @@ const { origineAutorisee } = require("../wot/decisions");
 const { ecrireJson, lireJsonDetaille } = require("../wot/fichier-json");
 const { DOSSIER, creerArchive } = require("./archive");
 const { creerLecteurDesBatailles } = require("./batailles");
+const { lireEquipes } = require("./resultats");
 const { installationsWows } = require("./installation");
 const { FICHIER_REGLAGES, canaux, demarrageWindows, lancerGuetteur } = require("./lancement");
 const { creerLecteurDesFins, joindreLesFins } = require("./mod-resultats");
@@ -34,11 +36,15 @@ const { INTERVALLE_MS: INTERVALLE_DEGATS_MS, creerGuetDegats } = require("./dega
 const { creerSite } = require("./site");
 const { ACTIONS_TOUS, resumerTous } = require("./tous-mods");
 
-const REGLAGES = ["batailles", "archive", "ouvrirAvecLeJeu", "matchmaking"];
+const REGLAGES = ["batailles", "archive", "ouvrirAvecLeJeu", "matchmaking", "detailEnFin"];
+/** Page ouverte a la fin d'une bataille, sur le resultat des deux equipes (reglage `detailEnFin`). */
+const PAGE_EQUIPES = "wows/batailles?equipes=";
+/** Au-dela, la bataille n'est plus « celle qui vient de finir ». */
+const FIN_RECENTE_MS = 15 * 60_000;
 /** Page ouverte a chaque debut de bataille. */
 const PAGE_MATCHMAKING = "wows/matchmaking";
 /** Ceux que `modifierReglages` accepte ; `batailles` garde son propre appel. */
-const MODIFIABLES = ["archive", "ouvrirAvecLeJeu"];
+const MODIFIABLES = ["archive", "ouvrirAvecLeJeu", "detailEnFin"];
 const INTERVALLE_MS = 10_000;
 /** Le mod des PR ne se pose ni ne se retire que d'ici, jeu ferme : inutile de relire son etat a chaque passage. */
 const MEMOIRE_PR_MS = 30_000;
@@ -88,7 +94,10 @@ function brancherWows({
   const lecteur = creerLecteurDesBatailles();
   const lecteurDesFins = creerLecteurDesFins();
   const archive = creerArchive({ dossier: dossierArchive, journal });
-  let reglages = { batailles: false, archive: false, ouvrirAvecLeJeu: false, matchmaking: false };
+  let reglages = { batailles: false, archive: false, ouvrirAvecLeJeu: false, matchmaking: false, detailEnFin: false };
+  /** Seules les batailles finies depuis l'ouverture de l'application (a une minute pres) font ouvrir leur detail. */
+  const demarreLe = Date.now() - 60_000;
+  let finAnnoncee = null;
   /** Derniere photographie envoyee ou rendue ; `null` avant la premiere. */
   let derniere = null;
   const site = urlCible && aller ? creerSite({ urlCible, aller }) : null;
@@ -146,7 +155,7 @@ function brancherWows({
     const batailles = lire ? lecteur.lire(trouvees.map(({ racine }) => racine), Date.now()) : [];
     const instantane = {
       // Sans `matchmaking` : il a son propre etat (`etatBataille`), et la photographie garde sa forme.
-      reglages: { batailles: reglages.batailles, archive: reglages.archive, ouvrirAvecLeJeu: reglages.ouvrirAvecLeJeu },
+      reglages: { batailles: reglages.batailles, archive: reglages.archive, ouvrirAvecLeJeu: reglages.ouvrirAvecLeJeu, detailEnFin: reglages.detailEnFin },
       installations: trouvees.map(({ version }) => ({ version })),
       batailles: reglages.batailles ? joindreLesFins(batailles, lecteurDesFins.lire(trouvees)) : [],
       archive: archive.resume(),
@@ -171,12 +180,24 @@ function brancherWows({
     }
   }
 
+  /** La bataille qui vient de finir, une fois ses resultats lus : la page s'ouvre sur les deux equipes. */
+  function annoncerFin(batailles) {
+    const b = batailles[0];
+    if (!reglages.detailEnFin || !b?.resultats || b.id === finAnnoncee) return;
+    const fin = Date.parse(b.ecritLe);
+    if (!(fin >= demarreLe) || Date.now() - fin > FIN_RECENTE_MS) return;
+    finAnnoncee = b.id;
+    journal("wows: bataille finie, detail des equipes ouvert");
+    ouvrirPage?.(`${PAGE_EQUIPES}${b.id}`);
+  }
+
   function observer() {
     relireReglage();
     if (!reglages.batailles && !reglages.archive) return;
     try {
       const avant = derniere;
       const instantane = photographier();
+      annoncerFin(instantane.batailles);
       if (derniere === avant) return;
       const cible = fenetre();
       if (!cible || cible.isDestroyed() || cible.webContents.isDestroyed()) return;
@@ -271,6 +292,20 @@ function brancherWows({
     // Deja sur la page : la bataille en cours s'affiche sans la rouvrir.
     annoncee = etat.bataille?.cle ?? null;
     return etat;
+  });
+
+  /**
+   * Les deux equipes d'une bataille, relues dans son replay a la demande de la page.
+   * ⚠️ Pseudonymes de tiers : lecture des batailles allumee seulement, rien au journal.
+   */
+  ipcMain.handle("rift:wows-equipes", (evenement, id) => {
+    if (!autorise(evenement) || typeof id !== "string" || !/^[0-9a-f]{16}$/.test(id)) return null;
+    relireReglage();
+    if (!reglages.batailles) return null;
+    const replay = lecteur.cheminDe(id);
+    if (!replay) return { etat: "absent" };
+    const equipes = lireEquipes(replay.chemin);
+    return equipes ? { etat: "lu", version: replay.version, ...equipes } : { etat: "sans-resultats" };
   });
 
   /** Ouvre NOTRE dossier de copies ; la page n'en donne ni n'en recoit le chemin. */

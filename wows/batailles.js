@@ -158,13 +158,19 @@ function creerLecteurDesBatailles() {
     return false;
   }
 
+  /** Replay et version du jeu d une bataille du dernier `lire` ; `null` s il n est plus dans le dossier du jeu. */
+  function cheminDe(id) {
+    for (const [chemin, { bataille }] of connues) if (bataille?.id === id) return { chemin, version: bataille.versionDuJeu };
+    return null;
+  }
+
   /** Replays lisibles du dernier `lire`, pour l'archive. */
   const fichiers = () =>
     [...connues].flatMap(([chemin, { bataille, octets }]) =>
       bataille ? [{ chemin, octets, version: bataille.versionDuJeu }] : []
     );
 
-  return { lire, ouvrirSuivant, fichiers };
+  return { lire, ouvrirSuivant, fichiers, cheminDe };
 }
 
 module.exports = { BATAILLES_MAX, DELAI_STABILITE_MS, construireBataille, creerLecteurDesBatailles, empreinte, lireDebut };

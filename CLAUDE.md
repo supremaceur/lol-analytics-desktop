@@ -58,6 +58,10 @@ validation du propriétaire entre chacune.
   `events.onReceiveDamagesOnShip` (secours : `onReceiveShellInfo`) pour le navire du joueur seul ; la forme
   exacte de ces annonces n'est PAS documentée, le programme accepte dictionnaire, objet ou couple et recopie
   les trois premières dans `python.log` : les lire avant de corriger.
+  Résultat des deux équipes (23 déc. 2026) : `resultats.js` `lireEquipes`, appel `rift:wows-equipes` (`pont.js`, lecture des
+  batailles allumée seulement), réglage `detailEnFin` qui ouvre `wows/batailles?equipes=<id>` à la fin d une bataille.
+  ⚠️ Pseudonymes de tiers : rendus à la page pour être affichés, jamais au journal ni gardés.
+  ⚠️ ABANDONNÉ, ne pas reposer : le mod ci-dessous bloquait l écran des résultats (formules non compilées) ; le site ne le propose plus.
   Dégâts des équipes (`degats-equipes`, 23 déc. 2026, jamais vu en jeu) : `degats-equipes.js` lit le DERNIER replay
   terminé (tous les joueurs, `resultats.js`) et écrit `PnFMods/DraftelyxEquipes/degats-bataille.txt` — seule écriture
   jeu ouvert avec `pr-bataille.txt` ; numéros de compte et nombres de tiers, jamais au journal ni envoyés.

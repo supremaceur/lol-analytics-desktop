@@ -146,7 +146,7 @@ test("reglages : chacun garde les autres, et l'ouverture suit le sien", (t) => {
   p.appeler("lire-batailles", true);
   assert.deepEqual(p.vus, { demarrages: [], guetteurs: 0, ouverts: [] });
   assert.equal(p.appeler("modifier-reglages", { ouvrirAvecLeJeu: true }).ok, true);
-  assert.deepEqual(p.appeler("obtenir").reglages, { batailles: true, archive: false, ouvrirAvecLeJeu: true });
+  assert.deepEqual(p.appeler("obtenir").reglages, { batailles: true, archive: false, ouvrirAvecLeJeu: true, detailEnFin: false });
   assert.deepEqual(p.vus, { demarrages: [true], guetteurs: 1, ouverts: [] });
   // Application relancee : le guetteur aussi, sans toucher au demarrage.
   assert.deepEqual(brancher(t, donnees).vus, { demarrages: [], guetteurs: 1, ouverts: [] });
