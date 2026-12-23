@@ -22,7 +22,9 @@ const path = require("node:path");
 
 const { texte, versionDe } = require("./mods-distants");
 const { FICHIER_PR, LISTE_JOUEURS, SANS_PR } = require("./pr-joueurs");
-const { dossierDuClient, ecrire, lire } = require("./res-mods");
+const { TAILLE_MAX_INTERFACE, dossierDuClient, ecrire, lire } = require("./res-mods");
+const { DOSSIER_PYTHON: PYTHON_EQUIPES, FICHIER_DEGATS, SANS_DEGATS } = require("./degats-equipes");
+const { ajouterAuTableau, contientLeTableau, retirerDuTableau } = require("./tableau-resultats");
 
 /**
  * `partages` : ou le mod s'inscrit, et sous quel nom. `reglable` : opacite du fond. `redimensionnable` : taille.
@@ -33,11 +35,13 @@ const MODS_BATAILLE = {
   "marche-navires": { version: "0.1.0", partages: { marqueur: "DraftelyxMarche" }, python: null, reglable: false },
   "panneaux-navires": { version: "0.2.2", partages: { bataille: "DraftelyxPanneaux" }, python: "DraftelyxNavires", reglable: true, redimensionnable: true },
   "pr-joueurs": { version: "0.3.0", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
-  "stats-session": { version: "0.1.3", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
+  "stats-session": { version: "0.1.4", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
   // Demande du 20 decembre 2026 : cartes du port plus hautes, image et chiffres du navire, charbon et acier.
   "garage-hd": { version: "0.1.4", partages: { port: "DraftelyxGarage" }, python: "DraftelyxGarage", reglable: false, donnees: "garage.txt", fournisseur: "garage" },
   // Demande du 20 decembre 2026 : degats infliges et encaisses pendant la bataille, par navire.
   "recap-degats": { version: "0.1.0", partages: { bataille: "DraftelyxDegats" }, python: "DraftelyxDegats", reglable: false },
+  // Demande du 23 decembre 2026 : degats, detection et potentiel de chaque joueur dans « Score de l'equipe ».
+  "degats-equipes": { version: "0.1.0", partages: { resultats: "DraftelyxEquipes" }, python: PYTHON_EQUIPES, reglable: false },
 };
 const source = (id, suffixe) => path.join(__dirname, "mod", `${id}.${suffixe}`);
 
@@ -214,6 +218,22 @@ const PARTAGES = {
     marquer: (texte) => `# draftelyx:origine ${sha1(texte)}\n${texte}`,
     marque: /^# draftelyx:origine ([0-9a-f]{40})\n/,
   },
+  // L'ecran des resultats : un seul gros fichier, dans l'ancien format (`tableau-resultats.js`).
+  resultats: {
+    chemin: "gui/unbound/markup.xml",
+    copie: "markup",
+    tailleMax: TAILLE_MAX_INTERFACE,
+    delaiMs: 90_000,
+    estValide: (texte) => ajouterAuTableau(texte) !== null,
+    ajouter: (texte) => ajouterAuTableau(texte),
+    retirer: (texte) => retirerDuTableau(texte),
+    contient: (texte) => contientLeTableau(texte),
+    marquer(texte) {
+      const fin = texte.lastIndexOf("</ui>");
+      return `${texte.slice(0, fin)}\t<!-- draftelyx:origine ${sha1(texte)} -->\n${texte.slice(fin)}`;
+    },
+    marque: /\t<!-- draftelyx:origine ([0-9a-f]{40}) -->\n/,
+  },
 };
 
 // ---- reglages ecrits dans nos fichiers --------------------------------
@@ -262,21 +282,21 @@ const avecOpacite = (texte, opacite) => texte.replace(LIGNE_OPACITE, (_, debut) 
 const sansReglages = (texte) => texte && avecTaille(avecOpacite(texte, OPACITE_DEFAUT), TAILLE_SOURCE);
 
 /** Fichier partage officiel de la version installee, ou `null`. */
-async function telechargerListe(version, aller = fetch, { chemin, estValide } = PARTAGES.bataille) {
+async function telechargerListe(version, aller = fetch, { chemin, estValide, tailleMax = 512 * 1024, delaiMs = DELAI_MS } = PARTAGES.bataille) {
   const numero = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?=\.)/.exec(version)?.[0];
   if (!numero) return null;
   try {
-    const reponse = await aller(`${SDK}/${numero}/${chemin}`, { signal: AbortSignal.timeout(DELAI_MS) });
+    const reponse = await aller(`${SDK}/${numero}/${chemin}`, { signal: AbortSignal.timeout(delaiMs) });
     if (!reponse.ok) return null;
     const texte = Buffer.from(await reponse.arrayBuffer()).toString("latin1");
-    return texte.length < 512 * 1024 && estValide(texte) ? texte : null;
+    return texte.length < tailleMax && estValide(texte) ? texte : null;
   } catch {
     return null;
   }
 }
 
 /** Ce que nos mods gardent a cote de leur programme. */
-const A_EFFACER = ["navires.txt", "batailles.txt", "garage.txt", "ajouts.txt", LISTE_JOUEURS, FICHIER_PR];
+const A_EFFACER = ["navires.txt", "batailles.txt", "garage.txt", "ajouts.txt", LISTE_JOUEURS, FICHIER_PR, FICHIER_DEGATS];
 /** Images des navires du Garage HD : `<numero>.png`, dans un dossier a nous. */
 const IMAGE_NAVIRE = /^\d{1,12}\.png$/;
 
@@ -305,7 +325,7 @@ function creerMod(id) {
     try {
       const { affichage, programme, chargeur } = chemins(client, id);
       const present = lire(affichage);
-      const inscrits = inscriptions.map(({ partage, element }) => partage.contient(lire(cheminDe(client, partage)) ?? "", element));
+      const inscrits = inscriptions.map(({ partage, element }) => partage.contient(lire(cheminDe(client, partage), partage.tailleMax) ?? "", element));
       if (present === null && !inscrits.includes(true)) return "absent";
       const aJour =
         !inscrits.includes(false) &&
@@ -336,7 +356,7 @@ function creerMod(id) {
     const listes = [];
     for (const { partage, element } of inscriptions) {
       const liste = cheminDe(client, partage);
-      const presente = lire(liste);
+      const presente = lire(liste, partage.tailleMax);
       let depart = presente;
       if (depart === null) {
         const officielle = await telecharger(installation.version, undefined, partage);
@@ -345,7 +365,7 @@ function creerMod(id) {
       }
       const suivante = partage.ajouter(depart, element);
       if (suivante === null) return { ok: false, motif: "liste-inattendue" };
-      if (presente !== suivante) listes.push({ liste, presente, suivante, copie: partage.copie });
+      if (presente !== suivante) listes.push({ liste, presente, suivante, copie: partage.copie, tailleMax: partage.tailleMax });
     }
     for (const { presente, copie } of listes) if (presente !== null) sauvegarder(donnees, presente, copie);
     // Les fichiers d'abord : la liste ne doit jamais nommer un affichage absent.
@@ -353,12 +373,14 @@ function creerMod(id) {
     if (python) {
       ecrire(client, programme, texte(id, "py"));
       if (id === "pr-joueurs") ecrire(client, path.join(dossierPython, FICHIER_PR), SANS_PR);
+      // Le depot existe des la pose : l'application n'y ecrit ensuite que sur place.
+      if (id === "degats-equipes") ecrire(client, path.join(dossierPython, FICHIER_DEGATS), SANS_DEGATS);
       // Les images avant la table : elle ne doit nommer que des images presentes.
       for (const { nom, contenu } of visuels) ecrire(client, path.join(images, nom), contenu);
       if (table !== null) ecrire(client, depot, table);
       if (lire(chargeur) === null) ecrire(client, chargeur, "");
     }
-    for (const { liste, suivante } of listes) ecrire(client, liste, suivante);
+    for (const { liste, suivante, tailleMax } of listes) ecrire(client, liste, suivante, tailleMax);
     const choisis = { ...(reglable && { [cleOpacite(id)]: opacite }), ...(redimensionnable && { [cleTaille(id)]: taille, [TAILLE_CHOISIE]: true }) };
     if (Object.keys(choisis).length > 0) fs.writeFileSync(path.join(donnees, REGLAGES), JSON.stringify({ ...lireReglages(donnees), ...choisis }));
     return { ok: true };
@@ -371,7 +393,7 @@ function creerMod(id) {
     // Les listes d'abord, pour la meme raison.
     for (const { partage, element } of inscriptions) {
       const liste = cheminDe(client, partage);
-      const presente = lire(liste);
+      const presente = lire(liste, partage.tailleMax);
       const rendue = presente === null ? null : partage.retirer(presente, element);
       if (rendue === presente) continue;
       if (estLOriginale(rendue, partage.marque)) {
@@ -380,7 +402,7 @@ function creerMod(id) {
         while (dossier !== path.join(client, "res_mods") && effacerSiVide(dossier)) dossier = path.dirname(dossier);
       } else {
         sauvegarder(donnees, presente, partage.copie);
-        ecrire(client, liste, rendue);
+        ecrire(client, liste, rendue, partage.tailleMax);
       }
     }
     if (lire(affichage) !== null) fs.rmSync(affichage);

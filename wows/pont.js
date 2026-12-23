@@ -30,6 +30,7 @@ const { INTERVALLE_MS: INTERVALLE_BATAILLE_MS, creerGuetBataille } = require("./
 const { VERSIONS_EMBARQUEES, agir, agirSurTous, estUnMod, estUneOpacite, estUneTaille, resumerMods } = require("./mods");
 const { charger: chargerMods, mettreAJour: mettreAJourMods } = require("./mods-distants");
 const { INTERVALLE_MS: INTERVALLE_PR_MS, creerGuetPr } = require("./pr-joueurs");
+const { INTERVALLE_MS: INTERVALLE_DEGATS_MS, creerGuetDegats } = require("./degats-equipes");
 const { creerSite } = require("./site");
 const { ACTIONS_TOUS, resumerTous } = require("./tous-mods");
 
@@ -115,6 +116,16 @@ function brancherWows({
     return avecPr.posees;
   }
   const guetPr = site && creerGuetPr({ donnees, installations: installationsAvecPr, demander: site.prDesJoueurs, journal });
+  /** Meme memoire de 30 s pour le mod des degats des equipes : sans lui, aucun replay n'est ouvert. */
+  let avecDegats = { le: -Infinity, posees: [] };
+  function installationsAvecDegats() {
+    if (Date.now() - avecDegats.le > MEMOIRE_PR_MS) {
+      const posee = (i) => resumerMods([i], donnees).some(({ id, etats }) => id === "degats-equipes" && etats[0] === "installe");
+      avecDegats = { le: Date.now(), posees: installations().filter(posee) };
+    }
+    return avecDegats.posees;
+  }
+  const guetDegats = creerGuetDegats({ installations: installationsAvecDegats, journal });
   const guetBataille = creerGuetBataille({ installations });
   /** Cle de la derniere bataille annoncee a la page ; `null` hors bataille. */
   let annoncee = null;
@@ -277,6 +288,7 @@ function brancherWows({
     try {
       const resultat = await operation();
       avecPr.le = -Infinity;
+      avecDegats.le = -Infinity;
       return { ...resultat, instantane: photographier() };
     } finally {
       modEnCours = false;
@@ -322,6 +334,14 @@ function brancherWows({
       guetPr.regarder().catch((erreur) => journal(`wows: PR des joueurs, lecture impossible (${erreur?.code || "erreur"})`));
     }, INTERVALLE_PR_MS);
   minuteriePr?.unref?.();
+  const minuterieDegats = setInterval(() => {
+    try {
+      guetDegats.regarder();
+    } catch (erreur) {
+      journal(`wows: degats des equipes, lecture impossible (${erreur?.code || "erreur"})`);
+    }
+  }, INTERVALLE_DEGATS_MS);
+  minuterieDegats.unref?.();
   const minuterieBataille = setInterval(() => {
     try {
       regarderBataille();
@@ -339,6 +359,7 @@ function brancherWows({
     arreter: () => {
       clearInterval(minuterie);
       clearInterval(minuteriePr);
+      clearInterval(minuterieDegats);
       clearInterval(minuterieBataille);
       clearInterval(minuterieMods);
       clearTimeout(ouvertures);

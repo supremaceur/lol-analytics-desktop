@@ -1,0 +1,10 @@
+# Draftelyx - degats de tous les joueurs en fin de bataille pour World of Warships, version 0.1.0
+#
+# L'affichage de ce mod n'est pas ici : le tableau "Score de l'equipe" est decrit
+# dans gui/unbound/markup.xml, que l'application Draftelyx complete de trois colonnes
+# (degats, degats par detection, degats potentiels). Les chiffres viennent du
+# programme du mod, degats-equipes.py.
+#
+# Ce fichier ne dessine rien : il dit seulement quelle version est posee.
+
+(def constant DRE_VERSION "0.1.0")

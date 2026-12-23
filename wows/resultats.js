@@ -166,4 +166,36 @@ function lireReplay(chemin, idNavire) {
   };
 }
 
-module.exports = { CLE, PAQUET_RESULTATS, SIGNATURE, lireReplay, reduire };
+/**
+ * Les listes de valeurs de TOUS les joueurs, pour le mod « Degats des equipes ».
+ * Nombres seuls : un texte (pseudonyme, clan) devient `null`. Le numero de compte
+ * sert de cle : c'est par lui que l'ecran du jeu designe une ligne. Rien de ceci ne
+ * quitte le poste.
+ * `arene` et `debut` disent de QUELLE bataille il s'agit : le jeu donne les memes au mod
+ * (`common.arena_id`, `common.start_dt`), qui n'affiche rien si aucun ne correspond.
+ * @returns {{ taille: number, arene: string, debut: string, joueurs: { id: string, valeurs: (number | null)[] }[] } | null}
+ */
+function tousLesJoueurs(brut) {
+  if (!estObjet(brut) || !estObjet(brut.playersPublicInfo)) return null;
+  const joueurs = [];
+  for (const [id, ligne] of Object.entries(brut.playersPublicInfo)) {
+    if (!/^\d{1,12}$/.test(id) || !Array.isArray(ligne) || ligne.length < 8 || ligne.length > VALEURS_MAX) continue;
+    const nombre = (v) => (typeof v === "boolean" ? Number(v) : typeof v === "number" && Number.isFinite(v) && Math.abs(v) < NOMBRE_MAX ? v : null);
+    joueurs.push({ id, valeurs: ligne.map(nombre) });
+  }
+  const taille = joueurs[0]?.valeurs.length;
+  const entier = (v) => (Number.isSafeInteger(v) && v > 0 ? String(v) : "0");
+  const commun = Array.isArray(brut.commonList) ? brut.commonList : [];
+  const arene = entier(brut.arenaUniqueID) !== "0" ? entier(brut.arenaUniqueID) : entier(commun[0]);
+  return joueurs.length > 0 && joueurs.length <= 64 && joueurs.every((j) => j.valeurs.length === taille) ? { taille, arene, debut: entier(commun[2]), joueurs } : null;
+}
+
+/** `null` si le replay n'a pas (encore) ses resultats. */
+function lireTousLesJoueurs(chemin) {
+  return essayer(() => {
+    if (fs.statSync(chemin).size > FICHIER_MAX) return null;
+    return tousLesJoueurs(chercherPaquet(ouvrirFlux(fs.readFileSync(chemin))));
+  });
+}
+
+module.exports = { CLE, PAQUET_RESULTATS, SIGNATURE, lireReplay, lireTousLesJoueurs, reduire, tousLesJoueurs };

@@ -58,6 +58,11 @@ validation du propriétaire entre chacune.
   `events.onReceiveDamagesOnShip` (secours : `onReceiveShellInfo`) pour le navire du joueur seul ; la forme
   exacte de ces annonces n'est PAS documentée, le programme accepte dictionnaire, objet ou couple et recopie
   les trois premières dans `python.log` : les lire avant de corriger.
+  Dégâts des équipes (`degats-equipes`, 23 déc. 2026, jamais vu en jeu) : `degats-equipes.js` lit le DERNIER replay
+  terminé (tous les joueurs, `resultats.js`) et écrit `PnFMods/DraftelyxEquipes/degats-bataille.txt` — seule écriture
+  jeu ouvert avec `pr-bataille.txt` ; numéros de compte et nombres de tiers, jamais au journal ni envoyés.
+  `tableau-resultats.js` ajoute trois colonnes à `gui/unbound/markup.xml` (5,8 Mo, ancien format, limite de taille
+  propre à ce fichier). Les positions des colonnes par version du jeu sont dans le `.py` (`TABLES`).
   **Mods mis à jour sans installeur** (`mods-distants.js`, 1.2.47, demande du 20 déc. 2026) : l'application
   lit `wows/mod/manifeste.json` sur la branche `main` de CE dépôt et télécharge un mod plus récent que le sien
   (une adresse, empreinte SHA-256, `appMin`). ⚠️ Donc : après tout changement dans `wows/mod/`, monter la

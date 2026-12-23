@@ -13,6 +13,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const TAILLE_MAX = 1024 * 1024;
+/** Pour le seul fichier d'interface des resultats (`gui/unbound/markup.xml`, 5,8 Mo en 15.11). */
+const TAILLE_MAX_INTERFACE = 16 * 1024 * 1024;
 
 /** Dossier `bin\<build>` du client installe, ou `null`. Le build est le dernier nombre de la version. */
 function dossierDuClient({ racine, version }) {
@@ -32,10 +34,10 @@ function estVraiDossier(chemin) {
 }
 
 /** Octets gardes tels quels (`latin1`) : la liste d'un autre mod ressort identique. */
-function lire(chemin) {
+function lire(chemin, tailleMax = TAILLE_MAX) {
   try {
     const infos = fs.lstatSync(chemin);
-    if (!infos.isFile() || infos.size > TAILLE_MAX) throw Object.assign(new Error("fichier inattendu"), { code: "INATTENDU" });
+    if (!infos.isFile() || infos.size > tailleMax) throw Object.assign(new Error("fichier inattendu"), { code: "INATTENDU" });
     return fs.readFileSync(chemin, "latin1");
   } catch (erreur) {
     if (erreur?.code === "ENOENT") return null;
@@ -53,7 +55,7 @@ function preparerDossier(base, dossier) {
   }
 }
 
-function ecrire(client, chemin, contenu) {
+function ecrire(client, chemin, contenu, tailleMax = TAILLE_MAX) {
   preparerDossier(client, path.dirname(chemin));
   const temporaire = `${chemin}.draftelyx.tmp`;
   try {
@@ -62,7 +64,7 @@ function ecrire(client, chemin, contenu) {
   } finally {
     fs.rmSync(temporaire, { force: true });
   }
-  if (lire(chemin) !== contenu) throw Object.assign(new Error("relecture differente"), { code: "RELECTURE" });
+  if (lire(chemin, tailleMax) !== contenu) throw Object.assign(new Error("relecture differente"), { code: "RELECTURE" });
 }
 
-module.exports = { dossierDuClient, ecrire, estVraiDossier, lire };
+module.exports = { TAILLE_MAX_INTERFACE, dossierDuClient, ecrire, estVraiDossier, lire };

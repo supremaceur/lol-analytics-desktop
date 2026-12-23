@@ -7,10 +7,10 @@
     }
   },
   "parties-quittees": {
-    "version": "0.1.1",
+    "version": "0.1.2",
     "appMin": "1.2.47",
     "fichiers": {
-      "py": "3c2194d1ab2203144dc5941f2c74a60f9e29922ee9433966b9986a71f208f437"
+      "py": "6422f16bbb7356c597d059bcd3766440feda4122b7f04b5ea1bb32d797642a0c"
     }
   },
   "barres-equipes": {
@@ -44,11 +44,11 @@
     }
   },
   "stats-session": {
-    "version": "0.1.3",
+    "version": "0.1.4",
     "appMin": "1.2.47",
     "fichiers": {
       "unbound": "512edd717514629f8dcb3fc5a7d65128f00541552f628a4749a6422e37b6ec19",
-      "py": "2be931069bdfef124c2c45310d1b18621dfe86d5eb7c11a39c562781ce207761"
+      "py": "94d5709c23fd552685e833e61e31c9fd761d0ee3990602ed49b5bf2683298a41"
     }
   },
   "garage-hd": {
@@ -65,6 +65,14 @@
     "fichiers": {
       "unbound": "fe41c1335002c330c689e185dd6e570bc4fca478e562a8d9209b5e80599f02bd",
       "py": "106e5f8b6e30cce1c45babd5bfb2b6fb73e4f59d55bf8e74d9472136b6ca81c9"
+    }
+  },
+  "degats-equipes": {
+    "version": "0.1.0",
+    "appMin": "1.2.48",
+    "fichiers": {
+      "unbound": "6f7195140082175a731cc4f73e03c8a9a468a08bee052d74402b03526d484f95",
+      "py": "7d661dc428712774736ebb3004300d80b088d68c8dd395cfd335f7e381064cc1"
     }
   }
 }

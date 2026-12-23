@@ -25,7 +25,7 @@ const { texte } = require("./mods-distants");
 const { dossierDuClient, ecrire, lire } = require("./res-mods");
 
 const ID = "parties-quittees";
-const VERSION = "0.1.1";
+const VERSION = "0.1.2";
 const SOURCE = path.join(__dirname, "mod", "parties-quittees.py");
 const NOM_RESULTATS = /^resultats-(\d{9,14})-\d{6,12}\.json$/;
 const FICHIERS_MAX = 200;
