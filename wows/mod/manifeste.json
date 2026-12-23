@@ -7,10 +7,10 @@
     }
   },
   "parties-quittees": {
-    "version": "0.1.0",
+    "version": "0.1.1",
     "appMin": "1.2.47",
     "fichiers": {
-      "py": "487c22b9baeab70c91ef92d9e698bf726911da2392849e4e7b423f555e40eca6"
+      "py": "3c2194d1ab2203144dc5941f2c74a60f9e29922ee9433966b9986a71f208f437"
     }
   },
   "barres-equipes": {

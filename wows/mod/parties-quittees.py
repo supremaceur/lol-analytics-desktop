@@ -1,17 +1,20 @@
 # DRAFTELYX - World of Warships : resultats de mes batailles, meme quittees avant la fin.
-# Version 0.1.0
+# Version 0.1.1
 #
 # Quand le jeu recoit les resultats d'une bataille, ce mod ecrit ceux DU JOUEUR
 # dans un fichier de son propre dossier. L'application Draftelyx le relit.
 #
 # Rien n'est affiche, rien n'est lu pendant la bataille, rien n'est envoye.
 # Aucune donnee des autres joueurs : ni liste, ni echanges, ni auteur du coup fatal.
+# Exception provisoire (0.1.1, 23 dec. 2026) : `releve-forme.json`, la forme des
+# resultats complets, nombres seuls, sans pseudonyme ni numero de compte. Il sert a
+# ecrire le mod des degats par navire et sera retire ensuite.
 # Interface officielle des mods (wgmods/Mods-API-Documentation), Python 2.7.
 
 API_VERSION = 'API_v1.0'
 MOD_NAME = 'DraftelyxResultats'
 
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 EXCLUS = ('killer', 'clan', 'db_id', 'realm', 'interactions', 'name')
 
 
@@ -52,6 +55,52 @@ def secondes(instant):
     return None
 
 
+def forme(valeur, profondeur):
+    """Forme des resultats pour un releve : noms des champs et nombres, AUCUN texte.
+    Les numeros de compte servant de cle deviennent #0, #1... ; un texte, sa longueur."""
+    if isinstance(valeur, bool):
+        return 1 if valeur else 0
+    if isinstance(valeur, (int, long, float)):
+        return valeur
+    if valeur is None:
+        return None
+    if profondeur <= 0:
+        return '...'
+    if isinstance(valeur, dict):
+        garde = {}
+        rang = 0
+        for cle in valeur:
+            nom = str(cle)
+            if nom.lstrip('-').isdigit() or len(nom) > 40:
+                nom = '#' + str(rang)
+            rang += 1
+            if rang > 60:
+                garde['...'] = len(valeur)
+                break
+            garde[nom] = forme(valeur[cle], profondeur - 1)
+        return garde
+    if isinstance(valeur, (list, tuple)):
+        return [forme(v, profondeur - 1) for v in valeur[:700]]
+    try:
+        return 'texte:' + str(len(valeur))
+    except Exception:
+        return 'autre'
+
+
+def ecrire_releve(resultats):
+    """Un seul fichier, reecrit a chaque bataille. Sert a preparer le mod des degats par navire."""
+    try:
+        texte = utils.jsonEncode(forme(resultats, 4))
+        fichier = open(utils.getModDir() + '/releve-forme.json', 'w')
+        try:
+            fichier.write(texte)
+        finally:
+            fichier.close()
+        noter('releve ecrit')
+    except Exception as erreur:
+        noter('releve non ecrit : ' + str(erreur))
+
+
 def noter(message):
     try:
         utils.logInfo('[Draftelyx] ' + message)
@@ -60,6 +109,7 @@ def noter(message):
 
 
 def resultats_recus(resultats, *autres):
+    ecrire_releve(resultats)
     try:
         moi = resultats['me']
         commun = nombres(resultats['common'], 1)
