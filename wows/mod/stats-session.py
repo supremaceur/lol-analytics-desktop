@@ -1,5 +1,5 @@
 # DRAFTELYX - World of Warships : mes chiffres du jour et de la session, au port.
-# Version 0.1.2
+# Version 0.1.3
 #
 # A la fin de chaque bataille, le jeu recoit les resultats : ce mod retient
 # ceux DU JOUEUR (degats, destructions, victoire, experience) pendant trois
@@ -12,6 +12,11 @@
 #
 # Aucune donnee des autres joueurs, rien n'est envoye. Interface officielle
 # des mods (wgmods/Mods-API-Documentation), Python 2.7.
+#
+# Provisoire (0.1.3, 23 dec. 2026) : `releve-ecran-1.json` et `-2.json`, la FORME
+# de ce que l'ecran des resultats du jeu a sous la main, nombres seuls, sans
+# pseudonyme ni numero de compte. Sert a ecrire le mod des degats par navire ;
+# a retirer ensuite.
 
 API_VERSION = 'API_v1.0'
 MOD_NAME = 'DraftelyxSession'
@@ -29,6 +34,96 @@ def noter(message):
         utils.logInfo('[Draftelyx] ' + message)
     except Exception:
         pass
+
+
+def forme(valeur, profondeur):
+    """Noms des champs et nombres, AUCUN texte : un texte devient sa longueur,
+    une cle faite de chiffres (numero de compte) devient #0, #1..."""
+    if isinstance(valeur, bool):
+        return valeur and 1 or 0
+    if isinstance(valeur, (int, long, float)):
+        return valeur
+    if valeur is None:
+        return None
+    if profondeur <= 0:
+        return '...'
+    if isinstance(valeur, dict):
+        garde = {}
+        rang = 0
+        for cle in valeur:
+            nom = str(cle)
+            if nom.lstrip('-').isdigit() or len(nom) > 40:
+                nom = '#' + str(rang)
+            rang += 1
+            if rang > 700:
+                break
+            garde[nom] = forme(valeur[cle], profondeur - 1)
+        return garde
+    if isinstance(valeur, (list, tuple)):
+        return [forme(v, profondeur - 1) for v in valeur[:700]]
+    try:
+        return 'texte:' + str(len(valeur))
+    except Exception:
+        return 'autre'
+
+
+def deux_premiers(valeur):
+    """Deux joueurs seulement : la liste entiere serait enorme."""
+    if isinstance(valeur, dict):
+        cles = list(valeur.keys())
+        return {'nombre': len(cles), 'cles_chiffres': [str(c).lstrip('-').isdigit() for c in cles[:3]],
+                'exemples': [forme(valeur[c], 3) for c in cles[:2]]}
+    if isinstance(valeur, (list, tuple)):
+        return {'nombre': len(valeur), 'exemples': [forme(v, 3) for v in valeur[:2]]}
+    return forme(valeur, 2)
+
+
+def lire_ecran():
+    garde = {}
+    for nom in ('battleResultsComponent', 'battleResults', 'battleResultsStructured'):
+        try:
+            entite = dataHub.getSingleEntity(nom)
+        except Exception as erreur:
+            garde[nom] = 'refus : ' + str(erreur)[:120]
+            continue
+        garde[nom] = 'entite ' + str(type(entite))[:60]
+        for attribut in ('battleResultsComponent', 'battleResults', 'dataComponent'):
+            chemin = nom + '.' + attribut
+            try:
+                composant = entite[getattr(constants.UiComponents, attribut)]
+            except Exception as erreur:
+                garde[chemin] = 'refus : ' + str(erreur)[:120]
+                continue
+            for champ in ('players', 'serverData', 'me', 'data'):
+                try:
+                    valeur = getattr(composant, champ)
+                    if champ == 'players':
+                        garde[chemin + '.players'] = deux_premiers(valeur)
+                    elif champ == 'me':
+                        garde[chemin + '.me'] = sorted([str(c) for c in valeur.keys()])
+                    elif isinstance(valeur, dict):
+                        sous = {}
+                        for cle in valeur:
+                            sous[str(cle)[:40]] = deux_premiers(valeur[cle])
+                        garde[chemin + '.' + champ] = sous
+                    else:
+                        garde[chemin + '.' + champ] = forme(valeur, 2)
+                except Exception as erreur:
+                    garde[chemin + '.' + champ] = 'refus : ' + str(erreur)[:120]
+    return garde
+
+
+def ecrire_ecran(nom_fichier):
+    try:
+        texte = utils.jsonEncode(lire_ecran())
+        fichier = open(utils.getModDir() + '/' + nom_fichier, 'w')
+        try:
+            fichier.write(texte)
+        finally:
+            fichier.close()
+        noter(nom_fichier + ' ecrit')
+    except Exception as erreur:
+        noter(nom_fichier + ' non ecrit : %r' % (erreur,))
 
 
 def en_secondes(m):
@@ -188,6 +283,8 @@ class Session(object):
         return proches and min(proches)[1] or ''
 
     def resultats_recus(self, resultats, *args):
+        ecrire_ecran('releve-ecran-1.json')
+        self.releve_a_refaire = True
         if self.replay:
             return
         try:
@@ -224,6 +321,10 @@ class Session(object):
             self.afficher()
 
     def fenetre(self, nom, donnees=None, *args):
+        # Second releve a la premiere fenetre qui suit : l'ecran peut se remplir apres coup.
+        if getattr(self, 'releve_a_refaire', False):
+            self.releve_a_refaire = False
+            ecrire_ecran('releve-ecran-2.json')
         try:
             if not donnees or donnees.get('windowName') != 'Dock':
                 return

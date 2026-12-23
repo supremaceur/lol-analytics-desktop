@@ -33,7 +33,7 @@ const MODS_BATAILLE = {
   "marche-navires": { version: "0.1.0", partages: { marqueur: "DraftelyxMarche" }, python: null, reglable: false },
   "panneaux-navires": { version: "0.2.2", partages: { bataille: "DraftelyxPanneaux" }, python: "DraftelyxNavires", reglable: true, redimensionnable: true },
   "pr-joueurs": { version: "0.3.0", partages: { marqueur: "DraftelyxPRValeur", bataille: "DraftelyxPR" }, python: "DraftelyxPR", reglable: false },
-  "stats-session": { version: "0.1.2", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
+  "stats-session": { version: "0.1.3", partages: { port: "DraftelyxSession" }, python: "DraftelyxSession", reglable: true, donnees: "navires.txt" },
   // Demande du 20 decembre 2026 : cartes du port plus hautes, image et chiffres du navire, charbon et acier.
   "garage-hd": { version: "0.1.4", partages: { port: "DraftelyxGarage" }, python: "DraftelyxGarage", reglable: false, donnees: "garage.txt", fournisseur: "garage" },
   // Demande du 20 decembre 2026 : degats infliges et encaisses pendant la bataille, par navire.

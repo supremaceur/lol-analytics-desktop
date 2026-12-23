@@ -249,7 +249,7 @@ module('dataHub', getSingleEntity=infos, getEntityCollections=lambda nom: avatar
 module('events', **dict((n, (lambda n: lambda f: abonnes.__setitem__(n, f))(n)) for n in noms))
 module('callbacks', callback=lambda d, f: abonnes.__setitem__('minuterie', f) or 3, cancel=lambda h: faits.__setitem__('arrets', faits['arrets'] + 1))
 module('ui', createUiElement=lambda: 7, addDataComponentWithId=poser, updateUiElementData=lambda i, d: faits['donnees'].update(d), deleteUiElement=retirer)
-module('utils', logInfo=lambda m: faits['notes'].append(m), getModDir=lambda: dossier, timeNowUTC=lambda: horloge['utc'], timeNow=lambda: horloge['utc'] + datetime.timedelta(hours=1))
+module('utils', logInfo=lambda m: faits['notes'].append(m), getModDir=lambda: dossier, jsonEncode=lambda v: __import__('json').dumps(v), timeNowUTC=lambda: horloge['utc'], timeNow=lambda: horloge['utc'] + datetime.timedelta(hours=1))
 charger()
 `;
 function jouer(id, dossier, suite) {

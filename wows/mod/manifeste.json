@@ -44,11 +44,11 @@
     }
   },
   "stats-session": {
-    "version": "0.1.2",
+    "version": "0.1.3",
     "appMin": "1.2.47",
     "fichiers": {
       "unbound": "512edd717514629f8dcb3fc5a7d65128f00541552f628a4749a6422e37b6ec19",
-      "py": "01b72c8df1280f47f44986aa7e5173f7f982ba088d2cfdf860d0005a53c62138"
+      "py": "2be931069bdfef124c2c45310d1b18621dfe86d5eb7c11a39c562781ce207761"
     }
   },
   "garage-hd": {
