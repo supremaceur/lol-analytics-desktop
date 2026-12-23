@@ -69,7 +69,7 @@
   },
   "degats-equipes": {
     "version": "0.1.0",
-    "appMin": "1.2.49",
+    "appMin": "1.2.50",
     "fichiers": {
       "unbound": "6f7195140082175a731cc4f73e03c8a9a468a08bee052d74402b03526d484f95",
       "py": "7d661dc428712774736ebb3004300d80b088d68c8dd395cfd335f7e381064cc1"
