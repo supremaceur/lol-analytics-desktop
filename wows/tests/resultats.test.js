@@ -199,7 +199,15 @@ test("la page demande les equipes d'une bataille ; a sa fin, reglage allume, leu
   // Reglage eteint : aucune page ne s'ouvre. Allume : une fois, sur cette bataille.
   pont.observer();
   assert.deepEqual(pages, []);
+  // Allume, mais une autre bataille a commence : rien tant qu'elle dure, et le journal dit pourquoi.
+  const enCours = path.join(racine, "replays", "tempArenaInfo.json");
+  fs.writeFileSync(enCours, "{}");
   assert.equal(appeler("modifier-reglages", { detailEnFin: true }).instantane.reglages.detailEnFin, true);
+  pont.observer();
+  pont.observer();
+  assert.deepEqual(pages, []);
+  assert.equal(journal.filter((l) => l.includes("pas ouvert (autre bataille en cours)")).length, 1);
+  fs.rmSync(enCours);
   pont.observer();
   pont.observer();
   assert.deepEqual(pages, [`wows/batailles?equipes=${id}`]);

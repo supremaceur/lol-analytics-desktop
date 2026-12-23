@@ -98,6 +98,11 @@ function brancherWows({
   /** Seules les batailles finies depuis l'ouverture de l'application (a une minute pres) font ouvrir leur detail. */
   const demarreLe = Date.now() - 60_000;
   let finAnnoncee = null;
+  /** Derniere raison de ne pas l'ouvrir ecrite au journal, pour ne pas la repeter. */
+  let attenteDite = null;
+  /** Une bataille est en cours tant que le jeu garde sa liste de joueurs dans `replays`. */
+  const enBataille = () =>
+    installations().some(({ racine }) => fs.existsSync(path.join(racine, "replays", "tempArenaInfo.json")));
   /** Derniere photographie envoyee ou rendue ; `null` avant la premiere. */
   let derniere = null;
   const site = urlCible && aller ? creerSite({ urlCible, aller }) : null;
@@ -183,9 +188,28 @@ function brancherWows({
   /** La bataille qui vient de finir, une fois ses resultats lus : la page s'ouvre sur les deux equipes. */
   function annoncerFin(batailles) {
     const b = batailles[0];
-    if (!reglages.detailEnFin || !b?.resultats || b.id === finAnnoncee) return;
+    if (!reglages.detailEnFin || !b || b.id === finAnnoncee) return;
     const fin = Date.parse(b.ecritLe);
-    if (!(fin >= demarreLe) || Date.now() - fin > FIN_RECENTE_MS) return;
+    // Bataille d'avant l'ouverture de l'application : rien a dire.
+    if (!(fin >= demarreLe)) return;
+    // Demande du proprietaire (24 dec. 2026) : seulement s'il a attendu le resultat, et jamais
+    // pendant une autre bataille. Celle-ci finie, c'est son resultat a elle qui s'ouvrira.
+    const attente =
+      b.resultats === undefined
+        ? "resultats pas encore lus"
+        : !b.resultats
+          ? "bataille quittee avant le resultat"
+          : Date.now() - fin > FIN_RECENTE_MS
+            ? "trop ancienne"
+            : enBataille()
+              ? "autre bataille en cours"
+              : null;
+    if (attente) {
+      // Une ligne par raison : sans elle, une ouverture qui ne vient pas ne s'explique pas.
+      if (attenteDite !== `${b.id}:${attente}`) journal(`wows: detail des equipes pas ouvert (${attente})`);
+      attenteDite = `${b.id}:${attente}`;
+      return;
+    }
     finAnnoncee = b.id;
     journal("wows: bataille finie, detail des equipes ouvert");
     ouvrirPage?.(`${PAGE_EQUIPES}${b.id}`);

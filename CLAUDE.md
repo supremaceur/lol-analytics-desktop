@@ -60,6 +60,8 @@ validation du propriétaire entre chacune.
   les trois premières dans `python.log` : les lire avant de corriger.
   Résultat des deux équipes (23 déc. 2026) : `resultats.js` `lireEquipes`, appel `rift:wows-equipes` (`pont.js`, lecture des
   batailles allumée seulement), réglage `detailEnFin` qui ouvre `wows/batailles?equipes=<id>` à la fin d une bataille.
+  Ouverture en fin de bataille (24 déc. 2026) : jamais pendant une autre bataille (`tempArenaInfo.json` présent), jamais sans résultats ;
+  le journal dit pourquoi (« detail des equipes pas ouvert (…) »). Le propriétaire ne l a PAS vue s ouvrir en 1.2.51, cause non trouvée.
   ⚠️ Pseudonymes de tiers : rendus à la page pour être affichés, jamais au journal ni gardés.
   ⚠️ ABANDONNÉ, ne pas reposer : le mod ci-dessous bloquait l écran des résultats (formules non compilées) ; le site ne le propose plus.
   Dégâts des équipes (`degats-equipes`, 23 déc. 2026, jamais vu en jeu) : `degats-equipes.js` lit le DERNIER replay
