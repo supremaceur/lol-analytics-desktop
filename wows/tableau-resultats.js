@@ -15,7 +15,8 @@
 //     compte du joueur (`player.dbId`) ; vides tant que le mod n'a rien donne ;
 //   - trois petits blocs a nous, a la fin du fichier.
 //
-// ⚠️ Jamais vu en jeu a l'ecriture : syntaxe calquee sur celle du fichier.
+// ⚠️ Syntaxe calquee sur celle du fichier. Le jeu ne lit pas `markup.xml` depuis `res_mods` :
+// voir plus bas le fichier d ajouts, seule voie posee depuis la 1.2.50.
 
 const COMPOSANT = "draftelyxEquipes";
 const CASES = [
@@ -165,4 +166,70 @@ function ajouterAuTableau(texte) {
 
 const contientLeTableau = (texte) => [...NOS_TEXTES, MARGE_NOTRE].every((notre) => uneFois(texte, notre)) && LARGEURS.every(([, notre]) => uneFois(texte, notre));
 
-module.exports = { BLOCS, COMPOSANT, LARGEUR, ajouterAuTableau, contientLeTableau, retirerDuTableau };
+// ---- le fichier d'ajouts du mod (1.2.50) --------------------------------
+//
+// Constat du 23 decembre 2026, en jeu : `res_mods/gui/unbound/markup.xml` n'est PAS lu
+// (aucune colonne). `gui/uss_settings.xml` de la trousse le dit a sa facon : une section
+// `<mods>` attend des fichiers a nous, ranges dans `gui/unbound/mods/`. Nous y posons
+// donc un petit fichier : les cinq blocs du tableau, repris du fichier officiel de la
+// meme version et completes de nos colonnes, puis nos quatre blocs. Suppose, pas
+// prouve : un bloc redefini la, sous le meme nom, remplace celui du jeu.
+
+const BLOCS_DU_JEU = ["UIListTeamResult", "UIlistBaseLeft", "UIlistBaseRight", "SimpleUIListTeamResultRowRendererLeft", "SimpleUIListTeamResultRowRendererRight"];
+const ENTETE_DU_MOD = "<ui>\n\t<!-- draftelyx:equipes 2 -->\n";
+const FICHIER_DU_MOD = "gui/unbound/mods/draftelyx_equipes.xml";
+/** Ligne a inscrire dans `gui/uss_settings.xml` : le chemin part de `gui/flash`. */
+const LIGNE_DES_AJOUTS = "\t<xmlfile>../unbound/mods/draftelyx_equipes.xml</xmlfile>\n";
+
+/** Un bloc de premier niveau, de sa balise a sa fermeture ; `null` s'il n'est pas seul de son nom. */
+function extraire(texte, nom) {
+  const debut = `\n\t<block className="${nom}">`;
+  if (!uneFois(texte, debut)) return null;
+  const depart = texte.indexOf(debut) + 1;
+  const fin = texte.indexOf("\n\t</block>", depart);
+  return fin < 0 ? null : `${texte.slice(depart, fin)}\n\t</block>\n`;
+}
+
+/** @returns {string | null} notre fichier d'ajouts, tire du fichier officiel de la version du jeu */
+function composerFichierDuMod(officiel) {
+  const pose = typeof officiel === "string" ? ajouterAuTableau(officiel.replace(/\r\n/g, "\n")) : null;
+  if (pose === null) return null;
+  const blocs = BLOCS_DU_JEU.map((nom) => extraire(pose, nom));
+  return blocs.includes(null) ? null : `${ENTETE_DU_MOD}${blocs.join("")}${BLOCS}</ui>\n`;
+}
+
+const estFichierDuMod = (texte) => typeof texte === "string" && texte.startsWith(ENTETE_DU_MOD) && texte.endsWith(`${BLOCS}</ui>\n`) && BLOCS_DU_JEU.every((nom) => extraire(texte, nom) !== null);
+
+// `uss_settings.xml` : notre ligne juste avant la fermeture de la section des mods.
+const sansCommentaires = (texte) => texte.replace(/<!--[\s\S]*?-->/g, (c) => " ".repeat(c.length));
+function finDesAjouts(texte) {
+  const visible = sansCommentaires(texte);
+  if (!uneFois(visible, "<mods>") || !uneFois(visible, "</mods>") || visible.indexOf("<mods>") > visible.indexOf("</mods>")) return -1;
+  const fin = visible.indexOf("</mods>");
+  const ligne = texte.lastIndexOf("\n", fin) + 1;
+  return texte.slice(ligne, fin).trim() === "" ? ligne : -1;
+}
+const retirerDesAjouts = (texte) => texte.split(LIGNE_DES_AJOUTS).join("");
+function inscrireAuxAjouts(texte) {
+  const nu = retirerDesAjouts(texte);
+  const place = finDesAjouts(nu);
+  return place < 0 ? null : nu.slice(0, place) + LIGNE_DES_AJOUTS + nu.slice(place);
+}
+const inscritAuxAjouts = (texte) => sansCommentaires(texte).includes(LIGNE_DES_AJOUTS.trim());
+
+module.exports = {
+  BLOCS,
+  COMPOSANT,
+  FICHIER_DU_MOD,
+  LARGEUR,
+  LIGNE_DES_AJOUTS,
+  ajouterAuTableau,
+  composerFichierDuMod,
+  contientLeTableau,
+  estFichierDuMod,
+  finDesAjouts,
+  inscrireAuxAjouts,
+  inscritAuxAjouts,
+  retirerDesAjouts,
+  retirerDuTableau,
+};

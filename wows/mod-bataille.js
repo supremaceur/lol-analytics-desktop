@@ -24,7 +24,7 @@ const { texte, versionDe } = require("./mods-distants");
 const { FICHIER_PR, LISTE_JOUEURS, SANS_PR } = require("./pr-joueurs");
 const { TAILLE_MAX_INTERFACE, dossierDuClient, ecrire, lire } = require("./res-mods");
 const { DOSSIER_PYTHON: PYTHON_EQUIPES, FICHIER_DEGATS, SANS_DEGATS } = require("./degats-equipes");
-const { ajouterAuTableau, contientLeTableau, retirerDuTableau } = require("./tableau-resultats");
+const { FICHIER_DU_MOD, composerFichierDuMod, estFichierDuMod, finDesAjouts, inscrireAuxAjouts, inscritAuxAjouts, retirerDesAjouts, retirerDuTableau } = require("./tableau-resultats");
 
 /**
  * `partages` : ou le mod s'inscrit, et sous quel nom. `reglable` : opacite du fond. `redimensionnable` : taille.
@@ -218,23 +218,26 @@ const PARTAGES = {
     marquer: (texte) => `# draftelyx:origine ${sha1(texte)}\n${texte}`,
     marque: /^# draftelyx:origine ([0-9a-f]{40})\n/,
   },
-  // L'ecran des resultats : un seul gros fichier, dans l'ancien format (`tableau-resultats.js`).
+  // Ajouts a l'ancien format d'interface : la section `<mods>` que le jeu prevoit (`tableau-resultats.js`).
   resultats: {
-    chemin: "gui/unbound/markup.xml",
-    copie: "markup",
-    tailleMax: TAILLE_MAX_INTERFACE,
-    delaiMs: 90_000,
-    estValide: (texte) => ajouterAuTableau(texte) !== null,
-    ajouter: (texte) => ajouterAuTableau(texte),
-    retirer: (texte) => retirerDuTableau(texte),
-    contient: (texte) => contientLeTableau(texte),
+    chemin: "gui/uss_settings.xml",
+    copie: "uss_settings",
+    estValide: (texte) => finDesAjouts(texte) >= 0,
+    ajouter: (texte) => inscrireAuxAjouts(texte),
+    retirer: (texte) => retirerDesAjouts(texte),
+    contient: (texte) => inscritAuxAjouts(texte),
     marquer(texte) {
-      const fin = texte.lastIndexOf("</ui>");
-      return `${texte.slice(0, fin)}\t<!-- draftelyx:origine ${sha1(texte)} -->\n${texte.slice(fin)}`;
+      const fin = texte.lastIndexOf("</uss_settings.xml>");
+      return `${texte.slice(0, fin)}<!-- draftelyx:origine ${sha1(texte)} -->\n${texte.slice(fin)}`;
     },
-    marque: /\t<!-- draftelyx:origine ([0-9a-f]{40}) -->\n/,
+    marque: /<!-- draftelyx:origine ([0-9a-f]{40}) -->\n/,
   },
 };
+
+/** Le tableau officiel de la version du jeu : nous n'en gardons que cinq blocs (`composerFichierDuMod`). */
+const TABLEAU_OFFICIEL = { chemin: "gui/unbound/markup.xml", tailleMax: TAILLE_MAX_INTERFACE, delaiMs: 90_000, estValide: (texte) => composerFichierDuMod(texte) !== null };
+/** La 1.2.49 completait `gui/unbound/markup.xml`, que le jeu ne lit pas : cette marque dit qu'il vient de nous. */
+const ANCIEN_TABLEAU = { chemin: "gui/unbound/markup.xml", marque: /\t<!-- draftelyx:origine ([0-9a-f]{40}) -->\n/ };
 
 // ---- reglages ecrits dans nos fichiers --------------------------------
 
@@ -313,6 +316,29 @@ function chemins(client, id) {
   };
 }
 
+const EQUIPES = "degats-equipes";
+const fichierDuMod = (client) => path.join(client, "res_mods", ...FICHIER_DU_MOD.split("/"));
+
+/** Rend au jeu le `markup.xml` que la 1.2.49 avait complete pour rien ; celui d'un autre mod reste, sans nos colonnes. */
+function rendreAncienTableau(client, donnees, sauvegarder) {
+  const ancien = path.join(client, "res_mods", ...ANCIEN_TABLEAU.chemin.split("/"));
+  let presente;
+  try {
+    presente = lire(ancien, TAILLE_MAX_INTERFACE);
+  } catch {
+    return; // Ni fichier ni taille attendus : pas a nous.
+  }
+  const rendue = presente === null ? null : retirerDuTableau(presente);
+  if (rendue === presente) return;
+  if (estLOriginale(rendue, ANCIEN_TABLEAU.marque)) {
+    fs.rmSync(ancien);
+    effacerSiVide(path.dirname(ancien));
+  } else {
+    sauvegarder(donnees, presente, "markup");
+    ecrire(client, ancien, rendue, TAILLE_MAX_INTERFACE);
+  }
+}
+
 function creerMod(id) {
   const { version, partages, python, reglable, redimensionnable, donnees: fichierDeDonnees, fournisseur = "navires" } = MODS_BATAILLE[id];
   const inscriptions = Object.entries(partages).map(([nom, element]) => ({ partage: PARTAGES[nom], element }));
@@ -326,9 +352,11 @@ function creerMod(id) {
       const { affichage, programme, chargeur } = chemins(client, id);
       const present = lire(affichage);
       const inscrits = inscriptions.map(({ partage, element }) => partage.contient(lire(cheminDe(client, partage), partage.tailleMax) ?? "", element));
-      if (present === null && !inscrits.includes(true)) return "absent";
+      const tableau = id === EQUIPES ? lire(fichierDuMod(client)) : null;
+      if (present === null && tableau === null && !inscrits.includes(true)) return "absent";
       const aJour =
         !inscrits.includes(false) &&
+        (id !== EQUIPES || estFichierDuMod(tableau)) &&
         sansReglages(present) === sansReglages(texte(id, "unbound")) &&
         (!python || (lire(programme) === texte(id, "py") && lire(chargeur) !== null));
       return aJour ? "installe" : "a-remettre";
@@ -367,9 +395,18 @@ function creerMod(id) {
       if (suivante === null) return { ok: false, motif: "liste-inattendue" };
       if (presente !== suivante) listes.push({ liste, presente, suivante, copie: partage.copie, tailleMax: partage.tailleMax });
     }
+    // Nos colonnes partent du tableau officiel de la version installee ; sans lui, celles deja posees restent.
+    let tableau = null;
+    if (id === EQUIPES) {
+      const officiel = await telecharger(installation.version, undefined, TABLEAU_OFFICIEL);
+      tableau = officiel === null ? null : composerFichierDuMod(officiel);
+      if (tableau === null && !estFichierDuMod(lire(fichierDuMod(client)))) return { ok: false, motif: officiel === null ? "liste-officielle-indisponible" : "liste-inattendue" };
+    }
     for (const { presente, copie } of listes) if (presente !== null) sauvegarder(donnees, presente, copie);
+    if (id === EQUIPES) rendreAncienTableau(client, donnees, sauvegarder);
     // Les fichiers d'abord : la liste ne doit jamais nommer un affichage absent.
     ecrire(client, affichage, avecTaille(avecOpacite(texte(id, "unbound"), opacite), taille));
+    if (tableau !== null) ecrire(client, fichierDuMod(client), tableau);
     if (python) {
       ecrire(client, programme, texte(id, "py"));
       if (id === "pr-joueurs") ecrire(client, path.join(dossierPython, FICHIER_PR), SANS_PR);
@@ -404,6 +441,12 @@ function creerMod(id) {
         sauvegarder(donnees, presente, partage.copie);
         ecrire(client, liste, rendue, partage.tailleMax);
       }
+    }
+    if (id === EQUIPES) {
+      rendreAncienTableau(client, donnees, sauvegarder);
+      fs.rmSync(fichierDuMod(client), { force: true });
+      // `gui/unbound/mods`, puis `gui/unbound` : seulement s'ils sont vides.
+      if (effacerSiVide(path.dirname(fichierDuMod(client)))) effacerSiVide(path.dirname(path.dirname(fichierDuMod(client))));
     }
     if (lire(affichage) !== null) fs.rmSync(affichage);
     if (fournisseur === "garage") effacerImages(images);

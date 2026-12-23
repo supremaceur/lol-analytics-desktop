@@ -9,7 +9,7 @@ const { FICHIER_DEGATS, SANS_DEGATS, composer, creerGuetDegats } = require("../d
 const { source } = require("../mod-bataille");
 const { agir, resumerMods } = require("../mods");
 const { tousLesJoueurs } = require("../resultats");
-const { BLOCS, LARGEUR, ajouterAuTableau, contientLeTableau, retirerDuTableau } = require("../tableau-resultats");
+const { BLOCS, LARGEUR, ajouterAuTableau, composerFichierDuMod, contientLeTableau, estFichierDuMod, inscrireAuxAjouts, retirerDuTableau } = require("../tableau-resultats");
 const { CHARGEUR } = require("./faux-jeu");
 
 // Degats de tous les joueurs dans « Score de l'equipe » (demande du 23 decembre 2026).
@@ -114,43 +114,89 @@ test("tableau des equipes : un fichier qui n'a pas la forme attendue est refuse"
   assert.equal(ajouterAuTableau(OFFICIEL.replace('<marginTop value="-1px"/>', '<marginTop value="0px"/>')), null);
   assert.equal(ajouterAuTableau(OFFICIEL.replace("<ui>", '<ui>\n<block className="DraftelyxEquipesAutre"/>')), null);
   assert.equal(ajouterAuTableau(""), null);
+  assert.equal(composerFichierDuMod(OFFICIEL.replace("IDS_BY_KILLS", "IDS_AUTRE")), null);
+  // Sans section des mods, ou avec deux : la liste des ajouts est refusee.
+  assert.equal(inscrireAuxAjouts("<uss_settings.xml>\n</uss_settings.xml>\n"), null);
+  assert.equal(inscrireAuxAjouts("<mods>\n</mods>\n<mods>\n</mods>\n"), null);
 });
 
-test("degats des equipes : pose avec son programme, son depot et le tableau complete, puis plus aucun fichier", async () => {
+const AJOUTS = ["<uss_settings.xml>", "  <default>", "\t<xmlfile>../unbound/markup.xml</xmlfile>", "  </default>", "  <mods>", "    <!-- <xmlfile>../unbound/mods/exemple.xml</xmlfile> </mods> -->", "  </mods>", "</uss_settings.xml>", ""].join("\n");
+const officiels = { "gui/unbound/markup.xml": OFFICIEL, "gui/uss_settings.xml": AJOUTS };
+
+test("degats des equipes : pose avec son programme, son depot et son fichier d'ajouts, puis plus aucun fichier", async () => {
   const racine = dossierTemporaire("dfx-wows-equipes-");
   const resMods = path.join(racine, "bin", BUILD, "res_mods");
   fs.mkdirSync(resMods, { recursive: true });
   const installation = { racine, version: `15.11.0.0.${BUILD}` };
   const donnees = dossierTemporaire("dfx-wows-equipes-donnees-");
   const demandes = [];
-  const telecharger = async (version, _aller, partage) => (demandes.push(partage.chemin), OFFICIEL);
+  const telecharger = async (version, _aller, partage) => (demandes.push(partage.chemin), partage.estValide(officiels[partage.chemin]) ? officiels[partage.chemin] : null);
   const faire = (action) => agir({ id: ID, action, installations: [installation], donnees, journal: () => {}, ouvert: async () => false, telecharger });
   const etat = () => resumerMods([installation]).find((m) => m.id === ID).etats[0];
-  const tableau = path.join(resMods, "gui", "unbound", "markup.xml");
+  const ajouts = path.join(resMods, "gui", "uss_settings.xml");
+  const duMod = path.join(resMods, "gui", "unbound", "mods", "draftelyx_equipes.xml");
+  const ancien = path.join(resMods, "gui", "unbound", "markup.xml");
 
   assert.equal(etat(), "absent");
   assert.deepEqual(await faire("installer"), { ok: true });
   assert.equal(etat(), "installe");
-  assert.deepEqual(demandes, ["gui/unbound/markup.xml"]);
-  const pose = fs.readFileSync(tableau, "latin1");
-  assert.ok(contientLeTableau(pose));
-  assert.match(pose, /\t<!-- draftelyx:origine [0-9a-f]{40} -->\n/);
+  assert.deepEqual(demandes.sort(), ["gui/unbound/markup.xml", "gui/uss_settings.xml"]);
+  // Le jeu est dirige vers notre fichier par la section qu'il prevoit pour les mods, pas par un commentaire.
+  const inscrit = fs.readFileSync(ajouts, "latin1");
+  assert.match(inscrit, /-->\n\t<xmlfile>\.\.\/unbound\/mods\/draftelyx_equipes\.xml<\/xmlfile>\n  <\/mods>\n<!-- draftelyx:origine [0-9a-f]{40} -->\n<\/uss_settings\.xml>\n$/);
+  // Notre fichier : les cinq blocs du tableau avec nos colonnes, puis nos quatre blocs. Le gros fichier du jeu n'est pas pose.
+  const pose = fs.readFileSync(duMod, "latin1");
+  assert.equal(pose, composerFichierDuMod(OFFICIEL));
+  assert.ok(estFichierDuMod(pose) && !estFichierDuMod(OFFICIEL));
+  assert.deepEqual([...pose.matchAll(/^\t<block className="(\w+)">/gm)].map((m) => m[1]), [
+    "UIListTeamResult", "UIlistBaseLeft", "UIlistBaseRight", "SimpleUIListTeamResultRowRendererLeft", "SimpleUIListTeamResultRowRendererRight",
+    "DraftelyxEquipesTitresGauche", "DraftelyxEquipesTitresDroite", "DraftelyxEquipesLigneGauche", "DraftelyxEquipesLigneDroite",
+  ]);
+  assert.equal(pose.split("{_cle: player.dbId}").length, 3);
+  assert.ok(!fs.existsSync(ancien));
   const dossier = path.join(resMods, "PnFMods", "DraftelyxEquipes");
   assert.equal(fs.readFileSync(path.join(dossier, "Main.py"), "latin1"), fs.readFileSync(source(ID, "py"), "latin1").replaceAll("\r\n", "\n"));
   assert.equal(fs.readFileSync(path.join(dossier, FICHIER_DEGATS), "latin1"), SANS_DEGATS);
+  // Fichier d'ajouts abime : a remettre.
+  fs.writeFileSync(duMod, pose.slice(0, -40), "latin1");
+  assert.equal(etat(), "a-remettre");
 
-  // Le tableau d'un autre mod, deja en place : nos colonnes s'y ajoutent, et au retrait il reste tel qu'il etait.
   assert.deepEqual(await faire("retirer"), { ok: true });
   assert.equal(etat(), "absent");
   assert.deepEqual(fs.readdirSync(resMods), ["gui"]);
   assert.deepEqual(fs.readdirSync(path.join(resMods, "gui")), []);
-  const autre = OFFICIEL.replace("<ui>", "<ui>\n\t<!-- un autre mod -->");
-  fs.mkdirSync(path.dirname(tableau), { recursive: true });
-  fs.writeFileSync(tableau, autre, "latin1");
+
+  // Les ajouts d'un autre mod, deja en place : notre ligne s'y ajoute, et au retrait le fichier reste tel qu'il etait.
+  const autre = AJOUTS.replace("  </mods>", "\t<xmlfile>../unbound/mods/autre.xml</xmlfile>\n  </mods>");
+  fs.writeFileSync(ajouts, autre, "latin1");
   assert.deepEqual(await faire("installer"), { ok: true });
-  assert.equal(demandes.length, 1);
+  assert.equal(etat(), "installe");
+  assert.ok(fs.readFileSync(ajouts, "latin1").includes("autre.xml</xmlfile>\n\t<xmlfile>../unbound/mods/draftelyx_equipes.xml</xmlfile>\n  </mods>"));
   assert.deepEqual(await faire("retirer"), { ok: true });
-  assert.equal(fs.readFileSync(tableau, "latin1"), autre);
+  assert.equal(fs.readFileSync(ajouts, "latin1"), autre);
+});
+
+test("degats des equipes : le tableau complete par la 1.2.49, que le jeu ne lisait pas, est rendu au jeu", async () => {
+  const racine = dossierTemporaire("dfx-wows-equipes-ancien-");
+  const resMods = path.join(racine, "bin", BUILD, "res_mods");
+  const ancien = path.join(resMods, "gui", "unbound", "markup.xml");
+  fs.mkdirSync(path.dirname(ancien), { recursive: true });
+  const installation = { racine, version: `15.11.0.0.${BUILD}` };
+  const donnees = dossierTemporaire("dfx-wows-equipes-ancien-d-");
+  const telecharger = async (version, _aller, partage) => officiels[partage.chemin];
+  const faire = (action) => agir({ id: ID, action, installations: [installation], donnees, journal: () => {}, ouvert: async () => false, telecharger });
+  const sha1 = (texte) => require("node:crypto").createHash("sha1").update(texte, "latin1").digest("hex");
+  // Pose par la 1.2.49 : l'original marque de son empreinte, puis nos colonnes.
+  const marque = OFFICIEL.replace("</ui>", `\t<!-- draftelyx:origine ${sha1(OFFICIEL)} -->\n</ui>`);
+  fs.writeFileSync(ancien, ajouterAuTableau(marque), "latin1");
+  assert.deepEqual(await faire("installer"), { ok: true });
+  assert.ok(!fs.existsSync(ancien));
+  assert.deepEqual(fs.readdirSync(path.join(resMods, "gui", "unbound")), ["mods"]);
+  // Celui d'un autre mod, que nous avions complete : il reste, sans nos colonnes.
+  const autre = OFFICIEL.replace("<ui>", "<ui>\n\t<!-- un autre mod -->");
+  fs.writeFileSync(ancien, ajouterAuTableau(autre), "latin1");
+  assert.deepEqual(await faire("retirer"), { ok: true });
+  assert.equal(fs.readFileSync(ancien, "latin1"), autre);
 });
 
 test("degats des equipes : sans le fichier officiel de la version, rien n'est pose", async () => {
