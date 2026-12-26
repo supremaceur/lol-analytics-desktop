@@ -15,6 +15,7 @@ const { lireDrapeaux } = require("./wot/lancement");
 const { brancherWot, relayerAgent } = require("./wot/pont");
 const { lireDrapeauxWows, relayerGuetteur } = require("./wows/lancement");
 const { brancherWows } = require("./wows/pont");
+const { brancherF1m } = require("./f1m/pont");
 
 // =====================================================================
 // DEVELOPPEMENT SEULEMENT -- deux reglages par variable d'environnement
@@ -458,6 +459,8 @@ app.whenReady().then(() => {
     // Mods publies dans le depot de l'application : sans la session, donc sans cookie.
     allerMods: (adresse, options) => fetch(adresse, options),
   });
+  // F1 Manager 2024 : nos paks de mods, poses et retires jeu ferme.
+  if (gotLock) brancherF1m({ app, ipcMain, journal, estHoteAutorise });
 
   // ============================================================
   // MISE A JOUR -- notifier, ne pas imposer

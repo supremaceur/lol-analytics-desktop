@@ -246,4 +246,20 @@ contextBridge.exposeInMainWorld("rift", {
       return () => ipcRenderer.removeListener("rift:wows-changement", handler);
     },
   },
+
+  /**
+   * F1 Manager 2024 (chantier F1M, decembre 2026). Nos paks de mods,
+   * poses et retires dans le dossier des paks du jeu, jeu ferme. Ni
+   * chemin ni empreinte ne sont rendus.
+   */
+  f1m: {
+    /** Etat courant : jeu detecte, mods et leur etat. `null` si refuse. */
+    obtenir: () => ipcRenderer.invoke("rift:f1m-obtenir"),
+    mods: {
+      /** @param {string} id @returns {Promise<{ok: true, version: string, instantane: object} | {ok: false, motif: string}>} */
+      installer: (id) => ipcRenderer.invoke("rift:f1m-mods", { action: "installer", id }),
+      /** @param {string} id */
+      retirer: (id) => ipcRenderer.invoke("rift:f1m-mods", { action: "retirer", id }),
+    },
+  },
 });

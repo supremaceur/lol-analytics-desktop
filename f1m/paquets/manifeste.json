@@ -1,0 +1,120 @@
+{
+  "paquets": [
+    {
+      "id": "confidence",
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "nom": "zz_draftelyx_confidence_P.pak",
+          "octets": 347,
+          "sha256": "75e7144577253917f6da7312ef5e585b12fb728226a22b0938323751a6b555cd"
+        },
+        {
+          "nom": "zz_draftelyx_confidence_P.ucas",
+          "octets": 2461,
+          "sha256": "c02a252b5839a6ce90bbe47c79e2d4c1cdee79059a3f8ae24308eb8b7e396b87"
+        },
+        {
+          "nom": "zz_draftelyx_confidence_P.utoc",
+          "octets": 457,
+          "sha256": "59cfe3f1649eafee899e62d37af5eca52c48b2b858db1c9d40b970e8852ec9fc"
+        }
+      ]
+    },
+    {
+      "id": "dirtyair",
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "nom": "zz_draftelyx_dirtyair_P.pak",
+          "octets": 347,
+          "sha256": "75e7144577253917f6da7312ef5e585b12fb728226a22b0938323751a6b555cd"
+        },
+        {
+          "nom": "zz_draftelyx_dirtyair_P.ucas",
+          "octets": 468,
+          "sha256": "dc8de67297d929d84e16fbd5afbebdfede914058f64bd91f4e048f024242a091"
+        },
+        {
+          "nom": "zz_draftelyx_dirtyair_P.utoc",
+          "octets": 519,
+          "sha256": "4f2f0b4ee56ef505873347aea5e38b4d6a227bc0527c3002afa5dbc3cf51b19f"
+        }
+      ]
+    },
+    {
+      "id": "drs",
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "nom": "zz_draftelyx_drs_P.pak",
+          "octets": 347,
+          "sha256": "75e7144577253917f6da7312ef5e585b12fb728226a22b0938323751a6b555cd"
+        },
+        {
+          "nom": "zz_draftelyx_drs_P.ucas",
+          "octets": 446,
+          "sha256": "e22373cc1182a11521a64ccd59401883e5d776b6214aa4b53f14853aec29b149"
+        },
+        {
+          "nom": "zz_draftelyx_drs_P.utoc",
+          "octets": 457,
+          "sha256": "e943929bbc7622cb035ff21c8fff5b8624bbccdb843034799b7ff4ef3277a504"
+        }
+      ]
+    },
+    {
+      "id": "hud",
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "nom": "zz_draftelyx_hud_P.pak",
+          "octets": 60133,
+          "sha256": "ceb1ec41d39974add9491c71fa817ff072d52dbcd4c32198ea7085d8c514a438"
+        }
+      ]
+    },
+    {
+      "id": "overtake",
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "nom": "zz_draftelyx_overtake_P.pak",
+          "octets": 347,
+          "sha256": "75e7144577253917f6da7312ef5e585b12fb728226a22b0938323751a6b555cd"
+        },
+        {
+          "nom": "zz_draftelyx_overtake_P.ucas",
+          "octets": 495,
+          "sha256": "20cb9dec71bfc81fde9a9607333b91295c25e2a4b6a6baf553b3bc5aa315bcc3"
+        },
+        {
+          "nom": "zz_draftelyx_overtake_P.utoc",
+          "octets": 468,
+          "sha256": "7e81f42d723e0b056039701f8183a8ee5a924a95f24c8f8daf2902a21a728800"
+        }
+      ]
+    },
+    {
+      "id": "tyres",
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "nom": "zz_draftelyx_tyres_P.pak",
+          "octets": 347,
+          "sha256": "75e7144577253917f6da7312ef5e585b12fb728226a22b0938323751a6b555cd"
+        },
+        {
+          "nom": "zz_draftelyx_tyres_P.ucas",
+          "octets": 1183,
+          "sha256": "1b12245fd3bcf43c2645444d5b02ff20b00f9452191352b1526452c08e7f42e9"
+        },
+        {
+          "nom": "zz_draftelyx_tyres_P.utoc",
+          "octets": 481,
+          "sha256": "7b33b53d5a3e3620b012780bf756b3988c20ca0c47c9fc0da4500faf1e8c8e0c"
+        }
+      ]
+    }
+  ]
+}
