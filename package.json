@@ -1,7 +1,7 @@
 {
   "name": "draftelyx-desktop",
   "productName": "DRAFTELYX",
-  "version": "1.2.52",
+  "version": "1.2.53",
   "description": "Desktop wrapper for the DRAFTELYX LoL analytics web app.",
   "main": "main.js",
   "author": "supremaceur",
@@ -32,10 +32,12 @@
       "build/icon.png",
       "maj.js",
       "maj-etat.js",
-      "wot/*.js", "wot/paquets/*",
+      "wot/*.js",
+      "wot/paquets/*",
       "wows/*.js",
       "f1m/*.js",
-      "f1m/paquets/*", "wows/mod/*"
+      "f1m/paquets/*",
+      "wows/mod/*"
     ],
     "directories": {
       "output": "dist"
