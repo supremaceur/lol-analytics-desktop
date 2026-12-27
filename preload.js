@@ -267,5 +267,16 @@ contextBridge.exposeInMainWorld("rift", {
       /** @param {string} id */
       retirer: (id) => ipcRenderer.invoke("rift:f1m-mods", { action: "retirer", id }),
     },
+    /**
+     * Race Engineer vocal (projet Python du poste) : etat et pilotage.
+     * Exposes a partir de la version 1.2.55.
+     */
+    vocal: {
+      obtenir: () => ipcRenderer.invoke("rift:f1m-vocal-obtenir"),
+      /** @param {string} chemin dossier du projet, saisi par l'utilisateur */
+      regler: (chemin) => ipcRenderer.invoke("rift:f1m-vocal", { action: "regler", chemin }),
+      lancer: () => ipcRenderer.invoke("rift:f1m-vocal", { action: "lancer" }),
+      arreter: () => ipcRenderer.invoke("rift:f1m-vocal", { action: "arreter" }),
+    },
   },
 });

@@ -2,18 +2,21 @@
 // DRAFTELYX — F1 Manager 2024 : branchement dans l'application
 // =====================================================================
 //
-// Trois canaux : l'etat (installation detectee, mods et leur etat),
-// l'action sur un mod (poser, retirer) et la lecture de la derniere
-// sauvegarde carriere (editeur, phase 1 — lecture seule). Chaque appel
-// de la page est verifie : emetteur d'abord, contenu ensuite. La page
-// ne recoit ni chemin, ni empreinte — l'etat du jeu, les mods et les
-// donnees de la sauvegarde, rien d'autre. L'ecriture refuse quand le
-// jeu tourne (`f1m/mods.js`).
+// Cinq canaux : l'etat (installation detectee, mods et leur etat),
+// l'action sur un mod (poser, retirer), la lecture de la derniere
+// sauvegarde carriere (editeur, phase 1 — lecture seule), et le
+// pilotage du Race Engineer vocal (etat + lancer/arreter/regler).
+// Chaque appel de la page est verifie : emetteur d'abord, contenu
+// ensuite. La page ne recoit ni chemin, ni empreinte, ni pid — l'etat
+// du jeu, les mods, les donnees de la sauvegarde et le journal du
+// vocal, rien d'autre. L'ecriture refuse quand le jeu tourne
+// (`f1m/mods.js`).
 
 const { origineAutorisee } = require("../wot/decisions");
 const { installationsF1m } = require("./installation");
 const { agir, estUnMod, resumerMods } = require("./mods");
 const { lireSauvegarde } = require("./sauvegarde");
+const { creerPiloteVocal } = require("./vocal");
 
 /**
  * @param {object} contexte
@@ -40,6 +43,28 @@ function brancherF1m({ app, ipcMain, journal, estHoteAutorise, installations = i
   ipcMain.handle("rift:f1m-obtenir", (evenement) => {
     if (!autorise(evenement)) return null;
     return photographier();
+  });
+
+  // Pilotage du Race Engineer vocal (projet Python du poste).
+  const vocal = creerPiloteVocal({ dossierDonnees: app.getPath("userData"), journal });
+  app.on("will-quit", () => {
+    vocal.arreter();
+  });
+
+  ipcMain.handle("rift:f1m-vocal-obtenir", (evenement) => {
+    if (!autorise(evenement)) return null;
+    return vocal.photographier();
+  });
+
+  ipcMain.handle("rift:f1m-vocal", (evenement, demande) => {
+    if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    const action = demande?.action;
+    let resultat;
+    if (action === "regler") resultat = vocal.regler(demande?.chemin);
+    else if (action === "lancer") resultat = vocal.lancer();
+    else if (action === "arreter") resultat = vocal.arreter();
+    else resultat = { ok: false, motif: "valeur-invalide" };
+    return { ...resultat, instantane: vocal.photographier() };
   });
 
   ipcMain.handle("rift:f1m-sauvegarde", async (evenement) => {
