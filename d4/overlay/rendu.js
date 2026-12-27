@@ -63,7 +63,7 @@
     // --- barre de prise et commandes ---
     const barre = element("header", "barre");
     barre.append(
-      element("h1", null, saison ? `Diablo 4 — saison ${saison.saison.numero}` : "Diablo 4")
+      element("h1", null, saison ? `Diablo 4 — S${saison.saison.numero}` : "Diablo 4")
     );
     const commandes = element("div", "commandes");
 

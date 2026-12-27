@@ -56,7 +56,7 @@ body.verrouille {
 }
 
 .barre h1 {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--braise);
   flex: 1;
@@ -96,7 +96,7 @@ button:hover {
 }
 
 input[type="range"] {
-  width: 72px;
+  width: 54px;
   accent-color: var(--braise);
 }
 
@@ -108,6 +108,7 @@ select {
   padding: 2px 6px;
   font: inherit;
   font-size: 12px;
+  max-width: 92px; /* « Nécromancien » tronqué fermé, lisible ouvert */
 }
 
 /* ---- contenu ---- */
