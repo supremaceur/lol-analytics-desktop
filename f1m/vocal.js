@@ -167,6 +167,61 @@ function creerPiloteVocal({ dossierDonnees, journal, lancerProcessus = spawn }) 
     });
   }
 
+  /** Comme executer, mais capture la sortie au lieu de la relayer. */
+  function executerCapture(commande, args) {
+    return new Promise((resoudre) => {
+      let enfant;
+      let texte = "";
+      try {
+        enfant = lancerProcessus(commande, args, {
+          windowsHide: true,
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+      } catch {
+        return resoudre({ code: -1, texte });
+      }
+      const garder = (morceau) => {
+        texte += String(morceau);
+      };
+      enfant.stdout?.on("data", garder);
+      enfant.stderr?.on("data", garder);
+      enfant.on("error", () => resoudre({ code: -1, texte }));
+      enfant.on("exit", (code) => resoudre({ code: code ?? -1, texte }));
+    });
+  }
+
+  /**
+   * Un Python 3.10-3.13 du poste : la pile vocale (onnxruntime,
+   * ctranslate2) n'a pas de roues pour plus recent — un 3.15 du PATH a
+   * fait echouer pip chez le proprietaire (27/12/2026). Le lanceur `py`
+   * est interroge version par version, puis `python` en dernier recours,
+   * verifie. Rend {commande, prefixe} ou null.
+   */
+  async function trouverPython() {
+    const candidats = [
+      ["py", ["-3.12"]],
+      ["py", ["-3.13"]],
+      ["py", ["-3.11"]],
+      ["py", ["-3.10"]],
+      ["python", []],
+    ];
+    let vuUnPython = false;
+    for (const [commande, prefixe] of candidats) {
+      const r = await executerCapture(commande, [...prefixe, "--version"]);
+      if (r.code !== 0) continue;
+      const version = /Python (\d+)\.(\d+)/.exec(r.texte);
+      if (!version) continue;
+      vuUnPython = true;
+      const mineure = Number(version[2]);
+      if (Number(version[1]) === 3 && mineure >= 10 && mineure <= 13) {
+        pousser(`Python retenu : ${r.texte.trim()} (${[commande, ...prefixe].join(" ")})`);
+        return { commande, prefixe };
+      }
+      pousser(`${r.texte.trim()} ignore (il faut 3.10-3.13).`);
+    }
+    return { absent: !vuUnPython };
+  }
+
   async function travailInstallation() {
     const dossierVocal = path.join(dossierDonnees, "f1m-vocal");
     const projet = path.join(dossierVocal, "projet");
@@ -180,10 +235,15 @@ function creerPiloteVocal({ dossierDonnees, journal, lancerProcessus = spawn }) 
       if (!estLeProjet(projet)) throw new Error("depliage");
 
       installation = { etape: "venv" };
-      pousser("[2/3] Environnement Python (.venv)... Python 3.10+ requis sur le poste.");
-      if ((await executer("python", ["-m", "venv", path.join(projet, ".venv")])) !== 0) {
-        throw new Error("python-introuvable");
+      pousser("[2/3] Environnement Python (.venv)... Python 3.10-3.13 requis sur le poste.");
+      const trouve = await trouverPython();
+      if (!trouve.commande) {
+        throw new Error(trouve.absent ? "python-introuvable" : "python-version");
       }
+      const codeVenv = await executer(trouve.commande, [
+        ...trouve.prefixe, "-m", "venv", path.join(projet, ".venv"),
+      ]);
+      if (codeVenv !== 0) throw new Error("python-introuvable");
 
       installation = { etape: "dependances" };
       pousser("[3/3] Dependances (faster-whisper, onnxruntime...) : quelques minutes.");
@@ -200,7 +260,9 @@ function creerPiloteVocal({ dossierDonnees, journal, lancerProcessus = spawn }) 
       journal("[f1m-vocal] projet installe");
       installation = null;
     } catch (erreur) {
-      const motif = erreur?.message === "python-introuvable" ? "python-introuvable" : "installation-echouee";
+      const motif = ["python-introuvable", "python-version"].includes(erreur?.message)
+        ? erreur.message
+        : "installation-echouee";
       pousser("Echec de l'installation.");
       journal(`[f1m-vocal] installation echouee (${motif})`);
       installation = { etape: "echec", motif };

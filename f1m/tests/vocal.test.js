@@ -131,15 +131,32 @@ test("lancer passe par le Python du .venv quand il existe", () => {
 
 const estTar = (commande) => commande === "tar" || commande.endsWith("tar.exe");
 
-/** Faux lanceur : `tar` déplie réellement (bsdtar Windows), le reste réussit. */
-function lanceurInstallation(commandes) {
+/** Un faux processus qui écrit `texte` puis finit avec `code`. */
+function enfantQuiRepond(texte, code = 0) {
+  const enfant = fauxEnfant();
+  setImmediate(() => {
+    if (texte) enfant.stdout.emit("data", texte);
+    enfant.emit("exit", code);
+  });
+  return enfant;
+}
+
+/**
+ * Faux lanceur : `tar` déplie réellement (bsdtar Windows), `--version`
+ * répond selon `versions` (null = commande absente), le reste réussit.
+ */
+function lanceurInstallation(commandes, versions = { "py -3.12": "Python 3.12.10" }) {
   const { spawn } = require("node:child_process");
   return (commande, args, options) => {
     commandes.push([commande, ...args]);
     if (estTar(commande)) return spawn(commande, args, options);
-    const enfant = fauxEnfant();
-    setImmediate(() => enfant.emit("exit", 0));
-    return enfant;
+    if (args.includes("--version")) {
+      const cle = [commande, ...args.slice(0, -1)].join(" ");
+      const version = versions[cle];
+      if (!version) throw new Error("ENOENT");
+      return enfantQuiRepond(version);
+    }
+    return enfantQuiRepond("");
   };
 }
 
@@ -164,10 +181,11 @@ test("installer déplie le paquet embarqué, prépare le .venv et règle le chem
   assert.equal(photo.installation, null);
   assert.equal(photo.projet, "present");
   assert.equal(photo.nomProjet, "projet");
-  // venv puis pip, dans le .venv du projet déplié.
-  assert.equal(commandes[1][2], "venv");
-  assert.ok(commandes[2][0].endsWith(path.join(".venv", "Scripts", "python.exe")));
-  assert.ok(commandes[2].join(" ").includes("requirements.txt"));
+  // Le venv est créé par le Python retenu (py -3.12), pip dans le .venv.
+  const venv = commandes.find((c) => c.includes("venv"));
+  assert.deepEqual(venv.slice(0, 2), ["py", "-3.12"]);
+  const pip = commandes.find((c) => c.join(" ").includes("requirements.txt"));
+  assert.ok(pip[0].endsWith(path.join(".venv", "Scripts", "python.exe")));
 });
 
 test("installer sans Python : échec propre, réessai permis", async () => {
@@ -179,4 +197,11 @@ test("installer sans Python : échec propre, réessai permis", async () => {
   const photo = await attendreInstallation(p);
   assert.deepEqual(photo.installation, { etape: "echec", motif: "python-introuvable" });
   assert.equal(p.installer().ok, true); // l'échec n'enferme pas
+});
+
+test("installer avec un Python trop récent seulement : motif python-version", async () => {
+  const p = pilote(null, lanceurInstallation([], { python: "Python 3.15.0" }));
+  assert.deepEqual(p.installer(), { ok: true });
+  const photo = await attendreInstallation(p);
+  assert.deepEqual(photo.installation, { etape: "echec", motif: "python-version" });
 });
