@@ -2,11 +2,13 @@
 // DRAFTELYX — F1 Manager 2024 : branchement dans l'application
 // =====================================================================
 //
-// Six canaux : l'etat (installation detectee, mods et leur etat),
+// Sept canaux : l'etat (installation detectee, mods et leur etat),
 // l'action sur un mod (poser, retirer), la lecture de la derniere
 // sauvegarde carriere (editeur), son ecriture (phase 2 : copie de
-// secours obligatoire, refus jeu ouvert), et le pilotage du Race
-// Engineer vocal (etat + lancer/arreter/regler). Chaque appel de la
+// secours obligatoire, refus jeu ouvert), le pilotage du Race
+// Engineer vocal (etat + lancer/arreter/regler), et l'analyse du
+// dossier Paks complet (mods tiers compris, quarantaine reversible,
+// 1.2.59+). Chaque appel de la
 // page est verifie : emetteur d'abord, contenu ensuite. La page ne
 // recoit ni chemin, ni empreinte, ni pid — l'etat du jeu, les mods,
 // les donnees de la sauvegarde et le journal du vocal, rien d'autre.
@@ -17,6 +19,7 @@ const path = require("node:path");
 const { origineAutorisee } = require("../wot/decisions");
 const { installationsF1m } = require("./installation");
 const { agir, estUnMod, resumerMods } = require("./mods");
+const { analyserPaks, bougerPak } = require("./paks");
 const { ecrireSauvegarde, lireSauvegarde } = require("./sauvegarde");
 const { creerPiloteVocal } = require("./vocal");
 
@@ -92,6 +95,29 @@ function brancherF1m({ app, ipcMain, journal, estHoteAutorise, installations = i
     } catch {
       return { ok: false, motif: "sauvegarde-illisible" };
     }
+  });
+
+  // Analyse du dossier des paks (tous mods confondus) et quarantaine
+  // reversible des mods tiers. Vanilla et Draftelyx sont proteges.
+  ipcMain.handle("rift:f1m-paks", async (evenement, demande) => {
+    if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    const dossierQuarantaine = path.join(app.getPath("userData"), "f1m-paks-retires");
+    const action = demande?.action;
+    if (action === "analyser") {
+      return analyserPaks({ installations: installations(), dossierQuarantaine });
+    }
+    if (action === "retirer" || action === "restaurer") {
+      const resultat = await bougerPak({
+        action,
+        nom: demande?.nom,
+        installations: installations(),
+        dossierQuarantaine,
+        ...(jeuOuvert ? { ouvert: jeuOuvert } : {}),
+      });
+      if (resultat.ok) journal(`[f1m-paks] ${action} ${demande.nom} (${resultat.deplaces.length} fichiers)`);
+      return { ...resultat, instantane: analyserPaks({ installations: installations(), dossierQuarantaine }) };
+    }
+    return { ok: false, motif: "valeur-invalide" };
   });
 
   ipcMain.handle("rift:f1m-mods", async (evenement, demande) => {

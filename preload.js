@@ -287,5 +287,16 @@ contextBridge.exposeInMainWorld("rift", {
       /** Deplie le projet embarque et prepare son .venv (1.2.56+). */
       installer: () => ipcRenderer.invoke("rift:f1m-vocal", { action: "installer" }),
     },
+    /**
+     * Analyse du dossier Content\Paks complet : fichiers du jeu, mods
+     * Draftelyx et mods tiers, avec quarantaine reversible des mods
+     * tiers. Exposee a partir de la version 1.2.59.
+     */
+    paks: {
+      analyser: () => ipcRenderer.invoke("rift:f1m-paks", { action: "analyser" }),
+      /** @param {string} nom nom de base du mod tiers (sans extension) */
+      retirer: (nom) => ipcRenderer.invoke("rift:f1m-paks", { action: "retirer", nom }),
+      restaurer: (nom) => ipcRenderer.invoke("rift:f1m-paks", { action: "restaurer", nom }),
+    },
   },
 });
