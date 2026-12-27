@@ -284,6 +284,8 @@ contextBridge.exposeInMainWorld("rift", {
       regler: (chemin) => ipcRenderer.invoke("rift:f1m-vocal", { action: "regler", chemin }),
       lancer: () => ipcRenderer.invoke("rift:f1m-vocal", { action: "lancer" }),
       arreter: () => ipcRenderer.invoke("rift:f1m-vocal", { action: "arreter" }),
+      /** Deplie le projet embarque et prepare son .venv (1.2.56+). */
+      installer: () => ipcRenderer.invoke("rift:f1m-vocal", { action: "installer" }),
     },
   },
 });

@@ -110,3 +110,73 @@ test("python introuvable : motif clair, rien ne reste lancé", () => {
   assert.deepEqual(p.lancer(), { ok: false, motif: "python-introuvable" });
   assert.equal(p.photographier().etat, "arrete");
 });
+
+test("lancer passe par le Python du .venv quand il existe", () => {
+  const projet = fauxProjet();
+  const venv = path.join(projet, ".venv", "Scripts");
+  fs.mkdirSync(venv, { recursive: true });
+  fs.writeFileSync(path.join(venv, "python.exe"), "");
+  const commandes = [];
+  const p = pilote(projet, (commande) => {
+    commandes.push(commande);
+    return fauxEnfant();
+  });
+  assert.deepEqual(p.lancer(), { ok: true });
+  assert.equal(commandes[0], path.join(venv, "python.exe"));
+});
+
+// ---------------------------------------------------------------------
+// Installation du projet embarqué
+// ---------------------------------------------------------------------
+
+const estTar = (commande) => commande === "tar" || commande.endsWith("tar.exe");
+
+/** Faux lanceur : `tar` déplie réellement (bsdtar Windows), le reste réussit. */
+function lanceurInstallation(commandes) {
+  const { spawn } = require("node:child_process");
+  return (commande, args, options) => {
+    commandes.push([commande, ...args]);
+    if (estTar(commande)) return spawn(commande, args, options);
+    const enfant = fauxEnfant();
+    setImmediate(() => enfant.emit("exit", 0));
+    return enfant;
+  };
+}
+
+async function attendreInstallation(p) {
+  for (let i = 0; i < 200; i++) {
+    const photo = p.photographier();
+    if (!photo.installation || photo.installation.etape === "echec") return photo;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error("installation sans fin");
+}
+
+test("installer déplie le paquet embarqué, prépare le .venv et règle le chemin", async () => {
+  const commandes = [];
+  const p = pilote(null, lanceurInstallation(commandes));
+  assert.equal(p.photographier().installable, true);
+
+  assert.deepEqual(p.installer(), { ok: true });
+  assert.deepEqual(p.installer(), { ok: false, motif: "installation-en-cours" });
+  const photo = await attendreInstallation(p);
+
+  assert.equal(photo.installation, null);
+  assert.equal(photo.projet, "present");
+  assert.equal(photo.nomProjet, "projet");
+  // venv puis pip, dans le .venv du projet déplié.
+  assert.equal(commandes[1][2], "venv");
+  assert.ok(commandes[2][0].endsWith(path.join(".venv", "Scripts", "python.exe")));
+  assert.ok(commandes[2].join(" ").includes("requirements.txt"));
+});
+
+test("installer sans Python : échec propre, réessai permis", async () => {
+  const p = pilote(null, (commande, args, options) => {
+    if (estTar(commande)) return require("node:child_process").spawn(commande, args, options);
+    throw new Error("ENOENT"); // pas de python sur le poste
+  });
+  assert.deepEqual(p.installer(), { ok: true });
+  const photo = await attendreInstallation(p);
+  assert.deepEqual(photo.installation, { etape: "echec", motif: "python-introuvable" });
+  assert.equal(p.installer().ok, true); // l'échec n'enferme pas
+});

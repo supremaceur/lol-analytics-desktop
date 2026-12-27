@@ -2,17 +2,21 @@
 // DRAFTELYX — F1 Manager 2024 : pilotage du Race Engineer vocal
 // =====================================================================
 //
-// Le controle vocal est le projet Python « Race Engineer » installe sur
-// le poste (decision du proprietaire du 27/12/2026 : l'application le
-// PILOTE, elle ne l'embarque pas). Ici : retenir ou est le projet
-// (fichier JSON du dossier de donnees, ecriture atomique), le lancer
-// (`python -u -m race_engineer`), l'arreter, et relayer son etat — la
-// sortie console et le journal de session (logs/session_*.log) que le
-// projet ecrit lui-meme.
+// Le controle vocal est le projet Python « Race Engineer » que
+// l'application PILOTE (decision du 27/12/2026) et, depuis la 1.2.56,
+// INSTALLE : le zip du projet est embarque (f1m/paquets), deplie dans le
+// dossier de donnees, puis un environnement Python (.venv) est cree et
+// les dependances posees — il faut Python 3.10+ sur le poste. Ici :
+// retenir ou est le projet (fichier JSON, ecriture atomique), le lancer
+// (`python -u -m race_engineer`, via le .venv quand il existe),
+// l'arreter, et relayer son etat — la sortie console et le journal de
+// session (logs/session_*.log) que le projet ecrit lui-meme.
 //
 // La page ne recoit NI chemin NI pid : l'etat, le nom du dossier du
 // projet, les dernieres lignes. Le chemin n'entre que par l'utilisateur
-// (champ de la page), est verifie ici, et reste dans le fichier local.
+// (champ de la page) ou par l'installation, et reste dans le fichier
+// local. Le zip est copie hors asar avant `tar` (un processus externe ne
+// lit pas dans l'archive de l'application).
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -21,6 +25,33 @@ const { ecrireJson, lireJsonDetaille } = require("../wot/fichier-json");
 
 const FICHIER_REGLAGES = "f1m-vocal.json";
 const LIGNES_MAX = 30;
+/** Le projet embarque dans l'application, pret a etre deplie. */
+const PAQUET_PROJET = path.join(__dirname, "paquets", "race-engineer.zip");
+
+/**
+ * Le bsdtar de Windows (System32), qui ouvre les .zip et accepte les
+ * chemins C:\ — un `tar` du PATH (GNU tar de Git) y lirait un hote reseau.
+ */
+function cheminTar() {
+  const systeme = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+  try {
+    if (fs.statSync(systeme).isFile()) return systeme;
+  } catch {
+    // Windows sans bsdtar (anterieur a 10 1803) : tenter le PATH
+  }
+  return "tar";
+}
+
+/** Le Python du projet : son .venv quand il existe, sinon celui du poste. */
+function pythonDu(projet) {
+  const venv = path.join(projet, ".venv", "Scripts", "python.exe");
+  try {
+    if (fs.statSync(venv).isFile()) return venv;
+  } catch {
+    // pas de .venv : projet pointe a la main sur un poste de dev
+  }
+  return "python";
+}
 
 /** Un dossier est le projet s'il porte le module et sa configuration. */
 function estLeProjet(dossier) {
@@ -85,6 +116,8 @@ function creerPiloteVocal({ dossierDonnees, journal, lancerProcessus = spawn }) 
   let depuis = null;
   let sortie = [];
   let finMotif = null;
+  /** null, {etape: "depliage"|"venv"|"dependances"} ou {etape:"echec", motif}. */
+  let installation = null;
 
   function cheminProjet() {
     const lu = lireJsonDetaille(cheminReglages);
@@ -108,9 +141,84 @@ function creerPiloteVocal({ dossierDonnees, journal, lancerProcessus = spawn }) 
       etat: processus ? "lance" : "arrete",
       depuis,
       finMotif,
+      installation,
+      installable: fs.existsSync(PAQUET_PROJET),
       sortie: [...sortie],
       journal: projet && processus ? lireJournal(projet) : [],
     };
+  }
+
+  /** Lance une commande et relaie sa sortie ; resout avec le code de fin. */
+  function executer(commande, args) {
+    return new Promise((resoudre) => {
+      let enfant;
+      try {
+        enfant = lancerProcessus(commande, args, {
+          windowsHide: true,
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+      } catch {
+        return resoudre(-1);
+      }
+      enfant.stdout?.on("data", pousser);
+      enfant.stderr?.on("data", pousser);
+      enfant.on("error", () => resoudre(-1));
+      enfant.on("exit", (code) => resoudre(code ?? -1));
+    });
+  }
+
+  async function travailInstallation() {
+    const dossierVocal = path.join(dossierDonnees, "f1m-vocal");
+    const projet = path.join(dossierVocal, "projet");
+    const zipReel = path.join(dossierVocal, "race-engineer.zip");
+    try {
+      fs.rmSync(projet, { recursive: true, force: true });
+      fs.mkdirSync(projet, { recursive: true });
+      fs.copyFileSync(PAQUET_PROJET, zipReel);
+      pousser("[1/3] Depliage du projet...");
+      if ((await executer(cheminTar(), ["-xf", zipReel, "-C", projet])) !== 0) throw new Error("depliage");
+      if (!estLeProjet(projet)) throw new Error("depliage");
+
+      installation = { etape: "venv" };
+      pousser("[2/3] Environnement Python (.venv)... Python 3.10+ requis sur le poste.");
+      if ((await executer("python", ["-m", "venv", path.join(projet, ".venv")])) !== 0) {
+        throw new Error("python-introuvable");
+      }
+
+      installation = { etape: "dependances" };
+      pousser("[3/3] Dependances (faster-whisper, onnxruntime...) : quelques minutes.");
+      const python = path.join(projet, ".venv", "Scripts", "python.exe");
+      const codePip = await executer(python, [
+        "-m", "pip", "install", "--no-input", "--disable-pip-version-check",
+        "-r", path.join(projet, "requirements.txt"),
+      ]);
+      if (codePip !== 0) throw new Error("dependances");
+
+      const regle = regler(projet);
+      if (!regle.ok) throw new Error("reglage");
+      pousser("Installation terminee. Tu peux lancer le Race Engineer.");
+      journal("[f1m-vocal] projet installe");
+      installation = null;
+    } catch (erreur) {
+      const motif = erreur?.message === "python-introuvable" ? "python-introuvable" : "installation-echouee";
+      pousser("Echec de l'installation.");
+      journal(`[f1m-vocal] installation echouee (${motif})`);
+      installation = { etape: "echec", motif };
+    } finally {
+      fs.rmSync(zipReel, { force: true });
+    }
+  }
+
+  /** Deplie le projet embarque et prepare son environnement, en tache de fond. */
+  function installer() {
+    if (processus) return { ok: false, motif: "deja-lance" };
+    if (installation && installation.etape !== "echec") return { ok: false, motif: "installation-en-cours" };
+    if (!fs.existsSync(PAQUET_PROJET)) return { ok: false, motif: "paquet-absent" };
+    installation = { etape: "depliage" };
+    sortie = [];
+    finMotif = null;
+    travailInstallation();
+    return { ok: true };
   }
 
   function regler(chemin) {
@@ -129,11 +237,12 @@ function creerPiloteVocal({ dossierDonnees, journal, lancerProcessus = spawn }) 
 
   function lancer() {
     if (processus) return { ok: false, motif: "deja-lance" };
+    if (installation && installation.etape !== "echec") return { ok: false, motif: "installation-en-cours" };
     const projet = cheminProjet();
     if (!projet || !estLeProjet(projet)) return { ok: false, motif: "projet-introuvable" };
     let enfant;
     try {
-      enfant = lancerProcessus("python", ["-u", "-m", "race_engineer"], {
+      enfant = lancerProcessus(pythonDu(projet), ["-u", "-m", "race_engineer"], {
         cwd: projet,
         windowsHide: true,
         stdio: ["ignore", "pipe", "pipe"],
@@ -177,7 +286,7 @@ function creerPiloteVocal({ dossierDonnees, journal, lancerProcessus = spawn }) 
     return { ok: true };
   }
 
-  return { photographier, regler, lancer, arreter };
+  return { photographier, regler, lancer, arreter, installer };
 }
 
-module.exports = { creerPiloteVocal, estLeProjet, lireJournal };
+module.exports = { creerPiloteVocal, estLeProjet, lireJournal, pythonDu, PAQUET_PROJET };

@@ -65,6 +65,7 @@ function brancherF1m({ app, ipcMain, journal, estHoteAutorise, installations = i
     if (action === "regler") resultat = vocal.regler(demande?.chemin);
     else if (action === "lancer") resultat = vocal.lancer();
     else if (action === "arreter") resultat = vocal.arreter();
+    else if (action === "installer") resultat = vocal.installer();
     else resultat = { ok: false, motif: "valeur-invalide" };
     return { ...resultat, instantane: vocal.photographier() };
   });
