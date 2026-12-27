@@ -1,0 +1,258 @@
+{
+  "format": 1,
+  "jeu": "diablo4",
+  "versionDonnees": 1,
+  "saison": {
+    "numero": 16,
+    "nom": "Stratagème de Tyraël",
+    "debut": "2026-12-01",
+    "courante": true,
+    "reduite": true
+  },
+  "classes": [
+    { "id": "barbare", "nom": "Barbare", "nomEn": "Barbarian" },
+    { "id": "druide", "nom": "Druide", "nomEn": "Druid" },
+    { "id": "necromancien", "nom": "Nécromancien", "nomEn": "Necromancer" },
+    { "id": "voleur", "nom": "Voleur", "nomEn": "Rogue" },
+    { "id": "sorciere", "nom": "Sorcière", "nomEn": "Sorcerer" },
+    { "id": "sacresprit", "nom": "Sacresprit", "nomEn": "Spiritborn" },
+    { "id": "paladin", "nom": "Paladin", "nomEn": "Paladin" },
+    { "id": "demoniste", "nom": "Démoniste", "nomEn": "Warlock" }
+  ],
+  "competences": [
+    { "id": "barbare-tourbillon", "classe": "barbare", "nom": "Tourbillon", "nomEn": "Whirlwind" },
+    { "id": "barbare-dechirure", "classe": "barbare", "nom": "Déchirure", "nomEn": "Rend" },
+    { "id": "druide-pietinement", "classe": "druide", "nom": "Piétinement", "nomEn": "Trample" },
+    { "id": "druide-laceration", "classe": "druide", "nom": "Lacération", "nomEn": "Lacerate" },
+    { "id": "necromancien-esprit-d-os", "classe": "necromancien", "nom": "Esprit d'os", "nomEn": "Bone Spirit" },
+    { "id": "necromancien-golem", "classe": "necromancien", "nom": "Golem", "nomEn": "Golem" },
+    { "id": "voleur-rafale", "classe": "voleur", "nom": "Rafale", "nomEn": "Flurry" },
+    { "id": "voleur-danse-des-poignards", "classe": "voleur", "nom": "Danse des poignards", "nomEn": "Dance of Knives" },
+    { "id": "sorciere-sphere-foudroyante", "classe": "sorciere", "nom": "Sphère foudroyante", "nomEn": "Ball Lightning" },
+    { "id": "sorciere-meteore", "classe": "sorciere", "nom": "Météore", "nomEn": "Meteor" },
+    { "id": "sacresprit-piqueur", "classe": "sacresprit", "nom": "Piqueur", "nomEn": "Stinger" },
+    { "id": "sacresprit-volee-de-plumes", "classe": "sacresprit", "nom": "Volée de plumes", "nomEn": "Quill Volley" },
+    { "id": "paladin-charge-de-bouclier", "classe": "paladin", "nom": "Charge de bouclier", "nomEn": "Shield Charge" },
+    { "id": "paladin-lance-divine", "classe": "paladin", "nom": "Lance divine", "nomEn": "Divine Lance" },
+    { "id": "demoniste-griffes-d-effroi", "classe": "demoniste", "nom": "Griffes d'effroi", "nomEn": "Dread Claws" },
+    { "id": "demoniste-cri-ardent", "classe": "demoniste", "nom": "Cri ardent", "nomEn": "Blazing Scream" }
+  ],
+  "affixes": [
+    { "id": "chance-de-coups-critiques", "nom": "Chance de coups critiques", "nomEn": "Critical Strike Chance" },
+    { "id": "degats-critiques", "nom": "Dégâts critiques", "nomEn": "Critical Strike Damage" },
+    { "id": "vitesse-d-attaque", "nom": "Vitesse d'attaque", "nomEn": "Attack Speed" },
+    { "id": "points-de-vie-maximum", "nom": "Points de vie maximum", "nomEn": "Maximum Life" }
+  ],
+  "builds": [
+    {
+      "id": "barbare-tourbillon-s16",
+      "classe": "barbare",
+      "nom": "Barbare Tourbillon",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "barbare-tourbillon", "tier": "S" }],
+      "affixes": [
+        { "id": "chance-de-coups-critiques", "poids": 2 },
+        { "id": "degats-critiques", "poids": 1 }
+      ]
+    },
+    {
+      "id": "barbare-dechirure-s16",
+      "classe": "barbare",
+      "nom": "Barbare Déchirure",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "barbare-dechirure", "tier": "A" }],
+      "affixes": [
+        { "id": "vitesse-d-attaque", "poids": 2 },
+        { "id": "points-de-vie-maximum", "poids": 1 }
+      ]
+    },
+    {
+      "id": "druide-pietinement-s16",
+      "classe": "druide",
+      "nom": "Druide Piétinement",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "druide-pietinement", "tier": "S" }],
+      "affixes": [
+        { "id": "chance-de-coups-critiques", "poids": 2 },
+        { "id": "points-de-vie-maximum", "poids": 1 }
+      ]
+    },
+    {
+      "id": "druide-laceration-s16",
+      "classe": "druide",
+      "nom": "Druide Lacération",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "druide-laceration", "tier": "A" }],
+      "affixes": [
+        { "id": "vitesse-d-attaque", "poids": 2 },
+        { "id": "degats-critiques", "poids": 1 }
+      ]
+    },
+    {
+      "id": "necromancien-esprit-d-os-s16",
+      "classe": "necromancien",
+      "nom": "Nécromancien Esprit d'os",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "necromancien-esprit-d-os", "tier": "A" }],
+      "affixes": [
+        { "id": "chance-de-coups-critiques", "poids": 2 },
+        { "id": "degats-critiques", "poids": 1 }
+      ]
+    },
+    {
+      "id": "necromancien-golem-s16",
+      "classe": "necromancien",
+      "nom": "Nécromancien Golem",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "necromancien-golem", "tier": "A" }],
+      "affixes": [
+        { "id": "vitesse-d-attaque", "poids": 2 },
+        { "id": "points-de-vie-maximum", "poids": 1 }
+      ]
+    },
+    {
+      "id": "voleur-rafale-s16",
+      "classe": "voleur",
+      "nom": "Voleur Rafale",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "voleur-rafale", "tier": "S" }],
+      "affixes": [
+        { "id": "vitesse-d-attaque", "poids": 2 },
+        { "id": "chance-de-coups-critiques", "poids": 1 }
+      ]
+    },
+    {
+      "id": "voleur-danse-des-poignards-s16",
+      "classe": "voleur",
+      "nom": "Voleur Danse des poignards",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "voleur-danse-des-poignards", "tier": "S" }],
+      "affixes": [
+        { "id": "chance-de-coups-critiques", "poids": 2 },
+        { "id": "degats-critiques", "poids": 1 }
+      ]
+    },
+    {
+      "id": "sorciere-sphere-foudroyante-s16",
+      "classe": "sorciere",
+      "nom": "Sorcière Sphère foudroyante",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "sorciere-sphere-foudroyante", "tier": "S" }],
+      "affixes": [
+        { "id": "chance-de-coups-critiques", "poids": 2 },
+        { "id": "degats-critiques", "poids": 1 }
+      ]
+    },
+    {
+      "id": "sorciere-meteore-s16",
+      "classe": "sorciere",
+      "nom": "Sorcière Météore",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "sorciere-meteore", "tier": "S" }],
+      "affixes": [
+        { "id": "degats-critiques", "poids": 2 },
+        { "id": "points-de-vie-maximum", "poids": 1 }
+      ]
+    },
+    {
+      "id": "sacresprit-piqueur-s16",
+      "classe": "sacresprit",
+      "nom": "Sacresprit Piqueur",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "sacresprit-piqueur", "tier": "A" }],
+      "affixes": [
+        { "id": "vitesse-d-attaque", "poids": 2 },
+        { "id": "chance-de-coups-critiques", "poids": 1 }
+      ]
+    },
+    {
+      "id": "sacresprit-volee-de-plumes-s16",
+      "classe": "sacresprit",
+      "nom": "Sacresprit Volée de plumes",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "sacresprit-volee-de-plumes", "tier": "B" }],
+      "affixes": [
+        { "id": "chance-de-coups-critiques", "poids": 2 },
+        { "id": "points-de-vie-maximum", "poids": 1 }
+      ]
+    },
+    {
+      "id": "paladin-charge-de-bouclier-s16",
+      "classe": "paladin",
+      "nom": "Paladin Charge de bouclier",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "paladin-charge-de-bouclier", "tier": "S" }],
+      "affixes": [
+        { "id": "points-de-vie-maximum", "poids": 2 },
+        { "id": "degats-critiques", "poids": 1 }
+      ]
+    },
+    {
+      "id": "paladin-lance-divine-s16",
+      "classe": "paladin",
+      "nom": "Paladin Lance divine",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "paladin-lance-divine", "tier": "A" }],
+      "affixes": [
+        { "id": "vitesse-d-attaque", "poids": 2 },
+        { "id": "chance-de-coups-critiques", "poids": 1 }
+      ]
+    },
+    {
+      "id": "demoniste-griffes-d-effroi-s16",
+      "classe": "demoniste",
+      "nom": "Démoniste Griffes d'effroi",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "demoniste-griffes-d-effroi", "tier": "A" }],
+      "affixes": [
+        { "id": "points-de-vie-maximum", "poids": 2 },
+        { "id": "degats-critiques", "poids": 1 }
+      ]
+    },
+    {
+      "id": "demoniste-cri-ardent-s16",
+      "classe": "demoniste",
+      "nom": "Démoniste Cri ardent",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/endgame-tier-list",
+      "competences": [{ "id": "demoniste-cri-ardent", "tier": "A" }],
+      "affixes": [
+        { "id": "chance-de-coups-critiques", "poids": 2 },
+        { "id": "vitesse-d-attaque", "poids": 1 }
+      ]
+    }
+  ],
+  "tiersCompetences": [
+    { "classe": "barbare", "competence": "barbare-tourbillon", "tier": "S" },
+    { "classe": "barbare", "competence": "barbare-dechirure", "tier": "A" },
+    { "classe": "druide", "competence": "druide-pietinement", "tier": "S" },
+    { "classe": "druide", "competence": "druide-laceration", "tier": "A" },
+    { "classe": "necromancien", "competence": "necromancien-esprit-d-os", "tier": "A" },
+    { "classe": "necromancien", "competence": "necromancien-golem", "tier": "A" },
+    { "classe": "voleur", "competence": "voleur-rafale", "tier": "S" },
+    { "classe": "voleur", "competence": "voleur-danse-des-poignards", "tier": "S" },
+    { "classe": "sorciere", "competence": "sorciere-sphere-foudroyante", "tier": "S" },
+    { "classe": "sorciere", "competence": "sorciere-meteore", "tier": "S" },
+    { "classe": "sacresprit", "competence": "sacresprit-piqueur", "tier": "A" },
+    { "classe": "sacresprit", "competence": "sacresprit-volee-de-plumes", "tier": "B" },
+    { "classe": "paladin", "competence": "paladin-charge-de-bouclier", "tier": "S" },
+    { "classe": "paladin", "competence": "paladin-lance-divine", "tier": "A" },
+    { "classe": "demoniste", "competence": "demoniste-griffes-d-effroi", "tier": "A" },
+    { "classe": "demoniste", "competence": "demoniste-cri-ardent", "tier": "A" }
+  ]
+}
