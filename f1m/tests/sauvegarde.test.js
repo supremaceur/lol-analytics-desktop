@@ -41,10 +41,15 @@ async function fausseBase() {
       (30, '[STRING_LITERAL:Value=|Léo|]', '[StaffName_Surname_Wache1]', 1, 1, 100, 2027, 1, 0);
     CREATE TABLE Staff_PerformanceStats (StaffID INTEGER, StatID INTEGER, Val INTEGER, Max INTEGER);
     INSERT INTO Staff_PerformanceStats VALUES (10, 2, 92, 100), (10, 3, 91, 100), (10, 0, 50, 100), (20, 2, 80, 95);
-    CREATE TABLE Races (RaceID INTEGER, SeasonID INTEGER, Day INTEGER, TrackID INTEGER, State INTEGER);
+    CREATE TABLE Races (RaceID INTEGER, SeasonID INTEGER, Day INTEGER, TrackID INTEGER, State INTEGER,
+      RainPractice INTEGER, WeatherStatePractice INTEGER,
+      RainQualifying INTEGER, WeatherStateQualifying INTEGER,
+      RainRace INTEGER, WeatherStateRace INTEGER);
     INSERT INTO Races VALUES
-      (199, 2026, 46089, 1, 2), (215, 2026, 46291, 4, 1), (216, 2026, 46305, 18, 0),
-      (100, 2025, 45700, 1, 2);
+      (199, 2026, 46089, 1, 2, 0, 1, 0, 2, 0, 4),
+      (215, 2026, 46291, 4, 1, 0, 2, 1, 16, 0, 1),
+      (216, 2026, 46305, 18, 0, 0, 4, 0, 2, 1, 32),
+      (100, 2025, 45700, 1, 2, 0, 1, 0, 1, 0, 1);
     CREATE TABLE Races_Templates (TrackID INTEGER, RainMin decimal(4,3), RainMax decimal(4,3),
       WeekOfYear INTEGER, Disabled INTEGER, WeekendType INTEGER);
     INSERT INTO Races_Templates VALUES
@@ -130,6 +135,9 @@ test("lireSauvegarde rend écuries, pilotes et calendrier de la saison courante"
   assert.deepEqual(s.calendrier.map((c) => c.etat), ["finie", "en-cours", "a-venir"]);
   assert.equal(s.calendrier[1].date, "2026-09-28");
   assert.equal(s.calendrier[1].manche, 2);
+  // Météo par séance : identifiant de manche + bitmask par séance.
+  assert.equal(s.calendrier[2].mancheId, 216);
+  assert.deepEqual(s.calendrier[2].meteo, { essais: 4, qualifs: 2, course: 32 });
 
   // Gabarits météo : ordre calendaire, circuit désactivé exclu, sprint lu.
   assert.deepEqual(s.meteo, [
@@ -160,13 +168,14 @@ test("ecrireSauvegarde modifie solde, stat et météo, avec copie de secours", a
       ],
       meteo: [{ circuitId: 2, pluieMin: 0, pluieMax: 0.4 }],
       sprints: [{ circuitId: 2, sprint: true }, { circuitId: 1, sprint: false }],
+      seances: [{ mancheId: 216, seance: "course", etat: 16 }],
     },
     dossier,
     dossierBackups,
     ouvert: async () => false,
   });
   assert.equal(resultat.ok, true);
-  assert.equal(resultat.changements, 6);
+  assert.equal(resultat.changements, 7);
 
   // Copie de secours identique à l'original, octet pour octet.
   const backup = fs.readFileSync(path.join(dossierBackups, resultat.backup));
@@ -184,6 +193,8 @@ test("ecrireSauvegarde modifie solde, stat et météo, avec copie de secours", a
     circuitId: 2, circuit: "Bahreïn", pluieMin: 0, pluieMax: 0.4, sprint: true,
   });
   assert.equal(relu.sauvegarde.meteo[1].sprint, false);
+  // La séance course de la manche à venir est passée de forte pluie (32) à pluie (16).
+  assert.deepEqual(relu.sauvegarde.calendrier[2].meteo, { essais: 4, qualifs: 2, course: 16 });
 
   // Le checksum GVAS du préfixe suit la nouvelle base.
   const contenu = fs.readFileSync(chemin);
@@ -214,6 +225,19 @@ test("ecrireSauvegarde refuse une cible inconnue sans rien écrire", async () =>
   assert.equal(md5(fs.readFileSync(chemin)), md5(avant));
 });
 
+test("ecrireSauvegarde refuse la météo d'une manche déjà courue", async () => {
+  const { dossier, dossierBackups, chemin, avant } = await contexteEcriture();
+  const resultat = await ecrireSauvegarde({
+    // 199 est finie (State 2) : la condition State = 0 ne matche aucune ligne.
+    modifications: { seances: [{ mancheId: 199, seance: "course", etat: 16 }] },
+    dossier,
+    dossierBackups,
+    ouvert: async () => false,
+  });
+  assert.deepEqual(resultat, { ok: false, motif: "cible-inconnue" });
+  assert.equal(md5(fs.readFileSync(chemin)), md5(avant));
+});
+
 test("ecrireSauvegarde valide bornes et formes avant tout", async () => {
   const { dossier, dossierBackups } = await contexteEcriture();
   const cas = [
@@ -223,6 +247,8 @@ test("ecrireSauvegarde valide bornes et formes avant tout", async () => {
     { meteo: [{ circuitId: 2, pluieMin: 0.6, pluieMax: 0.4 }] },
     { soldes: [{ ecurieId: 3, solde: 1.5 }] },
     { sprints: [{ circuitId: 2, sprint: 1 }] },
+    { seances: [{ mancheId: 216, seance: "course", etat: 3 }] },
+    { seances: [{ mancheId: 216, seance: "warmup", etat: 16 }] },
   ];
   for (const modifications of cas) {
     const resultat = await ecrireSauvegarde({

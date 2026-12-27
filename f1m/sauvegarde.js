@@ -263,13 +263,18 @@ async function lireSauvegarde({ dossier } = {}) {
 
     const saison = lignes(db, 'SELECT MAX("SeasonID") AS saison FROM "Races"')[0]?.saison ?? null;
     const calendrier = lignes(db, `
-      SELECT "TrackID" AS circuitId, "Day" AS jour, "State" AS etat
+      SELECT "RaceID" AS mancheId, "TrackID" AS circuitId, "Day" AS jour, "State" AS etat,
+             "WeatherStatePractice" AS essais, "WeatherStateQualifying" AS qualifs,
+             "WeatherStateRace" AS course
       FROM "Races" WHERE "SeasonID" = $saison ORDER BY "Day"`, { $saison: saison })
       .map((course, rang) => ({
         manche: rang + 1,
+        mancheId: course.mancheId,
         circuit: CIRCUITS[course.circuitId] ?? `Circuit ${course.circuitId}`,
         date: jourEnDate(course.jour),
         etat: course.etat === 2 ? "finie" : course.etat === 1 ? "en-cours" : "a-venir",
+        // Meteo d'ouverture par seance : bitmask 1/2/4 sec, 8/16/32 pluie.
+        meteo: { essais: course.essais, qualifs: course.qualifs, course: course.course },
       }));
 
     return {
@@ -299,6 +304,16 @@ async function lireSauvegarde({ dossier } = {}) {
 const STAT_ID = Object.fromEntries(Object.entries(STATS_PILOTE).map(([id, nom]) => [nom, Number(id)]));
 const MODIFS_MAX = 300;
 
+/** Etats meteo acceptes (bitmask du jeu) : sec 1/2/4, pluie 8/16/32. */
+const ETATS_METEO = [1, 2, 4, 8, 16, 32];
+
+/** Colonnes de Races par seance (rain + etat). */
+const SEANCES = {
+  essais: ["RainPractice", "WeatherStatePractice"],
+  qualifs: ["RainQualifying", "WeatherStateQualifying"],
+  course: ["RainRace", "WeatherStateRace"],
+};
+
 const estEntier = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const estTaux = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 
@@ -308,9 +323,9 @@ const estTaux = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && 
  */
 function preparerModifications(modifications) {
   if (typeof modifications !== "object" || modifications === null) return null;
-  const { soldes = [], stats = [], meteo = [], sprints = [] } = modifications;
-  if (![soldes, stats, meteo, sprints].every(Array.isArray)) return null;
-  const nombre = soldes.length + stats.length + meteo.length + sprints.length;
+  const { soldes = [], stats = [], meteo = [], sprints = [], seances = [] } = modifications;
+  if (![soldes, stats, meteo, sprints, seances].every(Array.isArray)) return null;
+  const nombre = soldes.length + stats.length + meteo.length + sprints.length + seances.length;
   if (nombre === 0 || nombre > MODIFS_MAX) return null;
 
   const ordres = [];
@@ -338,6 +353,20 @@ function preparerModifications(modifications) {
     ordres.push({
       sql: 'UPDATE "Races_Templates" SET "RainMin" = $a, "RainMax" = $b WHERE "TrackID" = $id',
       params: { $a: m.pluieMin, $b: m.pluieMax, $id: m.circuitId },
+    });
+  }
+  // Meteo d'ouverture d'une seance d'un GP A VENIR (saison en cours
+  // comprise) : la condition State = 0 empeche de toucher une manche
+  // courue ou en cours — une manche finie compte alors 0 ligne, donc
+  // cible-inconnue et rien n'est ecrit.
+  for (const m of seances) {
+    const colonnes = SEANCES[m?.seance];
+    if (!colonnes || !estEntier(m?.mancheId, 1, 99999)) return null;
+    if (!ETATS_METEO.includes(m?.etat)) return null;
+    ordres.push({
+      sql: `UPDATE "Races" SET "${colonnes[0]}" = $pluie, "${colonnes[1]}" = $etat
+            WHERE "RaceID" = $id AND "State" = 0`,
+      params: { $pluie: m.etat >= 8 ? 1 : 0, $etat: m.etat, $id: m.mancheId },
     });
   }
   // Week-end sprint ou classique : le gabarit, donc les saisons generees
