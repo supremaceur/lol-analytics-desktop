@@ -1,6 +1,27 @@
 {
   "paquets": [
     {
+      "id": "blueflags",
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "nom": "zz_draftelyx_blueflags_P.pak",
+          "octets": 347,
+          "sha256": "75e7144577253917f6da7312ef5e585b12fb728226a22b0938323751a6b555cd"
+        },
+        {
+          "nom": "zz_draftelyx_blueflags_P.ucas",
+          "octets": 2996,
+          "sha256": "79191b06dbb6c2f72068ca1124e84511fa6b0dfc1790cc1df360e4805e18bbc5"
+        },
+        {
+          "nom": "zz_draftelyx_blueflags_P.utoc",
+          "octets": 448,
+          "sha256": "51eb350a6514ab74489b239934ed658766df7a1d51866c223b255a113e90bc07"
+        }
+      ]
+    },
+    {
       "id": "confidence",
       "version": "1.0.0",
       "fichiers": [
