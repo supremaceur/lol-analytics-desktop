@@ -46,8 +46,9 @@ async function fausseBase() {
       (199, 2026, 46089, 1, 2), (215, 2026, 46291, 4, 1), (216, 2026, 46305, 18, 0),
       (100, 2025, 45700, 1, 2);
     CREATE TABLE Races_Templates (TrackID INTEGER, RainMin decimal(4,3), RainMax decimal(4,3),
-      WeekOfYear INTEGER, Disabled INTEGER);
-    INSERT INTO Races_Templates VALUES (2, 0, 0, 8, 0), (1, 0.214, 0.214, 11, 0), (16, 0.3, 0.3, 30, 1);
+      WeekOfYear INTEGER, Disabled INTEGER, WeekendType INTEGER);
+    INSERT INTO Races_Templates VALUES
+      (2, 0, 0, 8, 0, 0), (1, 0.214, 0.214, 11, 0, 1), (16, 0.3, 0.3, 30, 1, 0);
   `);
   const octets = Buffer.from(db.export());
   db.close();
@@ -130,10 +131,10 @@ test("lireSauvegarde rend écuries, pilotes et calendrier de la saison courante"
   assert.equal(s.calendrier[1].date, "2026-09-28");
   assert.equal(s.calendrier[1].manche, 2);
 
-  // Gabarits météo : ordre calendaire, circuit désactivé exclu.
+  // Gabarits météo : ordre calendaire, circuit désactivé exclu, sprint lu.
   assert.deepEqual(s.meteo, [
-    { circuitId: 2, circuit: "Bahreïn", pluieMin: 0, pluieMax: 0 },
-    { circuitId: 1, circuit: "Albert Park", pluieMin: 0.214, pluieMax: 0.214 },
+    { circuitId: 2, circuit: "Bahreïn", pluieMin: 0, pluieMax: 0, sprint: false },
+    { circuitId: 1, circuit: "Albert Park", pluieMin: 0.214, pluieMax: 0.214, sprint: true },
   ]);
 });
 
@@ -158,13 +159,14 @@ test("ecrireSauvegarde modifie solde, stat et météo, avec copie de secours", a
         { numero: 6, attribut: "cornering", valeur: 97 }, // dépasse Max (95) : Max suit
       ],
       meteo: [{ circuitId: 2, pluieMin: 0, pluieMax: 0.4 }],
+      sprints: [{ circuitId: 2, sprint: true }, { circuitId: 1, sprint: false }],
     },
     dossier,
     dossierBackups,
     ouvert: async () => false,
   });
   assert.equal(resultat.ok, true);
-  assert.equal(resultat.changements, 4);
+  assert.equal(resultat.changements, 6);
 
   // Copie de secours identique à l'original, octet pour octet.
   const backup = fs.readFileSync(path.join(dossierBackups, resultat.backup));
@@ -178,7 +180,10 @@ test("ecrireSauvegarde modifie solde, stat et météo, avec copie de secours", a
   assert.deepEqual(ver.stats.cornering, { valeur: 99, maximum: 100 });
   const had = relu.sauvegarde.pilotes.find((p) => p.numero === 6);
   assert.deepEqual(had.stats.cornering, { valeur: 97, maximum: 97 });
-  assert.deepEqual(relu.sauvegarde.meteo[0], { circuitId: 2, circuit: "Bahreïn", pluieMin: 0, pluieMax: 0.4 });
+  assert.deepEqual(relu.sauvegarde.meteo[0], {
+    circuitId: 2, circuit: "Bahreïn", pluieMin: 0, pluieMax: 0.4, sprint: true,
+  });
+  assert.equal(relu.sauvegarde.meteo[1].sprint, false);
 
   // Le checksum GVAS du préfixe suit la nouvelle base.
   const contenu = fs.readFileSync(chemin);
@@ -217,6 +222,7 @@ test("ecrireSauvegarde valide bornes et formes avant tout", async () => {
     { stats: [{ numero: 69, attribut: "chassis", valeur: 50 }] },
     { meteo: [{ circuitId: 2, pluieMin: 0.6, pluieMax: 0.4 }] },
     { soldes: [{ ecurieId: 3, solde: 1.5 }] },
+    { sprints: [{ circuitId: 2, sprint: 1 }] },
   ];
   for (const modifications of cas) {
     const resultat = await ecrireSauvegarde({

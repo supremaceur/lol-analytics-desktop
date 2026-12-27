@@ -252,9 +252,14 @@ async function lireSauvegarde({ dossier } = {}) {
     });
 
     const meteo = lignes(db, `
-      SELECT "TrackID" AS circuitId, "RainMin" AS pluieMin, "RainMax" AS pluieMax
+      SELECT "TrackID" AS circuitId, "RainMin" AS pluieMin, "RainMax" AS pluieMax,
+             "WeekendType" AS typeWeekend
       FROM "Races_Templates" WHERE "Disabled" = 0 ORDER BY "WeekOfYear"`)
-      .map((m) => ({ ...m, circuit: CIRCUITS[m.circuitId] ?? `Circuit ${m.circuitId}` }));
+      .map(({ typeWeekend, ...m }) => ({
+        ...m,
+        circuit: CIRCUITS[m.circuitId] ?? `Circuit ${m.circuitId}`,
+        sprint: typeWeekend === 1,
+      }));
 
     const saison = lignes(db, 'SELECT MAX("SeasonID") AS saison FROM "Races"')[0]?.saison ?? null;
     const calendrier = lignes(db, `
@@ -303,10 +308,10 @@ const estTaux = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && 
  */
 function preparerModifications(modifications) {
   if (typeof modifications !== "object" || modifications === null) return null;
-  const { soldes = [], stats = [], meteo = [] } = modifications;
-  if (![soldes, stats, meteo].every(Array.isArray)) return null;
-  if (soldes.length + stats.length + meteo.length === 0) return null;
-  if (soldes.length + stats.length + meteo.length > MODIFS_MAX) return null;
+  const { soldes = [], stats = [], meteo = [], sprints = [] } = modifications;
+  if (![soldes, stats, meteo, sprints].every(Array.isArray)) return null;
+  const nombre = soldes.length + stats.length + meteo.length + sprints.length;
+  if (nombre === 0 || nombre > MODIFS_MAX) return null;
 
   const ordres = [];
   for (const m of soldes) {
@@ -333,6 +338,15 @@ function preparerModifications(modifications) {
     ordres.push({
       sql: 'UPDATE "Races_Templates" SET "RainMin" = $a, "RainMax" = $b WHERE "TrackID" = $id',
       params: { $a: m.pluieMin, $b: m.pluieMax, $id: m.circuitId },
+    });
+  }
+  // Week-end sprint ou classique : le gabarit, donc les saisons generees
+  // APRES le changement (la saison en cours garde ses week-ends).
+  for (const m of sprints) {
+    if (!estEntier(m?.circuitId, 1, 99) || typeof m?.sprint !== "boolean") return null;
+    ordres.push({
+      sql: 'UPDATE "Races_Templates" SET "WeekendType" = $t WHERE "TrackID" = $id',
+      params: { $t: m.sprint ? 1 : 0, $id: m.circuitId },
     });
   }
   return ordres;
