@@ -2,15 +2,18 @@
 // DRAFTELYX — F1 Manager 2024 : branchement dans l'application
 // =====================================================================
 //
-// Deux canaux seulement : l'etat (installation detectee, mods et leur
-// etat) et l'action sur un mod (poser, retirer). Chaque appel de la
-// page est verifie : emetteur d'abord, contenu ensuite. La page ne
-// recoit ni chemin, ni empreinte — l'etat du jeu et des mods, rien
-// d'autre. L'ecriture refuse quand le jeu tourne (`f1m/mods.js`).
+// Trois canaux : l'etat (installation detectee, mods et leur etat),
+// l'action sur un mod (poser, retirer) et la lecture de la derniere
+// sauvegarde carriere (editeur, phase 1 — lecture seule). Chaque appel
+// de la page est verifie : emetteur d'abord, contenu ensuite. La page
+// ne recoit ni chemin, ni empreinte — l'etat du jeu, les mods et les
+// donnees de la sauvegarde, rien d'autre. L'ecriture refuse quand le
+// jeu tourne (`f1m/mods.js`).
 
 const { origineAutorisee } = require("../wot/decisions");
 const { installationsF1m } = require("./installation");
 const { agir, estUnMod, resumerMods } = require("./mods");
+const { lireSauvegarde } = require("./sauvegarde");
 
 /**
  * @param {object} contexte
@@ -37,6 +40,15 @@ function brancherF1m({ app, ipcMain, journal, estHoteAutorise, installations = i
   ipcMain.handle("rift:f1m-obtenir", (evenement) => {
     if (!autorise(evenement)) return null;
     return photographier();
+  });
+
+  ipcMain.handle("rift:f1m-sauvegarde", async (evenement) => {
+    if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    try {
+      return await lireSauvegarde();
+    } catch {
+      return { ok: false, motif: "sauvegarde-illisible" };
+    }
   });
 
   ipcMain.handle("rift:f1m-mods", async (evenement, demande) => {

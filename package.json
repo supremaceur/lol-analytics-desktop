@@ -75,6 +75,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "sql.js": "^1.17.0",
     "ws": "^8.20.1"
   }
 }

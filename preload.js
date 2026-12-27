@@ -255,6 +255,12 @@ contextBridge.exposeInMainWorld("rift", {
   f1m: {
     /** Etat courant : jeu detecte, mods et leur etat. `null` si refuse. */
     obtenir: () => ipcRenderer.invoke("rift:f1m-obtenir"),
+    /**
+     * Derniere sauvegarde carriere, lue seule (editeur, phase 1) :
+     * ecuries, pilotes, calendrier.
+     * @returns {Promise<{ok: true, sauvegarde: object} | {ok: false, motif: string}>}
+     */
+    sauvegarde: () => ipcRenderer.invoke("rift:f1m-sauvegarde"),
     mods: {
       /** @param {string} id @returns {Promise<{ok: true, version: string, instantane: object} | {ok: false, motif: string}>} */
       installer: (id) => ipcRenderer.invoke("rift:f1m-mods", { action: "installer", id }),
