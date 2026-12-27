@@ -299,4 +299,27 @@ contextBridge.exposeInMainWorld("rift", {
       restaurer: (nom) => ipcRenderer.invoke("rift:f1m-paks", { action: "restaurer", nom }),
     },
   },
+
+  /**
+   * Diablo 4 (Phase 2, decembre 2026). Donnees de reference embarquees
+   * (saison courante : classes, builds, tiers) et build actif memorise
+   * sur ce poste. Hors jeu uniquement : ni capture, ni overlay ici.
+   */
+  d4: {
+    /**
+     * Instantane : saison courante + build actif. `null` si refuse.
+     * @returns {Promise<{ok: true, saison: object, buildActif: string | null}
+     *   | {ok: false, motif: string} | null>}
+     */
+    obtenir: () => ipcRenderer.invoke("rift:d4-obtenir"),
+    buildActif: {
+      /**
+       * Choisit le build suivi (`null` pour aucun). Refus si l'id ne
+       * designe pas un build de la saison servie.
+       * @param {string | null} id
+       * @returns {Promise<{ok: true, instantane: object} | {ok: false, motif: string}>}
+       */
+      regler: (id) => ipcRenderer.invoke("rift:d4-build-actif", { id }),
+    },
+  },
 });

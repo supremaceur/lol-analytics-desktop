@@ -37,6 +37,8 @@
       "wows/*.js",
       "f1m/*.js",
       "f1m/paquets/*",
+      "d4/*.js",
+      "d4/donnees/*",
       "wows/mod/*"
     ],
     "directories": {
