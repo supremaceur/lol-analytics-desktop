@@ -68,8 +68,8 @@ test("une saison saine ne produit aucune erreur", () => {
   assert.deepEqual(validerSaison(saisonSaine()), []);
 });
 
-test("les tiers sont S/A/B/C, dans cet ordre", () => {
-  assert.deepEqual([...TIERS], ["S", "A", "B", "C"]);
+test("les tiers sont S/A/B/C/D, dans cet ordre", () => {
+  assert.deepEqual([...TIERS], ["S", "A", "B", "C", "D"]);
 });
 
 corrompt("un format inconnu est refusé", (s) => { s.format = 2; }, "format 2 inconnu");

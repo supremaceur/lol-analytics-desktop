@@ -18,8 +18,12 @@ const fs = require("fs");
 /** Version du format que ce module sait lire. */
 const VERSION_FORMAT = 1;
 
-/** Tiers admis, du meilleur au moins bon. Aucun synonyme. */
-const TIERS = Object.freeze(["S", "A", "B", "C"]);
+/**
+ * Tiers admis, du meilleur au moins bon. Aucun synonyme.
+ * « D » ajouté au remplissage complet de la Saison 16 (27 déc. 2026) :
+ * la tier list endgame Maxroll classe des builds jusqu'en D.
+ */
+const TIERS = Object.freeze(["S", "A", "B", "C", "D"]);
 
 /**
  * Identifiants : kebab-case ASCII strict, pour vivre tels quels dans un
