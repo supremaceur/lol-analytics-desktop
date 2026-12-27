@@ -29,7 +29,7 @@ const CATEGORIES = [
   [/tyre|tire|pneu/i, "pneus"],
   [/chassis|skeleton|wheel|carbon|caranim/i, "modele-voiture"],
   [/database|\bdb\b/i, "base-de-donnees"],
-  [/hud|standings|ui |panel|menu|loading|logo|titles/i, "interface"],
+  [/hud|standings|ui[ _]|leaderboard|panel|menu|loading|logo|titles/i, "interface"],
   [/audio|intro|sound/i, "audio"],
   [/helmet|casque|hat|cap/i, "casques-tenues"],
   [/suit|teamwear|glove/i, "casques-tenues"],
