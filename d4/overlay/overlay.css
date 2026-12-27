@@ -1,0 +1,223 @@
+/* Diablo 4 — overlay (Phase 3). Thème braise, assorti à l'écran /d4. */
+
+:root {
+  --fond: #141210;
+  --carte: #1e1a16;
+  --bord: #3a322a;
+  --texte: #e8e0d4;
+  --sourd: #9c8f7d;
+  --braise: #e0742c;
+  --tier-s: #e8b84a;
+  --tier-a: #7cc06a;
+  --tier-b: #5aa0d8;
+  --tier-c: #9c8f7d;
+  --tier-d: #b06a52;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--fond);
+  color: var(--texte);
+  font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+  overflow: hidden;
+  border: 1px solid var(--bord);
+  user-select: none;
+}
+
+body.verrouille {
+  border-color: transparent;
+}
+
+#racine {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---- barre de prise (déplace la fenêtre) ---- */
+
+.barre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--carte);
+  border-bottom: 1px solid var(--bord);
+  -webkit-app-region: drag;
+}
+
+.barre h1 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--braise);
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barre .commandes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  -webkit-app-region: no-drag;
+}
+
+body.verrouille .barre {
+  -webkit-app-region: no-drag;
+}
+
+body.verrouille .commandes {
+  display: none;
+}
+
+button {
+  background: var(--fond);
+  color: var(--texte);
+  border: 1px solid var(--bord);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--braise);
+}
+
+input[type="range"] {
+  width: 72px;
+  accent-color: var(--braise);
+}
+
+select {
+  background: var(--fond);
+  color: var(--texte);
+  border: 1px solid var(--bord);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font: inherit;
+  font-size: 12px;
+}
+
+/* ---- contenu ---- */
+
+.contenu {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.carte {
+  background: var(--carte);
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.carte h2 {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sourd);
+  margin-bottom: 8px;
+}
+
+.ligne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.ligne .nom {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tier {
+  flex: none;
+  display: inline-block;
+  min-width: 20px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 1px 5px;
+  background: var(--fond);
+  border: 1px solid var(--bord);
+}
+
+.tier[data-tier="S"] { color: var(--tier-s); border-color: var(--tier-s); }
+.tier[data-tier="A"] { color: var(--tier-a); border-color: var(--tier-a); }
+.tier[data-tier="B"] { color: var(--tier-b); border-color: var(--tier-b); }
+.tier[data-tier="C"] { color: var(--tier-c); border-color: var(--tier-c); }
+.tier[data-tier="D"] { color: var(--tier-d); border-color: var(--tier-d); }
+
+.sourd {
+  color: var(--sourd);
+}
+
+.pied {
+  padding: 6px 10px;
+  border-top: 1px solid var(--bord);
+  color: var(--sourd);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- avertissement (DD7) ---- */
+
+.avertissement {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 18px;
+}
+
+.avertissement h1 {
+  font-size: 15px;
+  color: var(--braise);
+}
+
+.avertissement p {
+  color: var(--texte);
+  user-select: text;
+}
+
+.avertissement .boutons {
+  display: flex;
+  gap: 10px;
+}
+
+.avertissement .boutons button {
+  padding: 7px 12px;
+}
+
+.avertissement .boutons .principal {
+  background: var(--braise);
+  color: #1a120a;
+  border-color: var(--braise);
+  font-weight: 600;
+}

@@ -1,0 +1,224 @@
+// Diablo 4 — Phase 3 : rendu de l'overlay.
+//
+// Tout vient du main par `window.riftOverlay` ; rien n'est fabriqué
+// ici, et tout s'écrit par `textContent` — jamais de HTML assemblé.
+// Tant que l'avertissement (DD7) n'est pas accepté, le main ne fournit
+// que lui : cette page ne peut pas afficher les données avant.
+
+"use strict";
+
+(() => {
+  const ORDRE_TIERS = ["S", "A", "B", "C", "D"];
+  const racine = document.getElementById("racine");
+
+  /** Classe affichée dans la grille ; retenue entre deux rendus. */
+  let classeChoisie = null;
+
+  function element(balise, classe, texte) {
+    const noeud = document.createElement(balise);
+    if (classe) noeud.className = classe;
+    if (texte !== undefined) noeud.textContent = texte;
+    return noeud;
+  }
+
+  function pastilleTier(tier) {
+    const pastille = element("span", "tier", tier);
+    pastille.dataset.tier = tier;
+    return pastille;
+  }
+
+  // ------------------------------------------------------------------
+  // Vue avertissement (DD7) — la seule possible avant acceptation.
+  // ------------------------------------------------------------------
+  function rendreAvertissement(donnees) {
+    racine.replaceChildren();
+    const vue = element("section", "avertissement");
+    vue.append(element("h1", null, "Avertissement — superposition Diablo IV"));
+    vue.append(element("p", null, donnees.texteAvertissement));
+
+    const boutons = element("div", "boutons");
+    const accepter = element("button", "principal", "J'ai compris, activer");
+    accepter.addEventListener("click", async () => {
+      rendre(await window.riftOverlay.accepter());
+    });
+    const refuser = element("button", null, "Ne pas activer");
+    refuser.addEventListener("click", () => {
+      window.riftOverlay.refuser();
+    });
+    boutons.append(accepter, refuser);
+    vue.append(boutons);
+    racine.append(vue);
+  }
+
+  // ------------------------------------------------------------------
+  // Vue panneau : build suivi + grille de tiers de la classe choisie.
+  // ------------------------------------------------------------------
+  function rendrePanneau(donnees) {
+    document.body.classList.toggle("verrouille", donnees.verrouille === true);
+    racine.replaceChildren();
+
+    const catalogue = donnees.catalogue;
+    const saison = catalogue && catalogue.ok ? catalogue.saison : null;
+
+    // --- barre de prise et commandes ---
+    const barre = element("header", "barre");
+    barre.append(
+      element("h1", null, saison ? `Diablo 4 — saison ${saison.saison.numero}` : "Diablo 4")
+    );
+    const commandes = element("div", "commandes");
+
+    if (saison) {
+      const choix = document.createElement("select");
+      choix.title = "Classe de la grille de tiers";
+      for (const classe of saison.classes) {
+        const option = document.createElement("option");
+        option.value = classe.id;
+        option.textContent = classe.nom;
+        choix.append(option);
+      }
+      if (classeChoisie) choix.value = classeChoisie;
+      choix.addEventListener("change", () => {
+        classeChoisie = choix.value;
+        rendrePanneau(donnees);
+      });
+      commandes.append(choix);
+    }
+
+    const opacite = document.createElement("input");
+    opacite.type = "range";
+    opacite.min = "0.4";
+    opacite.max = "1";
+    opacite.step = "0.02";
+    opacite.value = String(donnees.opacite ?? 0.92);
+    opacite.title = "Opacité de la fenêtre";
+    opacite.addEventListener("input", () => {
+      window.riftOverlay.opacite(Number(opacite.value));
+    });
+    commandes.append(opacite);
+
+    const verrou = element("button", null, "Verrouiller");
+    verrou.title = "Clics traversants — déverrouillage par le raccourci clavier";
+    verrou.addEventListener("click", () => {
+      window.riftOverlay.verrouiller(true);
+    });
+    commandes.append(verrou);
+
+    const masquer = element("button", null, "✕");
+    masquer.title = "Masquer (le raccourci la ramène)";
+    masquer.addEventListener("click", () => {
+      window.riftOverlay.masquer();
+    });
+    commandes.append(masquer);
+
+    barre.append(commandes);
+    racine.append(barre);
+
+    // --- contenu ---
+    const contenu = element("div", "contenu");
+
+    if (!saison) {
+      const panne = element("section", "carte");
+      panne.append(element("h2", null, "Données indisponibles"));
+      panne.append(
+        element(
+          "p",
+          "sourd",
+          `La saison embarquée est illisible (${catalogue ? catalogue.motif : "inconnue"}).`
+        )
+      );
+      contenu.append(panne);
+      racine.append(contenu, pied(donnees));
+      return;
+    }
+
+    const nomCompetence = new Map(saison.competences.map((c) => [c.id, c.nom]));
+    const tierGrille = new Map(
+      saison.tiersCompetences.map((l) => [`${l.classe}/${l.competence}`, l.tier])
+    );
+
+    // Build suivi (choisi depuis l'application, écran /d4).
+    const buildSuivi = donnees.buildActif
+      ? saison.builds.find((b) => b.id === donnees.buildActif) ?? null
+      : null;
+    if (!classeChoisie) {
+      classeChoisie = buildSuivi ? buildSuivi.classe : saison.classes[0].id;
+    }
+
+    const carteBuild = element("section", "carte");
+    carteBuild.append(element("h2", null, "Build suivi"));
+    if (buildSuivi) {
+      const titre = element("div", "ligne");
+      titre.append(pastilleTier(buildSuivi.tier));
+      titre.append(element("span", "nom", buildSuivi.nom));
+      carteBuild.append(titre);
+      for (const ref of buildSuivi.competences) {
+        const ligne = element("div", "ligne");
+        const tier = ref.tier ?? tierGrille.get(`${buildSuivi.classe}/${ref.id}`);
+        if (tier) ligne.append(pastilleTier(tier));
+        ligne.append(element("span", "nom sourd", nomCompetence.get(ref.id) ?? ref.id));
+        carteBuild.append(ligne);
+      }
+    } else {
+      carteBuild.append(
+        element("p", "sourd", "Aucun build suivi — choisis-le dans l'application, écran Diablo 4.")
+      );
+    }
+    contenu.append(carteBuild);
+
+    // Grille de tiers de la classe choisie.
+    const classe = saison.classes.find((c) => c.id === classeChoisie) ?? saison.classes[0];
+    const carteGrille = element("section", "carte");
+    carteGrille.append(element("h2", null, `Tiers des compétences — ${classe.nom}`));
+    const lignes = saison.tiersCompetences
+      .filter((l) => l.classe === classe.id)
+      .sort(
+        (a, b) =>
+          ORDRE_TIERS.indexOf(a.tier) - ORDRE_TIERS.indexOf(b.tier) ||
+          (nomCompetence.get(a.competence) ?? "").localeCompare(
+            nomCompetence.get(b.competence) ?? "",
+            "fr"
+          )
+      );
+    for (const ligneGrille of lignes) {
+      const ligne = element("div", "ligne");
+      ligne.append(pastilleTier(ligneGrille.tier));
+      ligne.append(
+        element("span", "nom", nomCompetence.get(ligneGrille.competence) ?? ligneGrille.competence)
+      );
+      carteGrille.append(ligne);
+    }
+    contenu.append(carteGrille);
+
+    racine.append(contenu, pied(donnees));
+  }
+
+  function pied(donnees) {
+    const raccourcis = donnees.raccourcis ?? {};
+    const texte = `${lisible(raccourcis.basculer)} : afficher/masquer · ${lisible(
+      raccourcis.verrouiller
+    )} : verrouiller`;
+    return element("footer", "pied", texte);
+  }
+
+  function lisible(accelerateur) {
+    return String(accelerateur ?? "").replace("CommandOrControl", "Ctrl");
+  }
+
+  function rendre(donnees) {
+    if (!donnees || donnees.ok !== true) return; // émetteur refusé : rien à montrer
+    racine.hidden = false;
+    if (!donnees.avertissementAccepte) {
+      document.body.classList.remove("verrouille");
+      rendreAvertissement(donnees);
+      return;
+    }
+    rendrePanneau(donnees);
+  }
+
+  async function actualiser() {
+    rendre(await window.riftOverlay.donnees());
+  }
+
+  window.riftOverlay.surActualisation(actualiser);
+  actualiser();
+})();

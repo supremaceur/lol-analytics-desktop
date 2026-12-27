@@ -17,6 +17,7 @@ const { lireDrapeauxWows, relayerGuetteur } = require("./wows/lancement");
 const { brancherWows } = require("./wows/pont");
 const { brancherF1m } = require("./f1m/pont");
 const { brancherD4 } = require("./d4/pont");
+const { brancherOverlayD4 } = require("./d4/overlay");
 
 // =====================================================================
 // DEVELOPPEMENT SEULEMENT -- deux reglages par variable d'environnement
@@ -464,6 +465,17 @@ app.whenReady().then(() => {
   if (gotLock) brancherF1m({ app, ipcMain, journal, estHoteAutorise });
   // Diablo 4 : donnees de reference embarquees et build actif (hors jeu).
   if (gotLock) brancherD4({ app, ipcMain, journal, estHoteAutorise });
+  // Diablo 4 : overlay en jeu (Phase 3) — fenetre externe au premier
+  // plan, avertissement avant la premiere activation, raccourcis.
+  if (gotLock) {
+    brancherOverlayD4({
+      app,
+      ipcMain,
+      journal,
+      estHoteAutorise,
+      electron: { BrowserWindow, globalShortcut, screen },
+    });
+  }
 
   // ============================================================
   // MISE A JOUR -- notifier, ne pas imposer

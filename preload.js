@@ -301,9 +301,10 @@ contextBridge.exposeInMainWorld("rift", {
   },
 
   /**
-   * Diablo 4 (Phase 2, decembre 2026). Donnees de reference embarquees
-   * (saison courante : classes, builds, tiers) et build actif memorise
-   * sur ce poste. Hors jeu uniquement : ni capture, ni overlay ici.
+   * Diablo 4 (Phases 2 et 3, decembre 2026). Donnees de reference
+   * embarquees (saison courante : classes, builds, tiers), build actif
+   * memorise sur ce poste, et overlay en jeu (fenetre externe au
+   * premier plan — elle ne lit rien du jeu).
    */
   d4: {
     /**
@@ -320,6 +321,20 @@ contextBridge.exposeInMainWorld("rift", {
        * @returns {Promise<{ok: true, instantane: object} | {ok: false, motif: string}>}
        */
       regler: (id) => ipcRenderer.invoke("rift:d4-build-actif", { id }),
+    },
+    overlay: {
+      /**
+       * Etat de l'overlay : visible, avertissement accepte, verrouille,
+       * raccourcis. `null` si refuse.
+       * @returns {Promise<{ok: true, visible: boolean, avertissementAccepte: boolean,
+       *   verrouille: boolean, raccourcis: {basculer: string, verrouiller: string}} | null>}
+       */
+      etat: () => ipcRenderer.invoke("rift:d4-overlay-etat"),
+      /**
+       * Affiche ou masque l'overlay (avertissement d'abord, tant qu'il
+       * n'a pas ete accepte sur ce poste). Rend l'etat, `null` si refuse.
+       */
+      basculer: () => ipcRenderer.invoke("rift:d4-overlay-basculer"),
     },
   },
 });
