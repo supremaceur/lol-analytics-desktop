@@ -268,6 +268,13 @@ contextBridge.exposeInMainWorld("rift", {
       retirer: (id) => ipcRenderer.invoke("rift:f1m-mods", { action: "retirer", id }),
     },
     /**
+     * Ecriture de la sauvegarde carriere (editeur, phase 2) : copie de
+     * secours automatique, refus jeu ouvert. Exposee a partir de 1.2.56.
+     * @param {object} modifications { soldes?, stats?, meteo? }
+     */
+    sauvegardeEcrire: (modifications) =>
+      ipcRenderer.invoke("rift:f1m-sauvegarde-ecrire", { modifications }),
+    /**
      * Race Engineer vocal (projet Python du poste) : etat et pilotage.
      * Exposes a partir de la version 1.2.55.
      */

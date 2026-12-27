@@ -1,11 +1,21 @@
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const { test } = require("node:test");
 
-const { SIGNATURE, deplierMainDb, derniereSauvegarde, lireSauvegarde, nettoyerNom } = require("../sauvegarde");
+const {
+  SIGNATURE,
+  deplierMainDb,
+  derniereSauvegarde,
+  ecrireSauvegarde,
+  lireSauvegarde,
+  nettoyerNom,
+} = require("../sauvegarde");
+
+const md5 = (octets) => crypto.createHash("md5").update(octets).digest("hex");
 
 /** Base SQLite minimale au format de la sauvegarde (vraies tables, 2 écuries). */
 async function fausseBase() {
@@ -35,18 +45,31 @@ async function fausseBase() {
     INSERT INTO Races VALUES
       (199, 2026, 46089, 1, 2), (215, 2026, 46291, 4, 1), (216, 2026, 46305, 18, 0),
       (100, 2025, 45700, 1, 2);
+    CREATE TABLE Races_Templates (TrackID INTEGER, RainMin decimal(4,3), RainMax decimal(4,3),
+      WeekOfYear INTEGER, Disabled INTEGER);
+    INSERT INTO Races_Templates VALUES (2, 0, 0, 8, 0), (1, 0.214, 0.214, 11, 0), (16, 0.3, 0.3, 30, 1);
   `);
   const octets = Buffer.from(db.export());
   db.close();
   return octets;
 }
 
-/** Emballe la base comme un .sav : bourrage, signature, entête, bloc zlib. */
+/**
+ * Emballe la base comme un .sav : préfixe (bourrage + checksum GVAS du
+ * main en hexa, comme le vrai fichier), signature, entête, bloc zlib.
+ */
 function fauxSav(base) {
+  const bloc = zlib.deflateSync(base);
   const entete = Buffer.alloc(5 + 16);
-  entete.writeInt32LE(base.length, 5);
+  entete.writeInt32LE(bloc.length, 5); // taille compressée
   entete.writeInt32LE(base.length, 9); // taille de main.db
-  return Buffer.concat([Buffer.alloc(101_000, 7), SIGNATURE, entete, zlib.deflateSync(base)]);
+  return Buffer.concat([
+    Buffer.alloc(101_000, 7),
+    Buffer.from(`Checksum\0StrProperty\0${md5(base)}\0`, "latin1"),
+    SIGNATURE,
+    entete,
+    bloc,
+  ]);
 }
 
 async function fauxDossier() {
@@ -106,6 +129,104 @@ test("lireSauvegarde rend écuries, pilotes et calendrier de la saison courante"
   assert.deepEqual(s.calendrier.map((c) => c.etat), ["finie", "en-cours", "a-venir"]);
   assert.equal(s.calendrier[1].date, "2026-09-28");
   assert.equal(s.calendrier[1].manche, 2);
+
+  // Gabarits météo : ordre calendaire, circuit désactivé exclu.
+  assert.deepEqual(s.meteo, [
+    { circuitId: 2, circuit: "Bahreïn", pluieMin: 0, pluieMax: 0 },
+    { circuitId: 1, circuit: "Albert Park", pluieMin: 0.214, pluieMax: 0.214 },
+  ]);
+});
+
+// ---------------------------------------------------------------------
+// Écriture (phase 2)
+// ---------------------------------------------------------------------
+
+async function contexteEcriture() {
+  const dossier = await fauxDossier();
+  const dossierBackups = fs.mkdtempSync(path.join(os.tmpdir(), "draftelyx-f1m-backups-"));
+  const chemin = path.join(dossier, "autosave.sav");
+  return { dossier, dossierBackups, chemin, avant: fs.readFileSync(chemin) };
+}
+
+test("ecrireSauvegarde modifie solde, stat et météo, avec copie de secours", async () => {
+  const { dossier, dossierBackups, chemin, avant } = await contexteEcriture();
+  const resultat = await ecrireSauvegarde({
+    modifications: {
+      soldes: [{ ecurieId: 3, solde: 123_456_789 }],
+      stats: [
+        { numero: 69, attribut: "cornering", valeur: 99 },
+        { numero: 6, attribut: "cornering", valeur: 97 }, // dépasse Max (95) : Max suit
+      ],
+      meteo: [{ circuitId: 2, pluieMin: 0, pluieMax: 0.4 }],
+    },
+    dossier,
+    dossierBackups,
+    ouvert: async () => false,
+  });
+  assert.equal(resultat.ok, true);
+  assert.equal(resultat.changements, 4);
+
+  // Copie de secours identique à l'original, octet pour octet.
+  const backup = fs.readFileSync(path.join(dossierBackups, resultat.backup));
+  assert.equal(md5(backup), md5(avant));
+
+  // Les nouvelles valeurs se relisent dans le fichier réécrit.
+  const relu = await lireSauvegarde({ dossier });
+  assert.equal(relu.ok, true);
+  assert.equal(relu.sauvegarde.ecuries.find((e) => e.id === 3).solde, 123_456_789);
+  const ver = relu.sauvegarde.pilotes.find((p) => p.numero === 69);
+  assert.deepEqual(ver.stats.cornering, { valeur: 99, maximum: 100 });
+  const had = relu.sauvegarde.pilotes.find((p) => p.numero === 6);
+  assert.deepEqual(had.stats.cornering, { valeur: 97, maximum: 97 });
+  assert.deepEqual(relu.sauvegarde.meteo[0], { circuitId: 2, circuit: "Bahreïn", pluieMin: 0, pluieMax: 0.4 });
+
+  // Le checksum GVAS du préfixe suit la nouvelle base.
+  const contenu = fs.readFileSync(chemin);
+  assert.ok(contenu.includes(Buffer.from(md5(deplierMainDb(contenu)), "latin1")));
+});
+
+test("ecrireSauvegarde refuse quand le jeu tourne, sans toucher au fichier", async () => {
+  const { dossier, dossierBackups, chemin, avant } = await contexteEcriture();
+  const resultat = await ecrireSauvegarde({
+    modifications: { soldes: [{ ecurieId: 3, solde: 1 }] },
+    dossier,
+    dossierBackups,
+    ouvert: async () => true,
+  });
+  assert.deepEqual(resultat, { ok: false, motif: "jeu-ouvert" });
+  assert.equal(md5(fs.readFileSync(chemin)), md5(avant));
+});
+
+test("ecrireSauvegarde refuse une cible inconnue sans rien écrire", async () => {
+  const { dossier, dossierBackups, chemin, avant } = await contexteEcriture();
+  const resultat = await ecrireSauvegarde({
+    modifications: { soldes: [{ ecurieId: 42, solde: 1 }] },
+    dossier,
+    dossierBackups,
+    ouvert: async () => false,
+  });
+  assert.deepEqual(resultat, { ok: false, motif: "cible-inconnue" });
+  assert.equal(md5(fs.readFileSync(chemin)), md5(avant));
+});
+
+test("ecrireSauvegarde valide bornes et formes avant tout", async () => {
+  const { dossier, dossierBackups } = await contexteEcriture();
+  const cas = [
+    {},
+    { stats: [{ numero: 69, attribut: "cornering", valeur: 101 }] },
+    { stats: [{ numero: 69, attribut: "chassis", valeur: 50 }] },
+    { meteo: [{ circuitId: 2, pluieMin: 0.6, pluieMax: 0.4 }] },
+    { soldes: [{ ecurieId: 3, solde: 1.5 }] },
+  ];
+  for (const modifications of cas) {
+    const resultat = await ecrireSauvegarde({
+      modifications,
+      dossier,
+      dossierBackups,
+      ouvert: async () => false,
+    });
+    assert.deepEqual(resultat, { ok: false, motif: "valeur-invalide" }, JSON.stringify(modifications));
+  }
 });
 
 test("lireSauvegarde dit quand il n'y a pas de sauvegarde", async () => {

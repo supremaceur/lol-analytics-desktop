@@ -2,20 +2,22 @@
 // DRAFTELYX — F1 Manager 2024 : branchement dans l'application
 // =====================================================================
 //
-// Cinq canaux : l'etat (installation detectee, mods et leur etat),
+// Six canaux : l'etat (installation detectee, mods et leur etat),
 // l'action sur un mod (poser, retirer), la lecture de la derniere
-// sauvegarde carriere (editeur, phase 1 — lecture seule), et le
-// pilotage du Race Engineer vocal (etat + lancer/arreter/regler).
-// Chaque appel de la page est verifie : emetteur d'abord, contenu
-// ensuite. La page ne recoit ni chemin, ni empreinte, ni pid — l'etat
-// du jeu, les mods, les donnees de la sauvegarde et le journal du
-// vocal, rien d'autre. L'ecriture refuse quand le jeu tourne
-// (`f1m/mods.js`).
+// sauvegarde carriere (editeur), son ecriture (phase 2 : copie de
+// secours obligatoire, refus jeu ouvert), et le pilotage du Race
+// Engineer vocal (etat + lancer/arreter/regler). Chaque appel de la
+// page est verifie : emetteur d'abord, contenu ensuite. La page ne
+// recoit ni chemin, ni empreinte, ni pid — l'etat du jeu, les mods,
+// les donnees de la sauvegarde et le journal du vocal, rien d'autre.
+// Toute ecriture refuse quand le jeu tourne (`f1m/mods.js`).
+
+const path = require("node:path");
 
 const { origineAutorisee } = require("../wot/decisions");
 const { installationsF1m } = require("./installation");
 const { agir, estUnMod, resumerMods } = require("./mods");
-const { lireSauvegarde } = require("./sauvegarde");
+const { ecrireSauvegarde, lireSauvegarde } = require("./sauvegarde");
 const { creerPiloteVocal } = require("./vocal");
 
 /**
@@ -65,6 +67,21 @@ function brancherF1m({ app, ipcMain, journal, estHoteAutorise, installations = i
     else if (action === "arreter") resultat = vocal.arreter();
     else resultat = { ok: false, motif: "valeur-invalide" };
     return { ...resultat, instantane: vocal.photographier() };
+  });
+
+  // Ecriture de la sauvegarde (editeur, phase 2) : copie de secours
+  // obligatoire dans le dossier de donnees, refus jeu ouvert (sauvegarde.js).
+  ipcMain.handle("rift:f1m-sauvegarde-ecrire", async (evenement, demande) => {
+    if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    try {
+      return await ecrireSauvegarde({
+        modifications: demande?.modifications,
+        dossierBackups: path.join(app.getPath("userData"), "f1m-backups"),
+        journal,
+      });
+    } catch {
+      return { ok: false, motif: "sauvegarde-illisible" };
+    }
   });
 
   ipcMain.handle("rift:f1m-sauvegarde", async (evenement) => {
