@@ -28,11 +28,18 @@ const TAILLE_MIN = Object.freeze({ largeur: 260, hauteur: 300 });
 const TAILLE_MAX = Object.freeze({ largeur: 900, hauteur: 1200 });
 
 /**
+ * Volets affichables (DD10) : tier list saisonnière ou builds de montée
+ * pour les joueurs hors saison. Même liste fermée que `d4/saison.js`.
+ */
+const VOLETS_OVERLAY = Object.freeze(["saison", "histoire"]);
+
+/**
  * @typedef {{
  *   version: number,
  *   avertissementAccepte: boolean,
  *   verrouille: boolean,
  *   opacite: number,
+ *   volet: string,
  *   position: { x: number, y: number } | null,
  *   taille: { largeur: number, hauteur: number },
  * }} ReglagesOverlayD4
@@ -44,6 +51,7 @@ const REGLAGES_OVERLAY_DEFAUT = Object.freeze({
   avertissementAccepte: false,
   verrouille: false,
   opacite: 0.92,
+  volet: "saison",
   position: null, // null : centré sur l'écran principal au premier affichage
   taille: Object.freeze({ largeur: 380, hauteur: 560 }),
 });
@@ -98,9 +106,23 @@ function normaliserReglagesOverlay(brut) {
     avertissementAccepte: source.avertissementAccepte === true,
     verrouille: source.verrouille === true,
     opacite,
+    volet: VOLETS_OVERLAY.includes(source.volet) ? source.volet : defaut.volet,
     position,
     taille,
   };
+}
+
+/**
+ * Contrôle une demande de volet venue du rendu. REFUS hors liste.
+ *
+ * @param {unknown} valeur
+ * @returns {{ ok: true, volet: string } | { ok: false, motif: string }}
+ */
+function controlerVolet(valeur) {
+  if (!VOLETS_OVERLAY.includes(valeur)) {
+    return { ok: false, motif: "volet-inconnu" };
+  }
+  return { ok: true, volet: /** @type {string} */ (valeur) };
 }
 
 /**
@@ -171,7 +193,9 @@ module.exports = {
   TAILLE_MAX,
   TAILLE_MIN,
   VERSION_REGLAGES_OVERLAY,
+  VOLETS_OVERLAY,
   controlerOpacite,
+  controlerVolet,
   ecrireReglagesOverlay,
   lireReglagesOverlay,
   normaliserReglagesOverlay,

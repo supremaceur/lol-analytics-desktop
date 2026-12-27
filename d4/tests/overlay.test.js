@@ -14,6 +14,7 @@ const {
   FICHIER_REGLAGES_OVERLAY,
   REGLAGES_OVERLAY_DEFAUT,
   controlerOpacite,
+  controlerVolet,
   normaliserReglagesOverlay,
   positionVisible,
 } = require("../overlay-reglages");
@@ -79,6 +80,36 @@ test("l'opacité demandée par le rendu est REFUSÉE hors bornes, jamais corrig�
   assert.equal(controlerOpacite(0.1).motif, "hors-bornes");
   assert.equal(controlerOpacite(1.2).motif, "hors-bornes");
   assert.deepEqual(controlerOpacite(0.8), { ok: true, opacite: 0.8 });
+});
+
+test("le volet demandé par le rendu est REFUSÉ hors liste, mémorisé sinon (DD10)", async () => {
+  assert.equal(controlerVolet("eternel").motif, "volet-inconnu");
+  assert.equal(controlerVolet(42).motif, "volet-inconnu");
+  assert.deepEqual(controlerVolet("histoire"), { ok: true, volet: "histoire" });
+  // Un fichier au volet inconnu retombe sur « saison ».
+  assert.equal(normaliserReglagesOverlay({ volet: "campagne" }).volet, "saison");
+  assert.equal(normaliserReglagesOverlay({ volet: "histoire" }).volet, "histoire");
+
+  const { canaux, utilisateur } = brancherFaux();
+  fs.writeFileSync(
+    path.join(utilisateur, FICHIER_REGLAGES_OVERLAY),
+    JSON.stringify({ ...REGLAGES_OVERLAY_DEFAUT, avertissementAccepte: true }),
+    "utf8"
+  );
+  await canaux.get("rift:d4-overlay-basculer")(SITE);
+  const rendu = { sender: FausseFenetre.creees[0].webContents };
+
+  assert.equal((await canaux.get("rift:d4-overlay-volet")(rendu, { volet: "eternel" })).motif, "volet-inconnu");
+  assert.deepEqual(await canaux.get("rift:d4-overlay-volet")(rendu, { volet: "histoire" }), {
+    ok: true,
+    volet: "histoire",
+  });
+  const memorise = JSON.parse(
+    fs.readFileSync(path.join(utilisateur, FICHIER_REGLAGES_OVERLAY), "utf8")
+  );
+  assert.equal(memorise.volet, "histoire");
+  const donnees = await canaux.get("rift:d4-overlay-donnees")(rendu);
+  assert.equal(donnees.volet, "histoire");
 });
 
 test("une position sur un écran débranché est abandonnée (recentrage)", () => {

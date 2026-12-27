@@ -111,6 +111,13 @@ select {
   max-width: 92px; /* « Nécromancien » tronqué fermé, lisible ouvert */
 }
 
+/* Le choix du volet (saison / histoire) vit dans la carte de grille,
+   où la place ne manque pas : libellés entiers. */
+.carte select.volet {
+  max-width: 100%;
+  margin: 2px 0 4px;
+}
+
 /* ---- contenu ---- */
 
 .contenu {

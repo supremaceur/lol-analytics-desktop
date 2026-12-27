@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld("riftOverlay", {
   verrouiller: (verrouille) => ipcRenderer.invoke("rift:d4-overlay-verrouiller", { verrouille }),
   /** Règle l'opacité de la fenêtre (0,4 à 1). */
   opacite: (valeur) => ipcRenderer.invoke("rift:d4-overlay-opacite", { valeur }),
+  /** Choisit le volet affiché : « saison » ou « histoire » (DD10). */
+  volet: (volet) => ipcRenderer.invoke("rift:d4-overlay-volet", { volet }),
   /** Masque la fenêtre (le raccourci la ramène). */
   masquer: () => ipcRenderer.invoke("rift:d4-overlay-masquer"),
   /** Le main demande une actualisation (fenêtre réaffichée, verrou changé). */

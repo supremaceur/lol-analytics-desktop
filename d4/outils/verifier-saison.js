@@ -13,7 +13,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const { validerSaison } = require("../saison");
+const { validerSaison, voletEffectif } = require("../saison");
 
 /**
  * Rapport de couverture d'une saison DÉJÀ validée.
@@ -30,12 +30,26 @@ function rapporterSaison(saison) {
       `données v${saison.versionDonnees})`
   );
   for (const classe of saison.classes) {
-    const builds = saison.builds.filter((b) => b.classe === classe.id);
-    const grille = saison.tiersCompetences.filter((t) => t.classe === classe.id);
+    const builds = saison.builds.filter(
+      (b) => b.classe === classe.id && voletEffectif(b) === "saison"
+    );
+    const histoire = saison.builds.filter(
+      (b) => b.classe === classe.id && voletEffectif(b) === "histoire"
+    );
+    const grille = saison.tiersCompetences.filter(
+      (t) => t.classe === classe.id && voletEffectif(t) === "saison"
+    );
+    const grilleHistoire = saison.tiersCompetences.filter(
+      (t) => t.classe === classe.id && voletEffectif(t) === "histoire"
+    );
     const competences = saison.competences.filter((c) => c.classe === classe.id);
     lignes.push(
       `  ${classe.nom} : ${builds.length} build(s) [${builds.map((b) => b.tier).join(" ") || "—"}], ` +
-        `${competences.length} compétence(s), grille ${grille.length}/${competences.length}`
+        `${competences.length} compétence(s), grille ${grille.length}/${competences.length}` +
+        (histoire.length > 0
+          ? ` ; histoire : ${histoire.length} build(s) [${histoire.map((b) => b.tier).join(" ")}], ` +
+            `grille ${grilleHistoire.length}`
+          : "")
     );
     if (builds.length === 0) manques.push(`${classe.nom} : aucun build`);
     if (competences.length === 0) manques.push(`${classe.nom} : aucune compétence`);

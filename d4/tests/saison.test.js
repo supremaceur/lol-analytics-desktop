@@ -147,6 +147,48 @@ corrompt(
   (s) => { s.tiersCompetences.push({ ...s.tiersCompetences[0] }); },
   "ligne en double"
 );
+corrompt(
+  "un volet de build fantaisiste est refusé",
+  (s) => { s.builds[0].volet = "eternel"; },
+  "volet « eternel »"
+);
+corrompt(
+  "un volet de grille fantaisiste est refusé",
+  (s) => { s.tiersCompetences[0].volet = "campagne"; },
+  "volet « campagne »"
+);
+
+test("volets : histoire accepté, et la grille admet une ligne par volet (DD10)", () => {
+  const saison = saisonSaine();
+  saison.builds.push({
+    id: "barbare-tourbillon-histoire-s15",
+    classe: "barbare",
+    nom: "Barbare Tourbillon",
+    tier: "A",
+    source: "https://exemple.test/leveling",
+    volet: "histoire",
+    competences: [{ id: "barbare-tourbillon" }],
+    affixes: [],
+  });
+  // Même couple classe/compétence que la ligne « saison » : accepté,
+  // car le volet fait partie de la clé d'unicité.
+  saison.tiersCompetences.push({
+    classe: "barbare",
+    competence: "barbare-tourbillon",
+    tier: "A",
+    volet: "histoire",
+  });
+  assert.deepEqual(validerSaison(saison), []);
+
+  // Mais deux lignes du MÊME volet restent refusées.
+  saison.tiersCompetences.push({
+    classe: "barbare",
+    competence: "barbare-tourbillon",
+    tier: "B",
+    volet: "histoire",
+  });
+  assert.ok(validerSaison(saison).some((e) => e.includes("ligne en double")));
+});
 
 test("chargerSaison lit un fichier sain et refuse un fichier corrompu en listant tout", () => {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "d4-saison-"));

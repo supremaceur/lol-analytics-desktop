@@ -35,6 +35,7 @@ const { FICHIER_REGLAGES } = require("./pont");
 const {
   FICHIER_REGLAGES_OVERLAY,
   controlerOpacite,
+  controlerVolet,
   ecrireReglagesOverlay,
   lireReglagesOverlay,
   positionVisible,
@@ -206,6 +207,7 @@ function brancherOverlayD4({ app, ipcMain, journal, estHoteAutorise, electron, d
       avertissementAccepte: true,
       verrouille: reglages.verrouille,
       opacite: reglages.opacite,
+      volet: reglages.volet,
       raccourcis: { basculer: RACCOURCI_BASCULER, verrouiller: RACCOURCI_VERROUILLER },
       catalogue: catalogue.ok ? { ok: true, saison: catalogue.saison } : { ok: false, motif: catalogue.motif },
       buildActif,
@@ -255,6 +257,17 @@ function brancherOverlayD4({ app, ipcMain, journal, estHoteAutorise, electron, d
     }
     if (fenetre && !fenetre.isDestroyed()) fenetre.setOpacity(controle.opacite);
     return { ok: true, opacite: controle.opacite };
+  });
+
+  ipcMain.handle("rift:d4-overlay-volet", (evenement, demande) => {
+    if (!estRenduOverlay(evenement)) return null;
+    const controle = controlerVolet(demande?.volet);
+    if (!controle.ok) return controle;
+    if (!ecrireOverlay({ ...lireOverlay(), volet: controle.volet })) {
+      return { ok: false, motif: "ecriture-impossible" };
+    }
+    journal(`[d4] overlay sur le volet « ${controle.volet} »`);
+    return { ok: true, volet: controle.volet };
   });
 
   ipcMain.handle("rift:d4-overlay-masquer", (evenement) => {

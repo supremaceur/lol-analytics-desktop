@@ -1,7 +1,7 @@
 {
   "format": 1,
   "jeu": "diablo4",
-  "versionDonnees": 2,
+  "versionDonnees": 3,
   "saison": {
     "numero": 16,
     "nom": "Stratagème de Tyraël",
@@ -1905,6 +1905,517 @@
         }
       ],
       "affixes": []
+    },
+    {
+      "id": "voleur-danse-des-poignards-histoire-s16",
+      "classe": "voleur",
+      "nom": "Voleur Danse des poignards",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "voleur-danse-des-poignards"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "necromancien-serviteurs-histoire-s16",
+      "classe": "necromancien",
+      "nom": "Nécromancien Serviteurs",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "necromancien-guerrier-squelette"
+        },
+        {
+          "id": "necromancien-mage-squelette"
+        },
+        {
+          "id": "necromancien-golem"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "demoniste-cri-ardent-histoire-s16",
+      "classe": "demoniste",
+      "nom": "Démoniste Cri ardent",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "demoniste-cri-ardent"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "sorciere-blizzard-histoire-s16",
+      "classe": "sorciere",
+      "nom": "Sorcière Blizzard",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "sorciere-blizzard"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "paladin-bouclier-de-retribution-histoire-s16",
+      "classe": "paladin",
+      "nom": "Paladin Bouclier de rétribution",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "paladin-bouclier-divin"
+        },
+        {
+          "id": "paladin-choc"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "sacresprit-piqueur-histoire-s16",
+      "classe": "sacresprit",
+      "nom": "Sacresprit Piqueur",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "sacresprit-piqueur"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "sacresprit-bris-de-roche-histoire-s16",
+      "classe": "sacresprit",
+      "nom": "Sacresprit Bris de roche",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "sacresprit-bris-de-roche"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "barbare-tourbillon-histoire-s16",
+      "classe": "barbare",
+      "nom": "Barbare Tourbillon",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "barbare-tourbillon"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "druide-orage-histoire-s16",
+      "classe": "druide",
+      "nom": "Druide Orage",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "druide-orage"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "voleur-creve-coeur-histoire-s16",
+      "classe": "voleur",
+      "nom": "Voleur Crève-cœur",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "voleur-creve-coeur"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "sorciere-incineration-histoire-s16",
+      "classe": "sorciere",
+      "nom": "Sorcière Incinération",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "sorciere-incineration"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "barbare-coup-double-histoire-s16",
+      "classe": "barbare",
+      "nom": "Barbare Coup double",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "barbare-coup-double"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "voleur-rafale-histoire-s16",
+      "classe": "voleur",
+      "nom": "Voleur Rafale",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "voleur-rafale"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "druide-compagnons-histoire-s16",
+      "classe": "druide",
+      "nom": "Druide Compagnons",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "druide-loups"
+        },
+        {
+          "id": "druide-corbeaux"
+        },
+        {
+          "id": "druide-lierre-empoisonne"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "sorciere-mur-de-feu-histoire-s16",
+      "classe": "sorciere",
+      "nom": "Sorcière Mur de feu",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "sorciere-mur-de-feu"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "necromancien-afflux-sanguin-histoire-s16",
+      "classe": "necromancien",
+      "nom": "Nécromancien Afflux sanguin",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "necromancien-afflux-sanguin"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "necromancien-section-histoire-s16",
+      "classe": "necromancien",
+      "nom": "Nécromancien Section",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "necromancien-section"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "paladin-marteau-beni-histoire-s16",
+      "classe": "paladin",
+      "nom": "Paladin Marteau béni",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "paladin-marteau-beni"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "sacresprit-main-ecrasante-histoire-s16",
+      "classe": "sacresprit",
+      "nom": "Sacresprit Main écrasante",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "sacresprit-main-ecrasante"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "druide-dechiquetage-histoire-s16",
+      "classe": "druide",
+      "nom": "Druide Déchiquetage",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "druide-dechiquetage"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "demoniste-apocalypse-histoire-s16",
+      "classe": "demoniste",
+      "nom": "Démoniste Apocalypse",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "demoniste-apocalypse"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "demoniste-serviteurs-histoire-s16",
+      "classe": "demoniste",
+      "nom": "Démoniste Serviteurs",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "demoniste-commandement-des-dechus"
+        },
+        {
+          "id": "demoniste-miserable-supplicie"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "druide-pulverisation-histoire-s16",
+      "classe": "druide",
+      "nom": "Druide Pulvérisation",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "druide-pulverisation"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "demoniste-saccage-histoire-s16",
+      "classe": "demoniste",
+      "nom": "Démoniste Saccage",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "demoniste-saccage"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "demoniste-griffes-d-effroi-histoire-s16",
+      "classe": "demoniste",
+      "nom": "Démoniste Griffes d'effroi",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "demoniste-griffes-d-effroi"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "sorciere-pics-de-glace-histoire-s16",
+      "classe": "sorciere",
+      "nom": "Sorcière Blizzard pics de glace",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "sorciere-blizzard"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "voleur-tir-rapide-histoire-s16",
+      "classe": "voleur",
+      "nom": "Voleur Tir rapide",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "voleur-tir-rapide"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "paladin-lance-divine-histoire-s16",
+      "classe": "paladin",
+      "nom": "Paladin Lance divine",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "paladin-lance-divine"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "paladin-zele-histoire-s16",
+      "classe": "paladin",
+      "nom": "Paladin Zèle",
+      "tier": "B",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "paladin-zele"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "barbare-marteau-des-anciens-histoire-s16",
+      "classe": "barbare",
+      "nom": "Barbare Marteau des Anciens",
+      "tier": "C",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "barbare-marteau-des-anciens"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "barbare-dechirure-histoire-s16",
+      "classe": "barbare",
+      "nom": "Barbare Déchirure",
+      "tier": "C",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "barbare-dechirure"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "barbare-frenesie-jet-histoire-s16",
+      "classe": "barbare",
+      "nom": "Barbare Frénésie Jet puissant",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "barbare-frenesie"
+        },
+        {
+          "id": "barbare-jet-puissant"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "voleur-deluge-histoire-s16",
+      "classe": "voleur",
+      "nom": "Voleur Déluge",
+      "tier": "S",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "voleur-deluge"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "voleur-lames-sournoises-histoire-s16",
+      "classe": "voleur",
+      "nom": "Voleur Lames sournoises",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "voleur-lames-sournoises"
+        }
+      ],
+      "affixes": []
+    },
+    {
+      "id": "voleur-tir-penetrant-histoire-s16",
+      "classe": "voleur",
+      "nom": "Voleur Tir pénétrant",
+      "tier": "A",
+      "source": "https://maxroll.gg/d4/tierlists/leveling-tier-list",
+      "volet": "histoire",
+      "competences": [
+        {
+          "id": "voleur-tir-penetrant"
+        }
+      ],
+      "affixes": []
     }
   ],
   "tiersCompetences": [
@@ -2352,6 +2863,252 @@
       "classe": "demoniste",
       "competence": "demoniste-miserable-supplicie",
       "tier": "B"
+    },
+    {
+      "classe": "barbare",
+      "competence": "barbare-coup-double",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "barbare",
+      "competence": "barbare-dechirure",
+      "tier": "C",
+      "volet": "histoire"
+    },
+    {
+      "classe": "barbare",
+      "competence": "barbare-frenesie",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "barbare",
+      "competence": "barbare-jet-puissant",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "barbare",
+      "competence": "barbare-marteau-des-anciens",
+      "tier": "C",
+      "volet": "histoire"
+    },
+    {
+      "classe": "barbare",
+      "competence": "barbare-tourbillon",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "demoniste",
+      "competence": "demoniste-apocalypse",
+      "tier": "B",
+      "volet": "histoire"
+    },
+    {
+      "classe": "demoniste",
+      "competence": "demoniste-commandement-des-dechus",
+      "tier": "B",
+      "volet": "histoire"
+    },
+    {
+      "classe": "demoniste",
+      "competence": "demoniste-cri-ardent",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "demoniste",
+      "competence": "demoniste-griffes-d-effroi",
+      "tier": "B",
+      "volet": "histoire"
+    },
+    {
+      "classe": "demoniste",
+      "competence": "demoniste-miserable-supplicie",
+      "tier": "B",
+      "volet": "histoire"
+    },
+    {
+      "classe": "demoniste",
+      "competence": "demoniste-saccage",
+      "tier": "B",
+      "volet": "histoire"
+    },
+    {
+      "classe": "druide",
+      "competence": "druide-corbeaux",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "druide",
+      "competence": "druide-dechiquetage",
+      "tier": "B",
+      "volet": "histoire"
+    },
+    {
+      "classe": "druide",
+      "competence": "druide-lierre-empoisonne",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "druide",
+      "competence": "druide-loups",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "druide",
+      "competence": "druide-orage",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "druide",
+      "competence": "druide-pulverisation",
+      "tier": "B",
+      "volet": "histoire"
+    },
+    {
+      "classe": "necromancien",
+      "competence": "necromancien-afflux-sanguin",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "necromancien",
+      "competence": "necromancien-golem",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "necromancien",
+      "competence": "necromancien-guerrier-squelette",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "necromancien",
+      "competence": "necromancien-mage-squelette",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "necromancien",
+      "competence": "necromancien-section",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "paladin",
+      "competence": "paladin-bouclier-divin",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "paladin",
+      "competence": "paladin-choc",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "paladin",
+      "competence": "paladin-lance-divine",
+      "tier": "B",
+      "volet": "histoire"
+    },
+    {
+      "classe": "paladin",
+      "competence": "paladin-marteau-beni",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "paladin",
+      "competence": "paladin-zele",
+      "tier": "B",
+      "volet": "histoire"
+    },
+    {
+      "classe": "sacresprit",
+      "competence": "sacresprit-bris-de-roche",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "sacresprit",
+      "competence": "sacresprit-main-ecrasante",
+      "tier": "B",
+      "volet": "histoire"
+    },
+    {
+      "classe": "sacresprit",
+      "competence": "sacresprit-piqueur",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "sorciere",
+      "competence": "sorciere-blizzard",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "sorciere",
+      "competence": "sorciere-incineration",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "sorciere",
+      "competence": "sorciere-mur-de-feu",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "voleur",
+      "competence": "voleur-creve-coeur",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "voleur",
+      "competence": "voleur-danse-des-poignards",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "voleur",
+      "competence": "voleur-deluge",
+      "tier": "S",
+      "volet": "histoire"
+    },
+    {
+      "classe": "voleur",
+      "competence": "voleur-lames-sournoises",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "voleur",
+      "competence": "voleur-rafale",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "voleur",
+      "competence": "voleur-tir-penetrant",
+      "tier": "A",
+      "volet": "histoire"
+    },
+    {
+      "classe": "voleur",
+      "competence": "voleur-tir-rapide",
+      "tier": "B",
+      "volet": "histoire"
     }
   ]
 }

@@ -26,6 +26,20 @@ const VERSION_FORMAT = 1;
 const TIERS = Object.freeze(["S", "A", "B", "C", "D"]);
 
 /**
+ * Volets d'un jeu de données de saison (décision DD10 du 27 déc. 2026) :
+ * « saison » = tier list endgame saisonnière ; « histoire » = builds de
+ * montée 1→70 pour les joueurs hors saison (campagne, royaume Éternel).
+ * Un build ou une ligne de grille SANS champ `volet` appartient au volet
+ * « saison » — les données antérieures restent valides telles quelles.
+ */
+const VOLETS = Object.freeze(["saison", "histoire"]);
+
+/** Volet effectif d'un build ou d'une ligne de grille. */
+function voletEffectif(element) {
+  return element.volet === undefined ? "saison" : element.volet;
+}
+
+/**
  * Identifiants : kebab-case ASCII strict, pour vivre tels quels dans un
  * nom de fichier, une URL ou une clé JSON — les accents restent dans
  * les champs `nom`.
@@ -38,7 +52,7 @@ const ID_VALIDE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /**
  * @typedef {{
  *   id: string, classe: string, nom: string, tier: string,
- *   source: string,
+ *   source: string, volet?: string,
  *   competences: Array<{ id: string, tier?: string }>,
  *   affixes: Array<{ id: string, poids: number }>,
  * }} BuildD4
@@ -50,7 +64,7 @@ const ID_VALIDE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
  *             courante: boolean, reduite: boolean },
  *   classes: ClasseD4[], competences: CompetenceD4[],
  *   affixes: AffixeD4[], builds: BuildD4[],
- *   tiersCompetences: Array<{ classe: string, competence: string, tier: string }>,
+ *   tiersCompetences: Array<{ classe: string, competence: string, tier: string, volet?: string }>,
  * }} SaisonD4
  */
 
@@ -176,6 +190,9 @@ function validerSaison(donnees) {
     if (!estTexte(build.source) || !/^https:\/\//.test(build.source)) {
       erreurs.push(`${ou} : source https attendue (la page publique d'où vient le build)`);
     }
+    if (build.volet !== undefined && !VOLETS.includes(build.volet)) {
+      erreurs.push(`${ou} : volet « ${String(build.volet)} » hors de ${VOLETS.join("/")}`);
+    }
     if (!estTableau(build.competences) || build.competences.length === 0) {
       erreurs.push(`${ou} : au moins une compétence attendue`);
     } else {
@@ -222,7 +239,10 @@ function validerSaison(donnees) {
       erreurs.push(`${ou} : la compétence appartient à une autre classe`);
     }
     if (!TIERS.includes(ligne.tier)) erreurs.push(`${ou} : tier hors de ${TIERS.join("/")}`);
-    const couple = `${ligne.classe}\u0000${ligne.competence}`;
+    if (ligne.volet !== undefined && !VOLETS.includes(ligne.volet)) {
+      erreurs.push(`${ou} : volet « ${String(ligne.volet)} » hors de ${VOLETS.join("/")}`);
+    }
+    const couple = `${ligne.classe}\u0000${ligne.competence}\u0000${voletEffectif(ligne)}`;
     if (couplesVus.has(couple)) erreurs.push(`${ou} : ligne en double`);
     couplesVus.add(couple);
   }
@@ -257,4 +277,4 @@ function chargerSaison(chemin) {
   return /** @type {SaisonD4} */ (donnees);
 }
 
-module.exports = { VERSION_FORMAT, TIERS, validerSaison, chargerSaison };
+module.exports = { VERSION_FORMAT, TIERS, VOLETS, voletEffectif, validerSaison, chargerSaison };

@@ -131,9 +131,17 @@
       return;
     }
 
+    // Volet affiché (DD10) : « saison » (tier list endgame) ou
+    // « histoire » (builds de montée, joueurs hors saison). Mémorisé
+    // par le main ; une valeur inattendue retombe sur « saison ».
+    const voletChoisi = donnees.volet === "histoire" ? "histoire" : "saison";
+    const voletDe = (l) => (l.volet === "histoire" ? "histoire" : "saison");
+
     const nomCompetence = new Map(saison.competences.map((c) => [c.id, c.nom]));
     const tierGrille = new Map(
-      saison.tiersCompetences.map((l) => [`${l.classe}/${l.competence}`, l.tier])
+      saison.tiersCompetences
+        .filter((l) => voletDe(l) === "saison")
+        .map((l) => [`${l.classe}/${l.competence}`, l.tier])
     );
 
     // Build suivi (choisi depuis l'application, écran /d4).
@@ -168,9 +176,53 @@
     // Grille de tiers de la classe choisie.
     const classe = saison.classes.find((c) => c.id === classeChoisie) ?? saison.classes[0];
     const carteGrille = element("section", "carte");
-    carteGrille.append(element("h2", null, `Tiers des compétences — ${classe.nom}`));
+    carteGrille.append(
+      element(
+        "h2",
+        null,
+        voletChoisi === "histoire"
+          ? `Montée (histoire) — ${classe.nom}`
+          : `Tiers des compétences — ${classe.nom}`
+      )
+    );
+
+    const choixVolet = document.createElement("select");
+    choixVolet.className = "volet";
+    choixVolet.title = "Volet affiché";
+    for (const [valeur, libelle] of [
+      ["saison", `Saison ${saison.saison.numero}`],
+      ["histoire", "Histoire / Éternel"],
+    ]) {
+      const option = document.createElement("option");
+      option.value = valeur;
+      option.textContent = libelle;
+      choixVolet.append(option);
+    }
+    choixVolet.value = voletChoisi;
+    choixVolet.addEventListener("change", async () => {
+      const reponse = await window.riftOverlay.volet(choixVolet.value);
+      if (reponse && reponse.ok === true) {
+        donnees.volet = reponse.volet;
+        rendrePanneau(donnees);
+      } else {
+        choixVolet.value = voletChoisi; // demande refusée : rien ne change
+      }
+    });
+    carteGrille.append(choixVolet);
+
+    if (voletChoisi === "histoire") {
+      carteGrille.append(
+        element(
+          "p",
+          "sourd",
+          "Builds de montée 1→70, pour la campagne et le royaume Éternel. " +
+            "Endgame Éternel : la liste de saison s'applique, pouvoirs saisonniers en moins."
+        )
+      );
+    }
+
     const lignes = saison.tiersCompetences
-      .filter((l) => l.classe === classe.id)
+      .filter((l) => l.classe === classe.id && voletDe(l) === voletChoisi)
       .sort(
         (a, b) =>
           ORDRE_TIERS.indexOf(a.tier) - ORDRE_TIERS.indexOf(b.tier) ||
@@ -186,6 +238,9 @@
         element("span", "nom", nomCompetence.get(ligneGrille.competence) ?? ligneGrille.competence)
       );
       carteGrille.append(ligne);
+    }
+    if (lignes.length === 0) {
+      carteGrille.append(element("p", "sourd", "Aucune donnée pour ce volet."));
     }
     contenu.append(carteGrille);
 
