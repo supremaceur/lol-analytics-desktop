@@ -261,6 +261,30 @@ async function lireSauvegarde({ dossier } = {}) {
         sprint: typeWeekend === 1,
       }));
 
+    // Evolutions voiture de l'ecurie jouee : pieces montees sur la
+    // voiture 1 (les deux voitures partagent les memes designs) et
+    // leurs stats (DRSDelta, appuis, preservation des pneus...).
+    // UnitValue = valeur affichee par le jeu ; Value (interne) suit
+    // proportionnellement a l'ecriture. Stats 11/12 : obsoletes.
+    const evolutions = [];
+    if (joueur) {
+      const parType = new Map();
+      for (const v of lignes(db, `
+        SELECT l."PartType" AS type, l."DesignID" AS designId,
+               v."PartStat" AS stat, v."UnitValue" AS unite
+        FROM "Parts_CarLoadout" l
+        JOIN "Parts_Designs_StatValues" v ON v."DesignID" = l."DesignID"
+        WHERE l."TeamID" = $equipe AND l."LoadoutID" = 1
+          AND v."PartStat" NOT IN (11, 12)
+        ORDER BY l."PartType", v."PartStat"`, { $equipe: joueur.id })) {
+        if (!parType.has(v.type)) {
+          parType.set(v.type, { type: v.type, designId: v.designId, stats: [] });
+          evolutions.push(parType.get(v.type));
+        }
+        parType.get(v.type).stats.push({ stat: v.stat, unite: v.unite });
+      }
+    }
+
     const saison = lignes(db, 'SELECT MAX("SeasonID") AS saison FROM "Races"')[0]?.saison ?? null;
     const calendrier = lignes(db, `
       SELECT "RaceID" AS mancheId, "TrackID" AS circuitId, "Day" AS jour, "State" AS etat,
@@ -288,6 +312,7 @@ async function lireSauvegarde({ dossier } = {}) {
         pilotes,
         calendrier,
         meteo,
+        evolutions,
       },
     };
   } catch {
@@ -323,9 +348,10 @@ const estTaux = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && 
  */
 function preparerModifications(modifications) {
   if (typeof modifications !== "object" || modifications === null) return null;
-  const { soldes = [], stats = [], meteo = [], sprints = [], seances = [] } = modifications;
-  if (![soldes, stats, meteo, sprints, seances].every(Array.isArray)) return null;
-  const nombre = soldes.length + stats.length + meteo.length + sprints.length + seances.length;
+  const { soldes = [], stats = [], meteo = [], sprints = [], seances = [], evolutions = [] } = modifications;
+  if (![soldes, stats, meteo, sprints, seances, evolutions].every(Array.isArray)) return null;
+  const nombre =
+    soldes.length + stats.length + meteo.length + sprints.length + seances.length + evolutions.length;
   if (nombre === 0 || nombre > MODIFS_MAX) return null;
 
   const ordres = [];
@@ -367,6 +393,21 @@ function preparerModifications(modifications) {
       sql: `UPDATE "Races" SET "${colonnes[0]}" = $pluie, "${colonnes[1]}" = $etat
             WHERE "RaceID" = $id AND "State" = 0`,
       params: { $pluie: m.etat >= 8 ? 1 : 0, $etat: m.etat, $id: m.mancheId },
+    });
+  }
+  // Stat d'une piece (evolutions voiture) : la page donne la nouvelle
+  // valeur AFFICHEE (UnitValue) ; la valeur interne (Value) suit
+  // proportionnellement, sans formule a deviner. La garde UnitValue > 0
+  // protege la division (une stat a zero compte 0 ligne -> cible-inconnue).
+  for (const m of evolutions) {
+    if (!estEntier(m?.designId, 1, 999999) || !estEntier(m?.stat, 0, 15)) return null;
+    if (typeof m?.unite !== "number" || !Number.isFinite(m.unite)) return null;
+    if (m.unite <= 0 || m.unite > 10000) return null;
+    ordres.push({
+      sql: `UPDATE "Parts_Designs_StatValues"
+            SET "Value" = "Value" * $u / "UnitValue", "UnitValue" = $u
+            WHERE "DesignID" = $d AND "PartStat" = $s AND "UnitValue" > 0`,
+      params: { $u: m.unite, $d: m.designId, $s: m.stat },
     });
   }
   // Week-end sprint ou classique : le gabarit, donc les saisons generees

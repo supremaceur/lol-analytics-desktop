@@ -54,6 +54,15 @@ async function fausseBase() {
       WeekOfYear INTEGER, Disabled INTEGER, WeekendType INTEGER);
     INSERT INTO Races_Templates VALUES
       (2, 0, 0, 8, 0, 0), (1, 0.214, 0.214, 11, 0, 1), (16, 0.3, 0.3, 30, 1, 0);
+    CREATE TABLE Parts_CarLoadout (TeamID INTEGER, LoadoutID INTEGER, PartType INTEGER,
+      DesignID INTEGER, ItemID INTEGER);
+    INSERT INTO Parts_CarLoadout VALUES
+      (3, 1, 4, 585, 2953), (3, 1, 7, 516, 2631), (3, 2, 4, 585, 2924), (1, 1, 4, 99, 10);
+    CREATE TABLE Parts_Designs_StatValues (DesignID INTEGER, PartStat INTEGER,
+      Value FLOAT, UnitValue FLOAT, DesignFocus INTEGER, ExpertiseGain FLOAT, ExpertiseEffect FLOAT);
+    INSERT INTO Parts_Designs_StatValues VALUES
+      (585, 3, 675.7, 67.57, 1, 36.3, 0.7), (585, 11, 1, 1, 0, 0, 0), (585, 15, 0, 3800, 0, 0, 0),
+      (516, 7, 800, 4.0, 1, 20, 0.8), (99, 3, 500, 50, 1, 10, 0.5);
   `);
   const octets = Buffer.from(db.export());
   db.close();
@@ -144,6 +153,12 @@ test("lireSauvegarde rend écuries, pilotes et calendrier de la saison courante"
     { circuitId: 2, circuit: "Bahreïn", pluieMin: 0, pluieMax: 0, sprint: false },
     { circuitId: 1, circuit: "Albert Park", pluieMin: 0.214, pluieMax: 0.214, sprint: true },
   ]);
+
+  // Évolutions : écurie jouée, voiture 1 seulement, stat obsolète (11) exclue.
+  assert.deepEqual(s.evolutions, [
+    { type: 4, designId: 585, stats: [{ stat: 3, unite: 67.57 }, { stat: 15, unite: 3800 }] },
+    { type: 7, designId: 516, stats: [{ stat: 7, unite: 4 }] },
+  ]);
 });
 
 // ---------------------------------------------------------------------
@@ -169,13 +184,14 @@ test("ecrireSauvegarde modifie solde, stat et météo, avec copie de secours", a
       meteo: [{ circuitId: 2, pluieMin: 0, pluieMax: 0.4 }],
       sprints: [{ circuitId: 2, sprint: true }, { circuitId: 1, sprint: false }],
       seances: [{ mancheId: 216, seance: "course", etat: 16 }],
+      evolutions: [{ designId: 585, stat: 3, unite: 80 }],
     },
     dossier,
     dossierBackups,
     ouvert: async () => false,
   });
   assert.equal(resultat.ok, true);
-  assert.equal(resultat.changements, 7);
+  assert.equal(resultat.changements, 8);
 
   // Copie de secours identique à l'original, octet pour octet.
   const backup = fs.readFileSync(path.join(dossierBackups, resultat.backup));
@@ -195,6 +211,16 @@ test("ecrireSauvegarde modifie solde, stat et météo, avec copie de secours", a
   assert.equal(relu.sauvegarde.meteo[1].sprint, false);
   // La séance course de la manche à venir est passée de forte pluie (32) à pluie (16).
   assert.deepEqual(relu.sauvegarde.calendrier[2].meteo, { essais: 4, qualifs: 2, course: 16 });
+  // L'évolution : UnitValue posée à 80, Value interne suit le même rapport.
+  const aileron = relu.sauvegarde.evolutions.find((p) => p.designId === 585);
+  assert.deepEqual(aileron.stats.find((st) => st.stat === 3), { stat: 3, unite: 80 });
+  const SQL = await require("sql.js")();
+  const relecture = new SQL.Database(new Uint8Array(deplierMainDb(fs.readFileSync(chemin))));
+  const [valeur] = relecture.exec(
+    "SELECT Value FROM Parts_Designs_StatValues WHERE DesignID = 585 AND PartStat = 3"
+  )[0].values[0];
+  relecture.close();
+  assert.ok(Math.abs(valeur - (675.7 * 80) / 67.57) < 1e-6);
 
   // Le checksum GVAS du préfixe suit la nouvelle base.
   const contenu = fs.readFileSync(chemin);
