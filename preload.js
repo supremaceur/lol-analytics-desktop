@@ -288,6 +288,16 @@ contextBridge.exposeInMainWorld("rift", {
       installer: () => ipcRenderer.invoke("rift:f1m-vocal", { action: "installer" }),
     },
     /**
+     * Dashboard temps reel (serveur local du meme projet, port 8123) :
+     * etat et pilotage. Lance aussi tout seul a l'ouverture de la page
+     * /f1m/dashboard. Exposes a partir de la version 1.2.65.
+     */
+    dash: {
+      obtenir: () => ipcRenderer.invoke("rift:f1m-dash-obtenir"),
+      lancer: () => ipcRenderer.invoke("rift:f1m-dash", { action: "lancer" }),
+      arreter: () => ipcRenderer.invoke("rift:f1m-dash", { action: "arreter" }),
+    },
+    /**
      * Analyse du dossier Content\Paks complet : fichiers du jeu, mods
      * Draftelyx et mods tiers, avec quarantaine reversible des mods
      * tiers. Exposee a partir de la version 1.2.59.

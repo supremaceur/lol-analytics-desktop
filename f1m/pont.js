@@ -2,11 +2,13 @@
 // DRAFTELYX — F1 Manager 2024 : branchement dans l'application
 // =====================================================================
 //
-// Sept canaux : l'etat (installation detectee, mods et leur etat),
+// Neuf canaux : l'etat (installation detectee, mods et leur etat),
 // l'action sur un mod (poser, retirer), la lecture de la derniere
 // sauvegarde carriere (editeur), son ecriture (phase 2 : copie de
 // secours obligatoire, refus jeu ouvert), le pilotage du Race
-// Engineer vocal (etat + lancer/arreter/regler), et l'analyse du
+// Engineer vocal (etat + lancer/arreter/regler), celui du dashboard
+// temps reel (etat + lancer/arreter, lancement auto a l'ouverture de
+// la page /f1m/dashboard, 1.2.65+), et l'analyse du
 // dossier Paks complet (mods tiers compris, quarantaine reversible,
 // 1.2.59+). Chaque appel de la
 // page est verifie : emetteur d'abord, contenu ensuite. La page ne
@@ -17,6 +19,7 @@
 const path = require("node:path");
 
 const { origineAutorisee } = require("../wot/decisions");
+const { creerPiloteDashboard } = require("./dashboard");
 const { installationsF1m } = require("./installation");
 const { agir, estUnMod, resumerMods } = require("./mods");
 const { analyserPaks, bougerPak } = require("./paks");
@@ -52,8 +55,40 @@ function brancherF1m({ app, ipcMain, journal, estHoteAutorise, installations = i
 
   // Pilotage du Race Engineer vocal (projet Python du poste).
   const vocal = creerPiloteVocal({ dossierDonnees: app.getPath("userData"), journal });
+  // Dashboard temps réel : même projet, processus séparé (port 8123).
+  const dash = creerPiloteDashboard({ dossierDonnees: app.getPath("userData"), journal });
   app.on("will-quit", () => {
     vocal.arreter();
+    dash.arreter();
+  });
+
+  // Lancement AUTOMATIQUE du dashboard à l'ouverture de la page
+  // /f1m/dashboard (constat du 28/12/2026 : la page disait « ne répond
+  // pas » sans aucun bouton pour le lancer — la sonde de la page déjà
+  // déployée le trouve dès qu'il tourne, aucun changement du site requis).
+  // Au plus une tentative toutes les 30 s : si un dashboard externe
+  // occupe déjà le port, le nôtre s'éteint tout seul et on ne spamme pas.
+  let derniereTentativeAuto = 0;
+  function lancerAuto(url) {
+    if (!origineAutorisee(url, estHoteAutorise, app.isPackaged)) return;
+    let chemin;
+    try {
+      chemin = new URL(url).pathname;
+    } catch {
+      return;
+    }
+    if (!chemin.startsWith("/f1m/dashboard")) return;
+    const instantane = dash.photographier();
+    if (instantane.etat === "lance" || instantane.projet !== "present") return;
+    const maintenant = Date.now();
+    if (maintenant - derniereTentativeAuto < 30_000) return;
+    derniereTentativeAuto = maintenant;
+    const resultat = dash.lancer();
+    if (resultat.ok) journal("[f1m-dash] lancement auto (page dashboard ouverte)");
+  }
+  app.on("web-contents-created", (_evenement, contenu) => {
+    contenu.on("did-navigate", (_e, url) => lancerAuto(url));
+    contenu.on("did-navigate-in-page", (_e, url) => lancerAuto(url));
   });
 
   ipcMain.handle("rift:f1m-vocal-obtenir", (evenement) => {
@@ -71,6 +106,21 @@ function brancherF1m({ app, ipcMain, journal, estHoteAutorise, installations = i
     else if (action === "installer") resultat = vocal.installer();
     else resultat = { ok: false, motif: "valeur-invalide" };
     return { ...resultat, instantane: vocal.photographier() };
+  });
+
+  ipcMain.handle("rift:f1m-dash-obtenir", (evenement) => {
+    if (!autorise(evenement)) return null;
+    return dash.photographier();
+  });
+
+  ipcMain.handle("rift:f1m-dash", (evenement, demande) => {
+    if (!autorise(evenement)) return { ok: false, motif: "origine-refusee" };
+    const action = demande?.action;
+    let resultat;
+    if (action === "lancer") resultat = dash.lancer();
+    else if (action === "arreter") resultat = dash.arreter();
+    else resultat = { ok: false, motif: "valeur-invalide" };
+    return { ...resultat, instantane: dash.photographier() };
   });
 
   // Ecriture de la sauvegarde (editeur, phase 2) : copie de secours
