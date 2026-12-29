@@ -35,7 +35,9 @@ try {
   [void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
   Add-Type -AssemblyName System.Runtime.WindowsRuntime
 
-  $chemin = $Image
+  # WinRT exige des antislashs : un chemin venu avec des barres obliques
+  # est normalisé plutôt que refusé.
+  $chemin = $Image -replace "/", "\"
   if ($chemin -eq "") {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing

@@ -79,7 +79,9 @@ function lireEcran(options = {}) {
     options.cheminScript ?? SCRIPT_OCR,
   ];
   if (typeof options.cheminImage === "string" && options.cheminImage !== "") {
-    args.push("-Image", options.cheminImage);
+    // WinRT (GetFileFromPathAsync) refuse les barres obliques : chemin
+    // absolu en antislashs, toujours (piège consigné au lot 1).
+    args.push("-Image", path.resolve(options.cheminImage));
   }
   return new Promise((resoudre) => {
     executer(
