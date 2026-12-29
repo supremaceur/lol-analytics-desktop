@@ -39,6 +39,7 @@
       "f1m/paquets/*",
       "d4/*.js",
       "d4/donnees/*",
+      "d4/ocr/*",
       "d4/overlay/*",
       "wows/mod/*"
     ],

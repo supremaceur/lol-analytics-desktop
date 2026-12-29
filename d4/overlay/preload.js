@@ -27,4 +27,8 @@ contextBridge.exposeInMainWorld("riftOverlay", {
   surActualisation: (rappel) => {
     ipcRenderer.on("d4-overlay-actualiser", () => rappel());
   },
+  /** Le main pousse le verdict d'un objet noté (raccourci de notation). */
+  surVerdict: (rappel) => {
+    ipcRenderer.on("d4-overlay-verdict", (_evenement, verdict) => rappel(verdict));
+  },
 });

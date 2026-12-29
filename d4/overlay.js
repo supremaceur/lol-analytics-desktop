@@ -5,8 +5,11 @@
 // La fenêtre par-dessus le jeu : toujours au premier plan, déplaçable,
 // raccourcis clavier pour l'afficher/masquer et la verrouiller. Elle
 // montre le panneau de builds et de tiers de la Phase 2, depuis les
-// données embarquées. **Elle ne lit rien du jeu** : ni capture, ni OCR,
-// ni mémoire — décision durable `diablo4-voie-ocr` (dépôt du site).
+// données embarquées. Depuis la Phase 4, un raccourci dédié capture
+// l'écran et note l'objet survolé (OCR Windows, modules `./ocr` et
+// `./notation`) — c'est la SEULE lecture, sur demande explicite :
+// **jamais** de mémoire du jeu, d'injection ni de modification de son
+// interface — décision durable `diablo4-voie-ocr` (dépôt du site).
 //
 // Trois garde-fous :
 // 1. AVERTISSEMENT D'ABORD (DD7). Tant que l'avertissement n'a pas été
@@ -31,6 +34,7 @@ const path = require("node:path");
 const { origineAutorisee } = require("../wot/decisions");
 const { creerLecteurCatalogue } = require("./catalogue");
 const { lireReglages } = require("./build-actif");
+const { noterObjet } = require("./notation");
 const { FICHIER_REGLAGES } = require("./pont");
 const {
   FICHIER_REGLAGES_OVERLAY,
@@ -44,6 +48,14 @@ const {
 /** Raccourcis globaux, fixes pour cette phase (documentés à l'écran). */
 const RACCOURCI_BASCULER = "CommandOrControl+Alt+O";
 const RACCOURCI_VERROUILLER = "CommandOrControl+Alt+L";
+const RACCOURCI_NOTER = "CommandOrControl+Alt+N";
+
+/** Les trois raccourcis, tels que l'état et le rendu les annoncent. */
+const RACCOURCIS = Object.freeze({
+  basculer: RACCOURCI_BASCULER,
+  verrouiller: RACCOURCI_VERROUILLER,
+  noter: RACCOURCI_NOTER,
+});
 
 /**
  * Avertissement affiché avant la première activation (DD7). Texte
@@ -66,9 +78,12 @@ const TEXTE_AVERTISSEMENT = [
  *           globalShortcut: import('electron').GlobalShortcut,
  *           screen: import('electron').Screen }} contexte.electron
  * @param {string} [contexte.dossierDonnees] remplaçable en test (saisons)
+ * @param {{ lireEcran: typeof import('./ocr').lireEcran }} [contexte.ocr]
+ *   remplaçable en test (pas de capture réelle dans les essais)
  */
-function brancherOverlayD4({ app, ipcMain, journal, estHoteAutorise, electron, dossierDonnees }) {
+function brancherOverlayD4({ app, ipcMain, journal, estHoteAutorise, electron, dossierDonnees, ocr }) {
   const { BrowserWindow, globalShortcut, screen } = electron;
+  const lireEcran = ocr && ocr.lireEcran ? ocr.lireEcran : require("./ocr").lireEcran;
   const lireCatalogue = creerLecteurCatalogue(...(dossierDonnees ? [dossierDonnees] : []));
   const cheminReglagesOverlay = path.join(app.getPath("userData"), FICHIER_REGLAGES_OVERLAY);
   const cheminReglagesD4 = path.join(app.getPath("userData"), FICHIER_REGLAGES);
@@ -150,7 +165,7 @@ function brancherOverlayD4({ app, ipcMain, journal, estHoteAutorise, electron, d
       visible: Boolean(fenetre && !fenetre.isDestroyed() && fenetre.isVisible()),
       avertissementAccepte: reglages.avertissementAccepte,
       verrouille: reglages.verrouille,
-      raccourcis: { basculer: RACCOURCI_BASCULER, verrouiller: RACCOURCI_VERROUILLER },
+      raccourcis: RACCOURCIS,
     };
   }
 
@@ -195,7 +210,7 @@ function brancherOverlayD4({ app, ipcMain, journal, estHoteAutorise, electron, d
         ok: true,
         avertissementAccepte: false,
         texteAvertissement: TEXTE_AVERTISSEMENT,
-        raccourcis: { basculer: RACCOURCI_BASCULER, verrouiller: RACCOURCI_VERROUILLER },
+        raccourcis: RACCOURCIS,
       };
     }
     const catalogue = lireCatalogue();
@@ -208,10 +223,81 @@ function brancherOverlayD4({ app, ipcMain, journal, estHoteAutorise, electron, d
       verrouille: reglages.verrouille,
       opacite: reglages.opacite,
       volet: reglages.volet,
-      raccourcis: { basculer: RACCOURCI_BASCULER, verrouiller: RACCOURCI_VERROUILLER },
+      raccourcis: RACCOURCIS,
       catalogue: catalogue.ok ? { ok: true, saison: catalogue.saison } : { ok: false, motif: catalogue.motif },
       buildActif,
     };
+  }
+
+  // ------------------------------------------------------------------
+  // Notation de l'objet survolé (Phase 4) : capture d'écran + OCR sur
+  // demande explicite (raccourci), verdict poussé au rendu. L'overlay
+  // devient invisible le temps de la capture pour ne pas se lire
+  // lui-même. Tout échec donne un verdict « illisible » ou
+  // « indisponible » motivé — jamais d'exception, jamais deviné.
+  // ------------------------------------------------------------------
+  let notationEnCours = false;
+
+  /** Traduit un refus de lecture en motif lisible à l'écran. */
+  function motifLecture(lecture) {
+    const motif = lecture && typeof lecture.motif === "string" ? lecture.motif : "";
+    if (motif === "aucun-pack-ocr") {
+      return "Aucun pack de langue OCR Windows sur ce poste : rien ne peut être lu.";
+    }
+    if (motif === "delai-depasse") return "La lecture de l'écran a dépassé le délai.";
+    return "Rien d'exploitable n'a été lu à l'écran.";
+  }
+
+  /** Construit le verdict complet à partir d'une lecture d'écran. */
+  function construireVerdict(lecture) {
+    const vide = { correspondances: [], poidsTrouve: 0, poidsTotal: 0 };
+    if (!lecture || lecture.ok !== true) {
+      return { verdict: "illisible", motif: motifLecture(lecture), ...vide };
+    }
+    const catalogue = lireCatalogue();
+    if (!catalogue.ok) {
+      return { verdict: "indisponible", motif: "La saison embarquée est illisible.", ...vide };
+    }
+    const buildActif = lireReglages(
+      cheminReglagesD4,
+      new Set(catalogue.saison.builds.map((b) => b.id))
+    ).buildActif;
+    const build = buildActif
+      ? catalogue.saison.builds.find((b) => b.id === buildActif) ?? null
+      : null;
+    if (!build) {
+      return {
+        verdict: "indisponible",
+        motif: "Aucun build suivi — choisis-le dans l'application, écran Diablo 4.",
+        ...vide,
+      };
+    }
+    return noterObjet(lecture.lignes, build, catalogue.saison);
+  }
+
+  async function noterObjetVise() {
+    const reglages = lireOverlay();
+    if (!reglages.avertissementAccepte) return;
+    if (notationEnCours) return;
+    notationEnCours = true;
+    try {
+      if (!fenetre || fenetre.isDestroyed() || !fenetre.isVisible()) basculer();
+      let lecture;
+      // Invisible pendant la capture : l'overlay ne doit pas se lire lui-même.
+      if (fenetre && !fenetre.isDestroyed()) fenetre.setOpacity(0);
+      try {
+        lecture = await lireEcran();
+      } finally {
+        if (fenetre && !fenetre.isDestroyed()) fenetre.setOpacity(lireOverlay().opacite);
+      }
+      const verdict = construireVerdict(lecture);
+      if (fenetre && !fenetre.isDestroyed()) {
+        fenetre.webContents.send("d4-overlay-verdict", verdict);
+      }
+      journal(`[d4] objet noté : ${verdict.verdict} (${verdict.motif})`);
+    } finally {
+      notationEnCours = false;
+    }
   }
 
   // ------------------------------------------------------------------
@@ -308,6 +394,13 @@ function brancherOverlayD4({ app, ipcMain, journal, estHoteAutorise, electron, d
         verrouiller(!reglages.verrouille);
       },
     ],
+    [
+      RACCOURCI_NOTER,
+      () =>
+        noterObjetVise().catch(() => {
+          journal("[d4] notation interrompue par une erreur inattendue");
+        }),
+    ],
   ]) {
     let pris = false;
     try {
@@ -324,6 +417,7 @@ function brancherOverlayD4({ app, ipcMain, journal, estHoteAutorise, electron, d
 module.exports = {
   RACCOURCI_BASCULER,
   RACCOURCI_VERROUILLER,
+  RACCOURCI_NOTER,
   TEXTE_AVERTISSEMENT,
   brancherOverlayD4,
 };

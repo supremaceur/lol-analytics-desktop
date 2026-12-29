@@ -21,6 +21,7 @@ const {
 const {
   RACCOURCI_BASCULER,
   RACCOURCI_VERROUILLER,
+  RACCOURCI_NOTER,
   TEXTE_AVERTISSEMENT,
   brancherOverlayD4,
 } = require("../overlay");
@@ -40,6 +41,11 @@ function poserSaison(dossier) {
     nom: "Tourbillon",
     nomEn: "Whirlwind",
   });
+  saison.affixes.push({
+    id: "chance-de-coups-critiques",
+    nom: "Chance de coups critiques",
+    nomEn: "Critical Strike Chance",
+  });
   saison.builds.push({
     id: "barbare-tourbillon-s16",
     classe: "barbare",
@@ -47,7 +53,7 @@ function poserSaison(dossier) {
     tier: "S",
     source: "https://exemple.test/b",
     competences: [{ id: "barbare-tourbillon" }],
-    affixes: [],
+    affixes: [{ id: "chance-de-coups-critiques", poids: 1 }],
   });
   fs.writeFileSync(path.join(dossier, "saison-16.json"), JSON.stringify(saison), "utf8");
 }
@@ -137,7 +143,14 @@ class FausseFenetre {
     this.fichierCharge = null;
     this.cadre = { x: 10, y: 20, width: 380, height: 560 };
     this.ecoutes = new Map();
-    this.webContents = { envois: [], send: (canal) => this.webContents.envois.push(canal) };
+    this.webContents = {
+      envois: [],
+      charges: [],
+      send: (canal, charge) => {
+        this.webContents.envois.push(canal);
+        this.webContents.charges.push(charge);
+      },
+    };
     FausseFenetre.creees.push(this);
   }
   setAlwaysOnTop(actif, niveau) { this.auDessus = { actif, niveau }; }
@@ -154,7 +167,7 @@ class FausseFenetre {
 }
 FausseFenetre.creees = [];
 
-function brancherFaux() {
+function brancherFaux(ocr) {
   const donnees = dossierTemporaire("d4-overlay-donnees-");
   const utilisateur = dossierTemporaire("d4-overlay-user-");
   poserSaison(donnees);
@@ -162,6 +175,7 @@ function brancherFaux() {
   const raccourcis = new Map();
   const canaux = new Map();
   brancherOverlayD4({
+    ...(ocr ? { ocr } : {}),
     app: { isPackaged: false, getPath: () => utilisateur },
     ipcMain: { handle: (canal, fonction) => canaux.set(canal, fonction) },
     journal: () => {},
@@ -257,6 +271,7 @@ test("overlay : build actif lu, verrou, opacité, cadre mémorisé, raccourcis",
   assert.deepEqual(donnees.raccourcis, {
     basculer: RACCOURCI_BASCULER,
     verrouiller: RACCOURCI_VERROUILLER,
+    noter: RACCOURCI_NOTER,
   });
 
   // Verrou : clics traversants, plus de redimensionnement, mémorisé.
@@ -280,8 +295,8 @@ test("overlay : build actif lu, verrou, opacité, cadre mémorisé, raccourcis",
   assert.equal(ecrit.opacite, 0.6);
   assert.equal(ecrit.verrouille, true);
 
-  // Les deux raccourcis sont enregistrés ; celui de bascule masque puis remontre.
-  assert.deepEqual([...raccourcis.keys()], [RACCOURCI_BASCULER, RACCOURCI_VERROUILLER]);
+  // Les trois raccourcis sont enregistrés ; celui de bascule masque puis remontre.
+  assert.deepEqual([...raccourcis.keys()], [RACCOURCI_BASCULER, RACCOURCI_VERROUILLER, RACCOURCI_NOTER]);
   raccourcis.get(RACCOURCI_BASCULER)();
   assert.equal(fenetre.visible, false);
   raccourcis.get(RACCOURCI_BASCULER)();
@@ -310,4 +325,77 @@ test("overlay : une position hors des écrans présents n'est pas réutilisée",
   const fenetre = FausseFenetre.creees[0];
   assert.equal("x" in fenetre.options, false); // recentrage laissé à Electron
   assert.equal("y" in fenetre.options, false);
+});
+
+test("notation (Phase 4) : capture sur raccourci, overlay invisible pendant, verdict poussé", async () => {
+  const lectures = [];
+  const ocr = {
+    lireEcran: async () => {
+      // Au moment de la capture, l'overlay doit être invisible (opacité 0).
+      lectures.push(FausseFenetre.creees[0].opacite);
+      return { ok: true, langue: "fr-FR", lignes: ["+ 7,5 % de chances de coups critiques"] };
+    },
+  };
+  const { raccourcis, utilisateur } = brancherFaux(ocr);
+  fs.writeFileSync(
+    path.join(utilisateur, FICHIER_REGLAGES_OVERLAY),
+    JSON.stringify({ ...REGLAGES_OVERLAY_DEFAUT, avertissementAccepte: true }),
+    "utf8"
+  );
+  fs.writeFileSync(
+    path.join(utilisateur, "d4-reglages.json"),
+    JSON.stringify({ version: 1, buildActif: "barbare-tourbillon-s16" }),
+    "utf8"
+  );
+
+  // Le raccourci affiche l'overlay si besoin, capture, note, pousse.
+  await raccourcis.get(RACCOURCI_NOTER)();
+  const fenetre = FausseFenetre.creees[0];
+  assert.deepEqual(lectures, [0]); // invisible pendant la capture
+  assert.equal(fenetre.opacite, REGLAGES_OVERLAY_DEFAUT.opacite); // restaurée après
+  assert.equal(fenetre.webContents.envois.includes("d4-overlay-verdict"), true);
+  const verdict = fenetre.webContents.charges.at(-1);
+  assert.equal(verdict.verdict, "S"); // poids 1/1 retrouvé
+  assert.equal(verdict.poidsTrouve, 1);
+  assert.deepEqual(verdict.correspondances.map((c) => c.id), ["chance-de-coups-critiques"]);
+});
+
+test("notation : échec d'OCR et build absent donnent des refus motivés, jamais devinés", async () => {
+  // OCR indisponible → « illisible » avec le motif du pack manquant.
+  {
+    const ocr = { lireEcran: async () => ({ ok: false, motif: "aucun-pack-ocr" }) };
+    const { raccourcis, utilisateur } = brancherFaux(ocr);
+    fs.writeFileSync(
+      path.join(utilisateur, FICHIER_REGLAGES_OVERLAY),
+      JSON.stringify({ ...REGLAGES_OVERLAY_DEFAUT, avertissementAccepte: true }),
+      "utf8"
+    );
+    await raccourcis.get(RACCOURCI_NOTER)();
+    const verdict = FausseFenetre.creees[0].webContents.charges.at(-1);
+    assert.equal(verdict.verdict, "illisible");
+    assert.match(verdict.motif, /pack de langue OCR/);
+  }
+  // Pas de build suivi → « indisponible ».
+  {
+    const ocr = { lireEcran: async () => ({ ok: true, langue: "fr-FR", lignes: ["texte"] }) };
+    const { raccourcis, utilisateur } = brancherFaux(ocr);
+    fs.writeFileSync(
+      path.join(utilisateur, FICHIER_REGLAGES_OVERLAY),
+      JSON.stringify({ ...REGLAGES_OVERLAY_DEFAUT, avertissementAccepte: true }),
+      "utf8"
+    );
+    await raccourcis.get(RACCOURCI_NOTER)();
+    const verdict = FausseFenetre.creees[0].webContents.charges.at(-1);
+    assert.equal(verdict.verdict, "indisponible");
+    assert.match(verdict.motif, /Aucun build suivi/);
+  }
+  // Avertissement pas accepté → rien : ni capture, ni verdict.
+  {
+    let capture = 0;
+    const ocr = { lireEcran: async () => (capture++, { ok: true, langue: "fr", lignes: [] }) };
+    const { raccourcis } = brancherFaux(ocr);
+    await raccourcis.get(RACCOURCI_NOTER)();
+    assert.equal(capture, 0);
+    assert.equal(FausseFenetre.creees.length, 0);
+  }
 });

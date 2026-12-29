@@ -14,6 +14,9 @@
   /** Classe affichée dans la grille ; retenue entre deux rendus. */
   let classeChoisie = null;
 
+  /** Dernier verdict d'objet poussé par le main (Phase 4) ; affiché tel quel. */
+  let verdictObjet = null;
+
   function element(balise, classe, texte) {
     const noeud = document.createElement(balise);
     if (classe) noeud.className = classe;
@@ -173,6 +176,43 @@
     }
     contenu.append(carteBuild);
 
+    // Objet noté (Phase 4) : le verdict vient du main, qui l'a construit
+    // depuis l'OCR et la notation — ici on ne fait qu'afficher, en
+    // textContent, rien d'autre.
+    const carteObjet = element("section", "carte");
+    carteObjet.append(element("h2", null, "Objet visé"));
+    if (verdictObjet) {
+      const entete = element("div", "ligne");
+      if (ORDRE_TIERS.includes(verdictObjet.verdict)) {
+        entete.append(pastilleTier(verdictObjet.verdict));
+        entete.append(element("span", "nom", "pour le build suivi"));
+      } else {
+        entete.append(
+          element("span", "nom", verdictObjet.verdict === "illisible" ? "Illisible" : "Indisponible")
+        );
+      }
+      carteObjet.append(entete);
+      carteObjet.append(element("p", "sourd", String(verdictObjet.motif ?? "")));
+      const trouves = Array.isArray(verdictObjet.correspondances)
+        ? verdictObjet.correspondances
+        : [];
+      for (const correspondance of trouves) {
+        carteObjet.append(
+          element("p", "sourd", `✓ ${String(correspondance.ligne ?? correspondance.id ?? "")}`)
+        );
+      }
+    } else {
+      carteObjet.append(
+        element(
+          "p",
+          "sourd",
+          `Survole un objet et presse ${lisible((donnees.raccourcis ?? {}).noter)} : ` +
+            "ses affixes sont comparés au build suivi."
+        )
+      );
+    }
+    contenu.append(carteObjet);
+
     // Grille de tiers de la classe choisie.
     const classe = saison.classes.find((c) => c.id === classeChoisie) ?? saison.classes[0];
     const carteGrille = element("section", "carte");
@@ -249,10 +289,12 @@
 
   function pied(donnees) {
     const raccourcis = donnees.raccourcis ?? {};
-    const texte = `${lisible(raccourcis.basculer)} : afficher/masquer · ${lisible(
-      raccourcis.verrouiller
-    )} : verrouiller`;
-    return element("footer", "pied", texte);
+    const morceaux = [
+      `${lisible(raccourcis.basculer)} : afficher/masquer`,
+      `${lisible(raccourcis.verrouiller)} : verrouiller`,
+    ];
+    if (raccourcis.noter) morceaux.push(`${lisible(raccourcis.noter)} : noter l'objet`);
+    return element("footer", "pied", morceaux.join(" · "));
   }
 
   function lisible(accelerateur) {
@@ -275,5 +317,11 @@
   }
 
   window.riftOverlay.surActualisation(actualiser);
+  if (typeof window.riftOverlay.surVerdict === "function") {
+    window.riftOverlay.surVerdict((verdict) => {
+      verdictObjet = verdict && typeof verdict === "object" ? verdict : null;
+      actualiser();
+    });
+  }
   actualiser();
 })();
