@@ -1,7 +1,7 @@
 {
   "format": 1,
   "jeu": "diablo4",
-  "versionDonnees": 3,
+  "versionDonnees": 4,
   "saison": {
     "numero": 16,
     "nom": "Stratagème de Tyraël",
@@ -607,6 +607,46 @@
       "id": "points-de-vie-maximum",
       "nom": "Points de vie maximum",
       "nomEn": "Maximum Life"
+    },
+    {
+      "id": "force",
+      "nom": "Force",
+      "nomEn": "Strength"
+    },
+    {
+      "id": "dexterite",
+      "nom": "Dextérité",
+      "nomEn": "Dexterity"
+    },
+    {
+      "id": "intelligence",
+      "nom": "Intelligence",
+      "nomEn": "Intelligence"
+    },
+    {
+      "id": "volonte",
+      "nom": "Volonté",
+      "nomEn": "Willpower"
+    },
+    {
+      "id": "resistance-a-tous-les-elements",
+      "nom": "Résistance à tous les éléments",
+      "nomEn": "Resistance to All Elements"
+    },
+    {
+      "id": "reduction-du-temps-de-recharge",
+      "nom": "Réduction du temps de recharge",
+      "nomEn": "Cooldown Reduction"
+    },
+    {
+      "id": "vitesse-de-deplacement",
+      "nom": "Vitesse de déplacement",
+      "nomEn": "Movement Speed"
+    },
+    {
+      "id": "maximum-de-ressource",
+      "nom": "Maximum de ressource",
+      "nomEn": "Maximum Resource"
     }
   ],
   "builds": [
@@ -624,11 +664,19 @@
       ],
       "affixes": [
         {
-          "id": "chance-de-coups-critiques",
+          "id": "force",
           "poids": 2
         },
         {
-          "id": "degats-critiques",
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
           "poids": 1
         }
       ]
@@ -647,11 +695,19 @@
       ],
       "affixes": [
         {
-          "id": "vitesse-d-attaque",
+          "id": "points-de-vie-maximum",
           "poids": 2
         },
         {
-          "id": "points-de-vie-maximum",
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
           "poids": 1
         }
       ]
@@ -670,11 +726,15 @@
       ],
       "affixes": [
         {
-          "id": "chance-de-coups-critiques",
+          "id": "volonte",
           "poids": 2
         },
         {
           "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
           "poids": 1
         }
       ]
@@ -693,8 +753,16 @@
       ],
       "affixes": [
         {
-          "id": "vitesse-d-attaque",
+          "id": "points-de-vie-maximum",
           "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
         },
         {
           "id": "degats-critiques",
@@ -716,11 +784,19 @@
       ],
       "affixes": [
         {
-          "id": "chance-de-coups-critiques",
+          "id": "points-de-vie-maximum",
           "poids": 2
         },
         {
-          "id": "degats-critiques",
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "maximum-de-ressource",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
           "poids": 1
         }
       ]
@@ -739,11 +815,19 @@
       ],
       "affixes": [
         {
-          "id": "vitesse-d-attaque",
+          "id": "points-de-vie-maximum",
           "poids": 2
         },
         {
-          "id": "points-de-vie-maximum",
+          "id": "chance-de-coups-critiques",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
           "poids": 1
         }
       ]
@@ -762,11 +846,19 @@
       ],
       "affixes": [
         {
-          "id": "vitesse-d-attaque",
+          "id": "points-de-vie-maximum",
           "poids": 2
         },
         {
-          "id": "chance-de-coups-critiques",
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
           "poids": 1
         }
       ]
@@ -785,11 +877,19 @@
       ],
       "affixes": [
         {
-          "id": "chance-de-coups-critiques",
+          "id": "points-de-vie-maximum",
           "poids": 2
         },
         {
-          "id": "degats-critiques",
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
           "poids": 1
         }
       ]
@@ -808,11 +908,19 @@
       ],
       "affixes": [
         {
-          "id": "chance-de-coups-critiques",
+          "id": "intelligence",
           "poids": 2
         },
         {
-          "id": "degats-critiques",
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
           "poids": 1
         }
       ]
@@ -831,11 +939,19 @@
       ],
       "affixes": [
         {
-          "id": "degats-critiques",
+          "id": "points-de-vie-maximum",
           "poids": 2
         },
         {
-          "id": "points-de-vie-maximum",
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "maximum-de-ressource",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
           "poids": 1
         }
       ]
@@ -854,11 +970,19 @@
       ],
       "affixes": [
         {
-          "id": "vitesse-d-attaque",
+          "id": "dexterite",
           "poids": 2
         },
         {
-          "id": "chance-de-coups-critiques",
+          "id": "maximum-de-ressource",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
           "poids": 1
         }
       ]
@@ -877,11 +1001,19 @@
       ],
       "affixes": [
         {
-          "id": "chance-de-coups-critiques",
+          "id": "dexterite",
           "poids": 2
         },
         {
           "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "maximum-de-ressource",
+          "poids": 1
+        },
+        {
+          "id": "degats-critiques",
           "poids": 1
         }
       ]
@@ -900,11 +1032,19 @@
       ],
       "affixes": [
         {
-          "id": "points-de-vie-maximum",
+          "id": "force",
           "poids": 2
         },
         {
-          "id": "degats-critiques",
+          "id": "chance-de-coups-critiques",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "points-de-vie-maximum",
           "poids": 1
         }
       ]
@@ -923,11 +1063,19 @@
       ],
       "affixes": [
         {
-          "id": "vitesse-d-attaque",
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
           "poids": 2
         },
         {
           "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
           "poids": 1
         }
       ]
@@ -950,7 +1098,15 @@
           "poids": 2
         },
         {
-          "id": "degats-critiques",
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
           "poids": 1
         }
       ]
@@ -969,8 +1125,16 @@
       ],
       "affixes": [
         {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
           "id": "chance-de-coups-critiques",
           "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 1
         },
         {
           "id": "vitesse-d-attaque",
@@ -989,7 +1153,24 @@
           "id": "paladin-aura-de-lumiere-sacree"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-mur-de-feu-s16",
@@ -1002,7 +1183,24 @@
           "id": "sorciere-mur-de-feu"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-creve-coeur-s16",
@@ -1015,7 +1213,24 @@
           "id": "voleur-creve-coeur"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "demoniste-destin-funeste-s16",
@@ -1028,7 +1243,24 @@
           "id": "demoniste-destin-funeste"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-pluie-de-fleches-givre-s16",
@@ -1044,7 +1276,24 @@
           "id": "voleur-impregnation-de-givre"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "dexterite",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-deluge-poison-s16",
@@ -1060,7 +1309,24 @@
           "id": "voleur-impregnation-de-poison"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-blizzard-s16",
@@ -1073,7 +1339,24 @@
           "id": "sorciere-blizzard"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-ombre-s16",
@@ -1089,7 +1372,24 @@
           "id": "voleur-clone-d-ombre"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-piege-mortel-s16",
@@ -1102,7 +1402,24 @@
           "id": "voleur-piege-mortel"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-pics-de-glace-s16",
@@ -1115,7 +1432,24 @@
           "id": "sorciere-blizzard"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-serviteurs-s16",
@@ -1128,7 +1462,24 @@
           "id": "barbare-appel-des-anciens"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-charge-s16",
@@ -1141,7 +1492,24 @@
           "id": "barbare-charge"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "maximum-de-ressource",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-coup-de-tonnerre-s16",
@@ -1154,7 +1522,20 @@
           "id": "druide-coup-de-tonnerre"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "necromancien-serviteurs-s16",
@@ -1173,7 +1554,24 @@
           "id": "necromancien-golem"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 1
+        },
+        {
+          "id": "degats-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-tir-penetrant-poison-s16",
@@ -1189,7 +1587,24 @@
           "id": "voleur-impregnation-de-poison"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-avancee-s16",
@@ -1202,7 +1617,24 @@
           "id": "paladin-avancee"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-bouclier-de-retribution-s16",
@@ -1218,7 +1650,24 @@
           "id": "paladin-choc"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-cataclysme-s16",
@@ -1231,7 +1680,20 @@
           "id": "druide-cataclysme"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-tempete-de-fleches-s16",
@@ -1247,7 +1709,24 @@
           "id": "voleur-pluie-de-fleches"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-frenesie-s16",
@@ -1260,7 +1739,24 @@
           "id": "barbare-frenesie"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-coup-double-s16",
@@ -1273,7 +1769,24 @@
           "id": "barbare-coup-double"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 1
+        },
+        {
+          "id": "degats-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-cris-s16",
@@ -1292,7 +1805,24 @@
           "id": "barbare-cri-provocateur"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "maximum-de-ressource",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-compagnons-s16",
@@ -1311,7 +1841,24 @@
           "id": "druide-lierre-empoisonne"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sacresprit-brutale-sauvagerie-s16",
@@ -1324,7 +1871,16 @@
           "id": "sacresprit-brutale-sauvagerie"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        }
+      ]
     },
     {
       "id": "barbare-marteau-des-anciens-s16",
@@ -1337,7 +1893,24 @@
           "id": "barbare-marteau-des-anciens"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "degats-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-tornade-s16",
@@ -1350,7 +1923,24 @@
           "id": "druide-tornade"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-tir-penetrant-givre-s16",
@@ -1366,7 +1956,24 @@
           "id": "voleur-impregnation-de-givre"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-eboulement-s16",
@@ -1382,7 +1989,20 @@
           "id": "druide-pietinement"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-fente-s16",
@@ -1395,7 +2015,24 @@
           "id": "barbare-fente"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-lames-sournoises-s16",
@@ -1411,7 +2048,24 @@
           "id": "voleur-impregnation-de-poison"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-dechiquetage-s16",
@@ -1424,7 +2078,24 @@
           "id": "druide-dechiquetage"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-bond-s16",
@@ -1437,7 +2108,24 @@
           "id": "barbare-bond"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-pluie-de-fleches-poison-s16",
@@ -1453,7 +2141,24 @@
           "id": "voleur-impregnation-de-poison"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 1
+        },
+        {
+          "id": "maximum-de-ressource",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-celerite-s16",
@@ -1466,7 +2171,20 @@
           "id": "voleur-celerite"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-coup-de-grace-s16",
@@ -1482,7 +2200,24 @@
           "id": "barbare-coup-de-pied"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 1
+        },
+        {
+          "id": "degats-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "demoniste-serviteurs-s16",
@@ -1498,7 +2233,24 @@
           "id": "demoniste-miserable-supplicie"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-deluge-givre-s16",
@@ -1514,7 +2266,24 @@
           "id": "voleur-impregnation-de-givre"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sacresprit-main-ecrasante-s16",
@@ -1527,7 +2296,24 @@
           "id": "sacresprit-main-ecrasante"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "maximum-de-ressource",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-marteau-beni-s16",
@@ -1540,7 +2326,24 @@
           "id": "paladin-marteau-beni"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-ecorchement-s16",
@@ -1553,7 +2356,24 @@
           "id": "barbare-ecorchement"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "maximum-de-ressource",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "necromancien-explosion-macabre-s16",
@@ -1566,7 +2386,24 @@
           "id": "necromancien-explosion-macabre"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-soulevement-s16",
@@ -1579,7 +2416,24 @@
           "id": "barbare-soulevement"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 1
+        },
+        {
+          "id": "degats-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-pulverisation-s16",
@@ -1592,7 +2446,24 @@
           "id": "druide-pulverisation"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-rocher-s16",
@@ -1605,7 +2476,24 @@
           "id": "druide-rocher"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-orage-s16",
@@ -1618,7 +2506,24 @@
           "id": "druide-orage"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "necromancien-vague-de-sang-s16",
@@ -1631,7 +2536,24 @@
           "id": "necromancien-vague-de-sang"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "maximum-de-ressource",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-tir-rapide-s16",
@@ -1644,7 +2566,24 @@
           "id": "voleur-tir-rapide"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-eclats-de-glace-s16",
@@ -1657,7 +2596,24 @@
           "id": "sorciere-eclats-de-glace"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "demoniste-apocalypse-s16",
@@ -1670,7 +2626,24 @@
           "id": "demoniste-apocalypse"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-jet-puissant-s16",
@@ -1683,7 +2656,24 @@
           "id": "barbare-jet-puissant"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 1
+        },
+        {
+          "id": "degats-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-zele-s16",
@@ -1696,7 +2686,24 @@
           "id": "paladin-zele"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-incineration-s16",
@@ -1709,7 +2716,24 @@
           "id": "sorciere-incineration"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-hydre-s16",
@@ -1722,7 +2746,24 @@
           "id": "sorciere-hydre"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sacresprit-bris-de-roche-s16",
@@ -1735,7 +2776,24 @@
           "id": "sacresprit-bris-de-roche"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "degats-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "demoniste-saccage-s16",
@@ -1748,7 +2806,24 @@
           "id": "demoniste-saccage"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "maximum-de-ressource",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-choc-s16",
@@ -1761,7 +2836,24 @@
           "id": "paladin-choc"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-brandissement-s16",
@@ -1774,7 +2866,24 @@
           "id": "paladin-brandissement"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-poing-des-cieux-s16",
@@ -1787,7 +2896,24 @@
           "id": "paladin-poing-des-cieux"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "necromancien-armee-de-morts-s16",
@@ -1800,7 +2926,24 @@
           "id": "necromancien-armee-de-morts"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "degats-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "necromancien-section-s16",
@@ -1813,7 +2956,24 @@
           "id": "necromancien-section"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-arbitre-de-la-justice-s16",
@@ -1826,7 +2986,24 @@
           "id": "paladin-arbitre-de-la-justice"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-orbe-gele-s16",
@@ -1839,7 +3016,24 @@
           "id": "sorciere-orbe-gele"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-zenith-s16",
@@ -1852,7 +3046,24 @@
           "id": "paladin-zenith"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sacresprit-ailes-acerees-s16",
@@ -1865,7 +3076,24 @@
           "id": "sacresprit-ailes-acerees"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "demoniste-fracture-infernale-s16",
@@ -1878,7 +3106,24 @@
           "id": "demoniste-fracture-infernale"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "necromancien-afflux-sanguin-s16",
@@ -1891,7 +3136,24 @@
           "id": "necromancien-afflux-sanguin"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "necromancien-prelevement-s16",
@@ -1904,7 +3166,24 @@
           "id": "necromancien-prelevement"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-danse-des-poignards-histoire-s16",
@@ -1918,7 +3197,24 @@
           "id": "voleur-danse-des-poignards"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "necromancien-serviteurs-histoire-s16",
@@ -1938,7 +3234,24 @@
           "id": "necromancien-golem"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "demoniste-cri-ardent-histoire-s16",
@@ -1952,7 +3265,24 @@
           "id": "demoniste-cri-ardent"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-blizzard-histoire-s16",
@@ -1966,7 +3296,24 @@
           "id": "sorciere-blizzard"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-bouclier-de-retribution-histoire-s16",
@@ -1983,7 +3330,24 @@
           "id": "paladin-choc"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sacresprit-piqueur-histoire-s16",
@@ -1997,7 +3361,24 @@
           "id": "sacresprit-piqueur"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sacresprit-bris-de-roche-histoire-s16",
@@ -2011,7 +3392,24 @@
           "id": "sacresprit-bris-de-roche"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-tourbillon-histoire-s16",
@@ -2025,7 +3423,24 @@
           "id": "barbare-tourbillon"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-orage-histoire-s16",
@@ -2039,7 +3454,24 @@
           "id": "druide-orage"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-creve-coeur-histoire-s16",
@@ -2053,7 +3485,24 @@
           "id": "voleur-creve-coeur"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-incineration-histoire-s16",
@@ -2067,7 +3516,24 @@
           "id": "sorciere-incineration"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-coup-double-histoire-s16",
@@ -2081,7 +3547,24 @@
           "id": "barbare-coup-double"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-rafale-histoire-s16",
@@ -2095,7 +3578,24 @@
           "id": "voleur-rafale"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-compagnons-histoire-s16",
@@ -2115,7 +3615,24 @@
           "id": "druide-lierre-empoisonne"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-mur-de-feu-histoire-s16",
@@ -2129,7 +3646,24 @@
           "id": "sorciere-mur-de-feu"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "necromancien-afflux-sanguin-histoire-s16",
@@ -2143,7 +3677,24 @@
           "id": "necromancien-afflux-sanguin"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "necromancien-section-histoire-s16",
@@ -2157,7 +3708,24 @@
           "id": "necromancien-section"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-marteau-beni-histoire-s16",
@@ -2171,7 +3739,24 @@
           "id": "paladin-marteau-beni"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sacresprit-main-ecrasante-histoire-s16",
@@ -2185,7 +3770,24 @@
           "id": "sacresprit-main-ecrasante"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-dechiquetage-histoire-s16",
@@ -2199,7 +3801,24 @@
           "id": "druide-dechiquetage"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "demoniste-apocalypse-histoire-s16",
@@ -2213,7 +3832,24 @@
           "id": "demoniste-apocalypse"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "demoniste-serviteurs-histoire-s16",
@@ -2230,7 +3866,24 @@
           "id": "demoniste-miserable-supplicie"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "druide-pulverisation-histoire-s16",
@@ -2244,7 +3897,24 @@
           "id": "druide-pulverisation"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "demoniste-saccage-histoire-s16",
@@ -2258,7 +3928,24 @@
           "id": "demoniste-saccage"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "demoniste-griffes-d-effroi-histoire-s16",
@@ -2272,7 +3959,24 @@
           "id": "demoniste-griffes-d-effroi"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "volonte",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-d-attaque",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "sorciere-pics-de-glace-histoire-s16",
@@ -2286,7 +3990,24 @@
           "id": "sorciere-blizzard"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "intelligence",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-tir-rapide-histoire-s16",
@@ -2300,7 +4021,20 @@
           "id": "voleur-tir-rapide"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-lance-divine-histoire-s16",
@@ -2314,7 +4048,24 @@
           "id": "paladin-lance-divine"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "paladin-zele-histoire-s16",
@@ -2328,7 +4079,24 @@
           "id": "paladin-zele"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        },
+        {
+          "id": "reduction-du-temps-de-recharge",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-marteau-des-anciens-histoire-s16",
@@ -2342,7 +4110,24 @@
           "id": "barbare-marteau-des-anciens"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "chance-de-coups-critiques",
+          "poids": 1
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-dechirure-histoire-s16",
@@ -2356,7 +4141,20 @@
           "id": "barbare-dechirure"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "barbare-frenesie-jet-histoire-s16",
@@ -2373,7 +4171,24 @@
           "id": "barbare-jet-puissant"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "force",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        },
+        {
+          "id": "resistance-a-tous-les-elements",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-deluge-histoire-s16",
@@ -2387,7 +4202,20 @@
           "id": "voleur-deluge"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-lames-sournoises-histoire-s16",
@@ -2401,7 +4229,20 @@
           "id": "voleur-lames-sournoises"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     },
     {
       "id": "voleur-tir-penetrant-histoire-s16",
@@ -2415,7 +4256,20 @@
           "id": "voleur-tir-penetrant"
         }
       ],
-      "affixes": []
+      "affixes": [
+        {
+          "id": "points-de-vie-maximum",
+          "poids": 2
+        },
+        {
+          "id": "dexterite",
+          "poids": 2
+        },
+        {
+          "id": "vitesse-de-deplacement",
+          "poids": 1
+        }
+      ]
     }
   ],
   "tiersCompetences": [
