@@ -179,41 +179,64 @@ test("le repere de flottaison est retire : rien ne decale plus la ligne de visee
   assert.doesNotMatch(CODE, /flottaison/i);
 });
 
-/** Un gabarit d'inclinaison (rang 0, 1, 2) et ses quatre crans, formules lues dans le fichier. */
-function gabarit(rang, options) {
+test("les gabarits d'inclinaison de la 0.2.3 sont retires", () => {
+  assert.doesNotMatch(CODE, /gabarit/i);
+});
+
+/** Un point de l'eventail (rayon 0, 1, 2 ; trait n), formules lues dans le fichier. */
+function pointEventail(rayon, n, options) {
   const r = reglette(options);
   const formule = (nom) => new RegExp(`\\(var ${nom}:\\w+ = "([^"]+)"`).exec(CODE)[1];
+  const bloc = /def element DraftelyxPoint[\s\S]*?\(sprite/.exec(CODE)[0];
+  const lie = (nom) => new RegExp(`\\(bind ${nom} "([^"]+)"`).exec(bloc)[1];
   const evaluer = (texte, index, plus = {}) => {
-    const v = { ...r, _pasReel: r.pasReel, _longueur: r.longueur, ...plus };
+    const v = { ...r, _pas: r.pas, _longueur: r.longueur, _sensX: 1, _sensY: 1, ...plus };
     return new Function(...Object.keys(v), `return ${texte.replaceAll("$index", String(index))}`)(...Object.values(v));
   };
-  const metres = evaluer(formule("metres"), rang);
-  const demi = evaluer(formule("demi"), rang, { metres });
-  const visible = evaluer(/def element DraftelyxGabarit[\s\S]*?\(bind visible "([^"]+)"/.exec(CODE)[1], rang, { demi });
-  const crans = [0, 1, 2, 3].map((i) => ({ part: evaluer(formule("part"), i), angle: evaluer(formule("angleLu"), i) }));
-  return { ...r, metres, demi, visible, crans, lisible: evaluer(formule("lisible"), rang, { demi }) };
+  const _tangente = evaluer(formule("tangente"), rayon);
+  const _limite = evaluer(formule("limite"), rayon);
+  const estCinq = evaluer(formule("estCinq"), n);
+  const ecart = evaluer(formule("ecart"), n);
+  const plus = { _tangente, _limite, estCinq, ecart };
+  return { ...r, _tangente, _limite, x: evaluer(lie("x"), n, plus), y: evaluer(lie("y"), n, plus), visible: evaluer(lie("visible"), n, plus) };
 }
 
-test("gabarits d'inclinaison : 120, 180 et 240 m a l'echelle, crans au sinus de l'angle", () => {
-  for (const [rang, attendu] of [[0, 120], [1, 180], [2, 240]]) {
-    const g = gabarit(rang, { km: 12, angleDegres: 4 });
-    assert.equal(g.metres, attendu);
-    const metres = ((2 * g.demi) / (g.demiLargeur / Math.tan(g.angle / 2))) * 12000;
-    assert.ok(Math.abs(metres - attendu) < 0.01, String(metres));
-    for (const { part, angle } of g.crans) {
-      assert.ok(Math.abs(part - Math.sin((Number(angle) * Math.PI) / 180)) < 0.005, `${angle} : ${part}`);
+test("eventail : rayons a 15, 30 et 45 degres, points a la verticale des traits de la reglette", () => {
+  for (const [rayon, degres] of [[0, 15], [1, 30], [2, 45]]) {
+    const tangente = Math.tan((degres * Math.PI) / 180);
+    for (const n of [1, 2]) {
+      const p = pointEventail(rayon, n, { km: 12, angleDegres: 4 });
+      assert.ok(Math.abs(p._tangente - tangente) < 0.001, `${degres} : ${p._tangente}`);
+      assert.equal(p.x, Math.round(p.pas * n));
+      assert.ok(Math.abs(p.y - p.x * tangente) <= 1, `${degres}, trait ${n} : ${p.y}`);
+      assert.equal(p.visible, true);
     }
   }
 });
 
-test("gabarits : caches sans distance, trop petits ou plus larges que la reglette", () => {
-  assert.equal(gabarit(0, { km: 0 }).visible, false);
-  assert.equal(gabarit(0, { km: 20, angleDegres: 40 }).visible, false);
-  assert.equal(gabarit(2, { km: 1, angleDegres: 3 }).visible, false);
-  const lu = gabarit(2, { km: 12, angleDegres: 4 });
-  assert.equal(lu.visible, true);
-  assert.equal(lu.lisible, true);
-  assert.equal(gabarit(0, { km: 18, angleDegres: 20 }).lisible, false);
+test("eventail : les droites dessinees suivent les memes pentes et bornent les points", () => {
+  const traces = [...CODE.matchAll(/\(lineTo (-?\d+) (-?\d+)\)/g)].map(([, x, y]) => [Math.abs(Number(x)), Math.abs(Number(y))]);
+  assert.equal(traces.length, 24);
+  for (const [rayon, nom] of [[0, "15"], [1, "30"], [2, "45"]]) {
+    const p = pointEventail(rayon, 1, { km: 12, angleDegres: 4 });
+    const borne = CONSTANTES[`DRX_LIMITE_${nom}`];
+    assert.equal(p._limite, Math.min(borne, p.longueur));
+    const bouts = traces.filter(([x]) => x === borne);
+    assert.equal(bouts.length, 8);
+    for (const [x, y] of bouts) assert.ok(Math.abs(y - x * p._tangente) <= 1, `${nom} : ${x}, ${y}`);
+  }
+});
+
+test("eventail : pas de point au centre ni au-dela du bout de la droite, ni quand les traits se touchent", () => {
+  assert.equal(pointEventail(0, 0, { km: 12, angleDegres: 4 }).visible, false);
+  const loin = pointEventail(2, 12, { km: 5, angleDegres: 3 });
+  assert.equal(pointEventail(0, 18, { km: 16.8, angleDegres: 4, largeur: 1920 })._limite, 880);
+  assert.ok(loin.pas * 12 > loin._limite);
+  assert.equal(loin.visible, false);
+  const serre = pointEventail(0, 3, { km: 20, angleDegres: 60 });
+  assert.ok(serre.pas < CONSTANTES.DRX_PAS_MIN);
+  assert.equal(serre.visible, false);
+  assert.equal(pointEventail(0, 5, { km: 20, angleDegres: 60 }).visible, true);
 });
 
 test("le fichier est bien forme : parentheses, guillemets, elements et fonctions connus", () => {

@@ -1,4 +1,4 @@
-# Draftelyx - reticule a reglette pour World of Warships, version 0.2.3
+# Draftelyx - reticule a reglette pour World of Warships, version 0.2.4
 #
 # Un trait = le deplacement en 1 seconde d'un navire a 30 noeuds, a la
 # distance visee et au zoom en cours. Donc : temps de vol 8 s = 8 traits.
@@ -10,12 +10,13 @@
 # Le repere de flottaison de la 0.2.2 est retire (0.2.3, demande du
 # proprietaire) : il faisait viser plus haut et genait la visee.
 #
-# Gabarits d'inclinaison (0.2.3) : sous la ligne, trois rangees de crans
-# pour un navire de 120, 180 et 240 metres (DD, CA, BB), a l'echelle de la
-# distance visee. Le cran exterieur est la longueur du navire vu de profil
-# (90) ; les crans interieurs sont cette longueur vue a 60, 45 et 30 degres
-# (sinus : 0,87 - 0,71 - 0,5). Le joueur compare a l'oeil. Formes fixes :
-# rien n'est lu du navire vise, ni sa longueur, ni son cap.
+# Eventail (0.2.4, demande du proprietaire : un reticule en toile, comme
+# ceux a rayons obliques) : six droites fixes passent par le centre, a 15,
+# 30 et 45 degres de la ligne. Sur chacune, un point par trait de la
+# reglette, a la verticale de ce trait : le meme compte de secondes se lit
+# sur la route apparente d'un navire qui monte ou descend a l'ecran.
+# Dessin fixe : rien n'est lu du navire vise, ni son cap, ni sa vitesse.
+# Les gabarits d'inclinaison de la 0.2.3 sont retires.
 
 (def constant DRX_NOEUDS 30)
 (def constant DRX_METRES_PAR_NOEUD 2.6)
@@ -24,13 +25,14 @@
 (def constant DRX_DISTANCE_MIN 0.5)
 (def constant DRX_PAS_MIN 9)
 (def constant DRX_PAS_CHIFFRES 34)
-(def constant DRX_GABARITS 3)
-(def constant DRX_GABARIT_MIN 120)
-(def constant DRX_GABARIT_PAS 60)
-(def constant DRX_GABARIT_HAUT 70)
-(def constant DRX_GABARIT_LIGNE 30)
-(def constant DRX_GABARIT_DEMI_MIN 30)
-(def constant DRX_PAS_ANGLES 22)
+(def constant DRX_RAYONS 3)
+(def constant DRX_POINTS 19)
+(def constant DRX_TAN_15 0.268)
+(def constant DRX_TAN_30 0.577)
+(def constant DRX_TAN_45 1)
+(def constant DRX_LIMITE_15 1600)
+(def constant DRX_LIMITE_30 866)
+(def constant DRX_LIMITE_45 500)
 
 (def element DraftelyxReglette (_crosshairId:number = 0) layout=true
 	(scope
@@ -88,6 +90,61 @@
 			)
 		)
 
+		(sprite
+			(.graphics
+				(lineStyle 3 0x000000 0.3)
+				(moveTo 39 10)
+				(lineTo 1600 429)
+				(moveTo 39 -10)
+				(lineTo 1600 -429)
+				(moveTo -39 10)
+				(lineTo -1600 429)
+				(moveTo -39 -10)
+				(lineTo -1600 -429)
+				(moveTo 35 20)
+				(lineTo 866 500)
+				(moveTo 35 -20)
+				(lineTo 866 -500)
+				(moveTo -35 20)
+				(lineTo -866 500)
+				(moveTo -35 -20)
+				(lineTo -866 -500)
+				(moveTo 28 28)
+				(lineTo 500 500)
+				(moveTo 28 -28)
+				(lineTo 500 -500)
+				(moveTo -28 28)
+				(lineTo -500 500)
+				(moveTo -28 -28)
+				(lineTo -500 -500)
+				(lineStyle 1 0xffffff 0.75)
+				(moveTo 39 10)
+				(lineTo 1600 429)
+				(moveTo 39 -10)
+				(lineTo 1600 -429)
+				(moveTo -39 10)
+				(lineTo -1600 429)
+				(moveTo -39 -10)
+				(lineTo -1600 -429)
+				(moveTo 35 20)
+				(lineTo 866 500)
+				(moveTo 35 -20)
+				(lineTo 866 -500)
+				(moveTo -35 20)
+				(lineTo -866 500)
+				(moveTo -35 -20)
+				(lineTo -866 -500)
+				(moveTo 28 28)
+				(lineTo 500 500)
+				(moveTo 28 -28)
+				(lineTo 500 -500)
+				(moveTo -28 28)
+				(lineTo -500 500)
+				(moveTo -28 -28)
+				(lineTo -500 -500)
+			)
+		)
+
 		(controller $Repeat renderer='DraftelyxTrait'
 			(bind count "DRX_TRAITS")
 			(args _sens = "1")
@@ -98,9 +155,25 @@
 			(args _sens = "-1")
 			(exprs (scope (bind _pas "pas") (bind _dernier "dernier")))
 		)
-		(controller $Repeat renderer='DraftelyxGabarit'
-			(bind count "DRX_GABARITS")
-			(exprs (scope (bind _pasReel "pasReel") (bind _longueur "longueur")))
+		(controller $Repeat renderer='DraftelyxRayon'
+			(bind count "DRX_RAYONS")
+			(args _sensX = "1" _sensY = "1")
+			(exprs (scope (bind _pas "pas") (bind _longueur "longueur")))
+		)
+		(controller $Repeat renderer='DraftelyxRayon'
+			(bind count "DRX_RAYONS")
+			(args _sensX = "1" _sensY = "-1")
+			(exprs (scope (bind _pas "pas") (bind _longueur "longueur")))
+		)
+		(controller $Repeat renderer='DraftelyxRayon'
+			(bind count "DRX_RAYONS")
+			(args _sensX = "-1" _sensY = "1")
+			(exprs (scope (bind _pas "pas") (bind _longueur "longueur")))
+		)
+		(controller $Repeat renderer='DraftelyxRayon'
+			(bind count "DRX_RAYONS")
+			(args _sensX = "-1" _sensY = "-1")
+			(exprs (scope (bind _pas "pas") (bind _longueur "longueur")))
 		)
 	)
 
@@ -179,87 +252,56 @@
 	)
 )
 
-# Une rangee de crans par gabarit : $index 0, 1, 2 = 120, 180, 240 metres.
-(def element DraftelyxGabarit () layout=false
+# Un rayon de l'eventail : $index 0, 1, 2 = 15, 30 et 45 degres.
+(def element DraftelyxRayon (_sensX:number, _sensY:number) layout=false
 	(scope
-		(var _pasReel:number = 0)
+		(var _pas:number = 0)
 		(var _longueur:number = 0)
-		(var rang:number = "$index")
-		(var metres:number = "DRX_GABARIT_MIN + $index * DRX_GABARIT_PAS")
-		(var demi:number = "_pasReel * metres / (DRX_NOEUDS * DRX_METRES_PAR_NOEUD) * 0.5")
-		(var lisible:bool = "demi * 0.13 >= DRX_PAS_ANGLES")
+		(var tangente:number = "$index == 0 ? DRX_TAN_15 : ($index == 1 ? DRX_TAN_30 : DRX_TAN_45)")
+		(var limite:number = "min(_longueur, $index == 0 ? DRX_LIMITE_15 : ($index == 1 ? DRX_LIMITE_30 : DRX_LIMITE_45))")
 	)
-	(bind y "DRX_GABARIT_HAUT + $index * DRX_GABARIT_LIGNE")
-	(bind visible "_pasReel > 0 && demi >= DRX_GABARIT_DEMI_MIN && demi <= _longueur")
 
-	(controller $Repeat renderer='DraftelyxCran'
-		(count = 4)
-		(args _sens = "1")
-		(exprs (scope (bind _demi "demi") (bind _lisible "lisible") (bind _rang "rang")))
-	)
-	(controller $Repeat renderer='DraftelyxCran'
-		(count = 4)
-		(args _sens = "-1")
-		(exprs (scope (bind _demi "demi") (bind _lisible "lisible") (bind _rang "rang")))
+	(controller $Repeat renderer='DraftelyxPoint'
+		(bind count "DRX_POINTS")
+		(args _sensX = "_sensX" _sensY = "_sensY")
+		(exprs (scope (bind _pas "_pas") (bind _tangente "tangente") (bind _limite "limite")))
 	)
 )
 
-# $index 0, 1, 2, 3 = navire vu a 30, 45, 60 et 90 degres. A droite l'angle,
-# a gauche le nom du gabarit sur le cran exterieur.
-(def element DraftelyxCran (_sens:number) layout=false
+# Un point par trait de la reglette, a sa verticale, sur le rayon.
+(def element DraftelyxPoint (_sensX:number, _sensY:number) layout=false
 	(scope
-		(var _demi:number = 0)
-		(var _lisible:bool = "false")
-		(var _rang:number = 0)
-		(var estProfil:bool = "$index == 3")
-		(var part:number = "$index == 0 ? 0.5 : ($index == 1 ? 0.71 : ($index == 2 ? 0.87 : 1))")
-		(var angleLu:str = "$index == 0 ? '30' : ($index == 1 ? '45' : ($index == 2 ? '60' : '90'))")
-		(var nom:str = "_rang == 0 ? 'DD' : (_rang == 1 ? 'CA' : 'BB')")
+		(var _pas:number = 0)
+		(var _tangente:number = 0)
+		(var _limite:number = 0)
+		(var estCinq:bool = "$index % 5 == 0")
+		(var ecart:number = "_pas * $index")
 	)
-	(bind x "round(_demi * part) * _sens")
+	(bind x "round(ecart) * _sensX")
+	(bind y "round(ecart * _tangente) * _sensY")
+	(bind visible "$index > 0 && ecart <= _limite && (estCinq || _pas >= DRX_PAS_MIN)")
 
 	(sprite
-		(bind visible "!(estProfil)")
+		(bind visible "!(estCinq)")
 		(.graphics
 			(beginFill 0x000000 0.35)
-			(drawRect -2 -5 3 10)
+			(drawRect -2 -2 4 4)
 			(endFill)
 			(beginFill 0xffffff 1)
-			(drawRect -1 -4 1 8)
+			(drawRect -1 -1 2 2)
 			(endFill)
 		)
 	)
 	(sprite
-		(bind visible "estProfil")
+		(bind visible "estCinq")
 		(.graphics
 			(beginFill 0x000000 0.35)
-			(drawRect -2 -8 4 16)
+			(drawRect -4 -4 8 8)
 			(endFill)
 			(beginFill 0x36d6e8 1)
-			(drawRect -1 -7 2 14)
+			(drawRect -3 -3 6 6)
 			(endFill)
 		)
-	)
-
-	(element DraftelyxEtiquette "_sens > 0 ? angleLu : nom"
-		(bind visible "_sens > 0 ? _lisible : estProfil")
-	)
-)
-
-(def element DraftelyxEtiquette (_valeur:str) layout=true
-	(tf
-		(class $FontEnableReadability)
-		(style
-			(position = "absolute")
-			(left = -12)
-			(top = 8)
-			(width = 24)
-			(fontFamily = '$WWSDefaultFont')
-			(fontSize = 11)
-			(textColor = 0xFFFFFF)
-			(textAlign = "center")
-		)
-		(bind text "_valeur")
 	)
 )
 
