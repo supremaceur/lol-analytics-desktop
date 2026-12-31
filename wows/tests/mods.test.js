@@ -216,15 +216,33 @@ test("eventail : rayons a 15, 30 et 45 degres, points a la verticale des traits 
 
 test("eventail : les droites dessinees suivent les memes pentes et bornent les points", () => {
   const traces = [...CODE.matchAll(/\(lineTo (-?\d+) (-?\d+)\)/g)].map(([, x, y]) => [Math.abs(Number(x)), Math.abs(Number(y))]);
-  assert.equal(traces.length, 24);
   for (const [rayon, nom] of [[0, "15"], [1, "30"], [2, "45"]]) {
     const p = pointEventail(rayon, 1, { km: 12, angleDegres: 4 });
     const borne = CONSTANTES[`DRX_LIMITE_${nom}`];
     assert.equal(p._limite, Math.min(borne, p.longueur));
-    const bouts = traces.filter(([x]) => x === borne);
+    const bouts = traces.filter(([x, y]) => x === borne && Math.abs(y - x * p._tangente) <= 1);
     assert.equal(bouts.length, 8);
     for (const [x, y] of bouts) assert.ok(Math.abs(y - x * p._tangente) <= 1, `${nom} : ${x}, ${y}`);
   }
+});
+
+test("pointilles : des tirets sur les droites a 7,5 - 22,5 et 37,5 degres, dans les quatre quarts", () => {
+  const bloc = /\(lineStyle 2 0xffffff 0\.6\)[\s\S]*?\n\t\t\t\)/.exec(CODE)[0];
+  const tirets = [...bloc.matchAll(/\(moveTo (-?\d+) (-?\d+)\)\s*\(lineTo (-?\d+) (-?\d+)\)/g)].map((m) => m.slice(1).map(Number));
+  assert.ok(tirets.length > 100);
+  const quarts = new Set();
+  const angles = new Set();
+  for (const [x0, y0, x1, y1] of tirets) {
+    assert.ok(Math.abs(Math.hypot(x1 - x0, y1 - y0) - CONSTANTES.DRX_TIRET) <= 1.5);
+    const degres = (Math.atan2(Math.abs(y1), Math.abs(x1)) * 180) / Math.PI;
+    const proche = [7.5, 22.5, 37.5].find((a) => Math.abs(a - degres) < 1.5);
+    assert.ok(proche, `tiret a ${degres} degres`);
+    angles.add(proche);
+    quarts.add(`${Math.sign(x1)}${Math.sign(y1)}`);
+    assert.ok(Math.abs(x1) <= 1600 && Math.abs(y1) <= 500);
+  }
+  assert.equal(angles.size, 3);
+  assert.equal(quarts.size, 4);
 });
 
 test("eventail : pas de point au centre ni au-dela du bout de la droite, ni quand les traits se touchent", () => {
