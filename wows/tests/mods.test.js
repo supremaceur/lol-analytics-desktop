@@ -145,7 +145,7 @@ function reglette({ largeur = 1920, angleDegres = 4, km = 15 } = {}) {
     ...CONSTANTES, demiLargeur: largeur / 2, angle: (angleDegres * Math.PI) / 180, aimAssist: { distance: km },
     tan: Math.tan, round: Math.round, floor: Math.floor, min: Math.min, max: Math.max, radToGrad: (r) => (r * 180) / Math.PI,
   };
-  for (const nom of ["distance", "distanceConnue", "pasReel", "pasDuJeu", "pas", "longueur", "dernier", "flottaison"]) {
+  for (const nom of ["distance", "distanceConnue", "pasReel", "pasDuJeu", "pas", "longueur", "dernier"]) {
     valeurs[nom] = new Function(...Object.keys(valeurs), `return ${formule(nom)}`)(...Object.values(valeurs));
   }
   return valeurs;
@@ -175,14 +175,45 @@ test("distance inconnue : reglette du jeu, jamais une valeur infinie", () => {
   }
 });
 
-test("repere de flottaison : 6 m au-dessus du centre, borne entre 5 et 40 pixels", () => {
-  const proche = reglette({ km: 6, angleDegres: 3 });
-  const metres = (proche.flottaison / (proche.demiLargeur / Math.tan(proche.angle / 2))) * 6000;
-  assert.ok(proche.flottaison > 5 && proche.flottaison < 40, String(proche.flottaison));
-  assert.ok(Math.abs(metres - 6) < 0.5, String(metres));
-  assert.equal(reglette({ km: 20, angleDegres: 40 }).flottaison, 5);
-  assert.equal(reglette({ km: 0.6, angleDegres: 3 }).flottaison, 40);
-  assert.equal(reglette({ km: 0 }).flottaison, 5);
+test("le repere de flottaison est retire : rien ne decale plus la ligne de visee", () => {
+  assert.doesNotMatch(CODE, /flottaison/i);
+});
+
+/** Un gabarit d'inclinaison (rang 0, 1, 2) et ses quatre crans, formules lues dans le fichier. */
+function gabarit(rang, options) {
+  const r = reglette(options);
+  const formule = (nom) => new RegExp(`\\(var ${nom}:\\w+ = "([^"]+)"`).exec(CODE)[1];
+  const evaluer = (texte, index, plus = {}) => {
+    const v = { ...r, _pasReel: r.pasReel, _longueur: r.longueur, ...plus };
+    return new Function(...Object.keys(v), `return ${texte.replaceAll("$index", String(index))}`)(...Object.values(v));
+  };
+  const metres = evaluer(formule("metres"), rang);
+  const demi = evaluer(formule("demi"), rang, { metres });
+  const visible = evaluer(/def element DraftelyxGabarit[\s\S]*?\(bind visible "([^"]+)"/.exec(CODE)[1], rang, { demi });
+  const crans = [0, 1, 2, 3].map((i) => ({ part: evaluer(formule("part"), i), angle: evaluer(formule("angleLu"), i) }));
+  return { ...r, metres, demi, visible, crans, lisible: evaluer(formule("lisible"), rang, { demi }) };
+}
+
+test("gabarits d'inclinaison : 120, 180 et 240 m a l'echelle, crans au sinus de l'angle", () => {
+  for (const [rang, attendu] of [[0, 120], [1, 180], [2, 240]]) {
+    const g = gabarit(rang, { km: 12, angleDegres: 4 });
+    assert.equal(g.metres, attendu);
+    const metres = ((2 * g.demi) / (g.demiLargeur / Math.tan(g.angle / 2))) * 12000;
+    assert.ok(Math.abs(metres - attendu) < 0.01, String(metres));
+    for (const { part, angle } of g.crans) {
+      assert.ok(Math.abs(part - Math.sin((Number(angle) * Math.PI) / 180)) < 0.005, `${angle} : ${part}`);
+    }
+  }
+});
+
+test("gabarits : caches sans distance, trop petits ou plus larges que la reglette", () => {
+  assert.equal(gabarit(0, { km: 0 }).visible, false);
+  assert.equal(gabarit(0, { km: 20, angleDegres: 40 }).visible, false);
+  assert.equal(gabarit(2, { km: 1, angleDegres: 3 }).visible, false);
+  const lu = gabarit(2, { km: 12, angleDegres: 4 });
+  assert.equal(lu.visible, true);
+  assert.equal(lu.lisible, true);
+  assert.equal(gabarit(0, { km: 18, angleDegres: 20 }).lisible, false);
 });
 
 test("le fichier est bien forme : parentheses, guillemets, elements et fonctions connus", () => {
